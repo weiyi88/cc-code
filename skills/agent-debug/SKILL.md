@@ -13,7 +13,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 > **视觉缺陷同一链路**：视觉 bug 也走本命令的既有 B 序列（不另开链路）。期望出处可以是 A/U 断言、V 规则（`../cc-code/references/ui-gates.md`）、`design.md` 数值或已冻结基线；循环唯一出处 = `../cc-code/references/dev-qa-loop.md`。⛔ 本命令不派 uiux。
 
 ## 前置检查（启动时一次性）
-1. 确认项目根存在 `.cc_code/`（否则提示先 `/cc-code:init`）。
+1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
 2. 确认双 agent 可用：`dev` / `qa`。
 3. **增量定位（⭐第一动作，见下节）**——定位失败即拒跑，后续检查全免。
 4. 确认测试基建：读 `project.md` §六「测试基建契约」（测试 / 构建 / 自检命令的唯一来源）。契约不存在或未填实 → ⛔ 不猜命令，⛔ 拒跑，按 `dev-qa-loop.md` §九 出交人报告（下一步 `/cc-code:plan-feature`，补契约归 `architect`）；契约已填实但测试基建尚未落地 → 把「按契约搭测试基建」作为 Dev 段首个任务。视觉缺陷另需 `project.md` §六 的界面驱动工具 / 视觉测试位置 / 基线目录 / 视口集合 / 亮暗模式，缺任一 → ⛔ 拒跑，同上出交人报告。
@@ -55,7 +55,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ### ① Dev 段（agent: dev）
 | 项 | 内容 |
 | --- | --- |
-| 范围 | bugs.md 只读本次 B-n 条目；prd / ux 只读期望出处命中的断言 / 判定项；视觉缺陷另读 `design.md` 的命中页章与数值（只读命中段，不整份改）、`project.md` §一.1 主题入口；data / api 只读命中小节（读写权限以 `Agent.md` §三 为准）；派单另列 `.cc_code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
+| 范围 | bugs.md 只读本次 B-n 条目；prd / ux 只读期望出处命中的断言 / 判定项；视觉缺陷另读 `design.md` 的命中页章与数值（只读命中段，不整份改）、`project.md` §一.1 主题入口；data / api 只读命中小节（读写权限以 `Agent.md` §三 为准）；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
 | 做 | 只按 B-n 方案修：根因处修复 + 按「爆炸半径」里的技术备注（文件清单）逐文件核对连带；遵循 project.md 约定；⛔ 不重构无关代码；实现细节缺信息可自行决定并写进报告。视觉缺陷只改实现：⛔ 不改 `design.md` 数值、⛔ 不手改主题生成物（要改生成结果 → 改生成器 / 按项目约定重新生成） |
 | 挂起 | 发现 B-n 方案要动契约（data / api）、需求（prd / ux）或视觉规格（`design.md` 数值本身错 / 与已冻结基线相抵）→ 挂起该 B-n，不动，在报告「挂起」里用业务语言写（技术细节另列）；主控转 qa 把该 B-n 写成待裁决，按 `dev-qa-loop.md` §九 记进挂起清单，其余 B-n 照修，⛔ 运行中不问主人 |
 | 探针 | B-n「需加探针」非「无」时：先按其加临时日志，每条带标记 `CC-PROBE-B<n>`，走 `project.md` §七 门面（DEBUG 级）→ 复现取证 → 修复 → ⛔ 交 QA 前删光（`rg CC-PROBE-B<n>` 零命中） |
@@ -130,6 +130,6 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 - **视觉判词只认 qa**：主控不代判；人判 VS 只进合集板，不卡流程、不进分母。
 - **⛔ 不改基线迁就修复**：修不好就按循环记进挂起清单；失败轮不冻基线、不改阈值。视觉缺陷的期望值只来自 B-n 登记出处，⛔ 不拿「修完后的样子」当新标准。
 - **每次切阶段前必须 `/cc-code:cc-code` 校准**，禁止凭记忆推进；校准静默，不打扰人。
-- **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc_code/active/project.md`，不替它假设。
+- **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc-code/active/project.md`，不替它假设。
 - 进度以 `status.md` 为准、验收以 `gates.md` 为准、待修 bug 以 `bugs.md` 为准。
 - 不向用户报告归档细节；只在结尾交人报告里报结果、待你补答与下一步。

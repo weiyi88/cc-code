@@ -22,7 +22,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ```
 
 ## 前置检查（启动时一次性）
-1. 确认项目根存在 `.cc_code/`（否则提示先 `/cc-code:init`）。
+1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
 2. **定稿体检**：`active/prd.md` 有 §1.5 验收断言主表，且 `ux.md` / `project.md` / `data.md` / `api.md` 齐备（有前端时另需 `design.md`，无前端须为「不适用（无前端）」）。缺任一 → ⛔ 拒跑，报「规划产物未定稿，请先走 `/cc-code:plan-mvp`」，**绝不现场补需求**。
 3. 确认双 agent 可用：`dev` / `qa`（视觉层由 qa 执行；⛔ 本命令不派 uiux——风格未定回 `plan-uiux`，风格落地走 `agent-uiux`）。
 4. 确认测试基建：读 `project.md` §六「测试基建契约」取测试根 / glob / 运行命令——**测试 / 构建 / 自检命令的唯一来源**，⛔ 本命令不自带命令。契约不存在或未填实 → ⛔ 拒跑，按 `dev-qa-loop.md` §九 出交人报告（下一步 `/cc-code:plan-feature`，补契约归 `architect`）；契约已填实但测试基建尚未落地 → 把「按契约搭测试基建」作为 Dev 阶段首个任务。
@@ -94,7 +94,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ### ① Dev 段（agent: dev）
 | 项 | 内容 |
 | --- | --- |
-| 读 | 派单明确列出 `.cc_code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条）；本阶段涉及页面时读 `design.md` 全文件（生成主题与画页面的唯一视觉依据）、`ux.md` §1.1 + 本阶段页章、`project.md` §一.1（家族 / 主题入口 / 图标库） |
+| 读 | 派单明确列出 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条）；本阶段涉及页面时读 `design.md` 全文件（生成主题与画页面的唯一视觉依据）、`ux.md` §1.1 + 本阶段页章、`project.md` §一.1（家族 / 主题入口 / 图标库） |
 | 做 | 按规格实现代码 + 四层测试；遵循 project.md 约定；实现细节缺信息可自行决定并写进报告。有页面时：按 `design.md` 生成各端主题（**生成物禁手改**），页面只引用主题数值、只用 §一.1 登记的一个家族与一套图标，⛔ 不在主题入口外写色值 / 圆角 / 阴影 / 字号字面量 |
 | 视觉地基（首阶段） | 写主题入口 + 全局框架 + 组件陈列页（项目内**不上线**路由，逐项呈现 `design.md` §八 全部状态）；组件陈列页不进导航、不进生产公开路由、不进 sitemap |
 | 挂起 | 需求或契约（prd / ux / design / api / data）有缺口或冲突 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；主控按 `dev-qa-loop.md` §九 记进挂起清单，后续阶段照跑、挂起清单随任务单转给 dev（依赖挂起项的部分一并挂起），⛔ 运行中不问主人。视觉规格矛盾（`design.md` 内部或与 `ux.md` 布局相抵）同样挂起，改规格归 `uiux`（`plan-uiux`），⛔ dev 不自改数值 |
@@ -113,7 +113,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 | 做 | 建验收断言清单；为每条断言写三层测试 + 视觉层测试（尺子 = `design.md` + `ui-gates.md`）；完整跑一遍（不抽样）。视觉地基阶段按 `ui-gates`「锁定前 · 复核」查主题入口 + 全局框架 + 组件陈列页，并**首次冻结截图基线**；后续阶段按「开发后」查本次受影响页面 × 声明视口 × 亮暗 × 五态 |
 | 跑 | Agent(qa) → ① 段传来的 `affected` 回归范围优先（拿不到则全量）；视觉门命令取自 `project.md` §六（机器检查写成测试运行器测试，界面驱动工具只做探索取证）；性能只在全量验收与部署用 Lighthouse 命令行 |
 | 输出 | QA 报告（Verdict + 断言追溯矩阵 + Critical Failures 清单 + V 段视觉结果 + 回归范围来源标注）；人判 VS 整理成合集板交主人，不卡流程 |
-| 写 | `gates.md`（qa 唯一写者，主控不代写）；补测落测试根；视觉测试与截图基线落 `project.md` §六 登记的视觉测试位置与基线目录（**基线 qa 独占、入 git**）；逐轮报告与合集板落 `.cc_code/docs/qa/` |
+| 写 | `gates.md`（qa 唯一写者，主控不代写）；补测落测试根；视觉测试与截图基线落 `project.md` §六 登记的视觉测试位置与基线目录（**基线 qa 独占、入 git**）；逐轮报告与合集板落 `.cc-code/docs/qa/` |
 | ✅ 完成后 | 执行 `/cc-code:cc-code` 校准 |
 
 > 需求永远只来自 `prd.md` / `ux.md` / `design.md` / `api.md`，⛔ 不拿代码当尺子；qa 用 codegraph 的权限见 Agent.md codegraph 权限矩阵。
@@ -149,7 +149,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 
 1. 执行 `/cc-code:cc-code` 校准，确认 N/N 阶段 PASS、`gates.md` 全关卡通过（挂起清单里的项除外，收口报告列为未收口项）。
 2. **执行 `/cc-code:agent-whole-qa` 做一次全量清算** —— 阶段验收只覆盖各阶段增量，收口前必须逐页逐按钮逐接口穷尽一遍（含视觉：全部页面 × 全部视口 × 亮暗），并跑完修复回环。未过不得收口。
-3. **视觉收口三查**：① 组件陈列页**未上线**（不在生产公开路由 / 导航 / sitemap / 生产页面清单里）；② 必需基线齐全（组件陈列页 + 各形态样板必含页都有冻结基线）；③ `gates.md` V 段全绿，人判 VS 已进 `.cc_code/docs/qa/` 合集板（合集板不卡收口）。
+3. **视觉收口三查**：① 组件陈列页**未上线**（不在生产公开路由 / 导航 / sitemap / 生产页面清单里）；② 必需基线齐全（组件陈列页 + 各形态样板必含页都有冻结基线）；③ `gates.md` V 段全绿，人判 VS 已进 `.cc-code/docs/qa/` 合集板（合集板不卡收口）。
 4. **索引体检（静默）**：`codegraph status --json` 确认索引健康 —— 收口报告里的冗余清单与回归范围都建立在索引之上，索引坏了这两项结论不可信。⛔ 只体检不重建，健康时不提。
 5. 全量回归：按 `project.md` §六 登记的构建 / 全量测试 / e2e / 视觉门 / 冒烟命令全部跑一遍（收口必须全量，不用 `affected` 裁剪 —— 收口的意义就是穷尽）。性能按 §六「性能门限」那一行判，未登记只记录。
 6. 派 `dev` 产出 `SETUP.md`（启动与环境说明，内容取自 `project.md` §六 / §八，⛔ 不另立事实）；部署清单以 `project.md` §八 为准，上线走 `/cc-code:deploy`。
@@ -166,6 +166,6 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 - **运行中零提问**：dev / qa 不能问用户，主控运行中也不问；要人的事一律按 `dev-qa-loop.md` §九 挂起、结尾一次交人。
 - **dev 完成报告缺「采纳经验」一行** → 续接同一个 dev 补（规则见 `active/Agent.md` §五）。
 - **每次切阶段前必须 `/cc-code:cc-code` 校准**，禁止凭记忆推进。
-- **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc_code/active/project.md`，不替它假设。
+- **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc-code/active/project.md`，不替它假设。
 - 进度以 `status.md` 为准、验收以 `gates.md` 为准。
 - 不向用户报告归档细节（Hook 静默）；只在结尾交人报告里报结果、待你补答与下一步。

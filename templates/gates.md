@@ -4,7 +4,7 @@
 > ⚠️ **本文件只装「实测结果」，不装「验收标准」。** 尺子来源固定四处：
 > - `prd.md` §1.5 验收断言 → **A 段**
 > - `ux.md` 各页『交互五态矩阵』（页章号 `.3`）+『可交互元素清单』（页章号 `.4`） → **U 段**
-> - `.cc_code/active/design.md` + 插件 `skills/cc-code/references/ui-gates.md` → **V 段**（规则号、阈值的唯一出处）
+> - `.cc-code/active/design.md` + 插件 `skills/cc-code/references/ui-gates.md` → **V 段**（规则号、阈值的唯一出处）
 > - `bugs.md` 条目的「期望出处」 → **B 段**
 > 混装是历史上最常见的失效原因：标准与结果一旦同文件，改结果就等于改标准。
 
@@ -99,7 +99,7 @@
 
 > ⛔ 永不把 FAIL 四舍五入成「大概没问题」，永不进位。
 
-### 2.4 V 段 — 视觉与设计系统（尺子：`.cc_code/active/design.md` + 插件 `skills/cc-code/references/ui-gates.md`）
+### 2.4 V 段 — 视觉与设计系统（尺子：`.cc-code/active/design.md` + 插件 `skills/cc-code/references/ui-gates.md`）
 
 > ⭐ **本段是视觉层（第四层）的唯一落点。** 规则号（`VH` / `VM` / `VS`）、组码、阈值、允许值集合、基线纪律的唯一出处 = `ui-gates`，⛔ 本文件不复述规则内容，只装判词与证据。
 > **一行 = 一个页面（或全站）× 一个适用规则组**；屏宽与亮暗写在**证据列**，⛔ 不进编号。规则号（如 `VH-06.01`）与 V 行号（如 `V2.06`）是两套编号：规则号只在 `ui-gates` 定义，行号只在本文件出现。

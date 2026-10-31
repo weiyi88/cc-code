@@ -1,4 +1,4 @@
-# 🧭 .cc_code 使用手册（cc-code 1.14.0）
+# 🧭 .cc-code 使用手册（cc-code 1.15.0）
 
 > 本文件由 `/cc-code:init` 生成并随插件版本刷新，是**给「不熟悉 cc-code 的人」的上手说明书**。
 > 项目业务状态永远在 `active/`；本手册只讲「这套系统怎么用」。
@@ -8,10 +8,10 @@
 ## 一、这套系统在解决什么问题
 
 LLM 写代码有三病：**写着写着忘了目标、上下文越滚越脏、凭记忆瞎答**。
-cc-code 的处方：**把记忆、状态、规则全部外部寄存到 `.cc_code/` 静态文件**，AI 每次会话按协议读文件定位自己，而不是靠脑容量。
+cc-code 的处方：**把记忆、状态、规则全部外部寄存到 `.cc-code/` 静态文件**，AI 每次会话按协议读文件定位自己，而不是靠脑容量。
 
 ```
-① 记忆/逻辑/状态全外部寄存 ── 落 .cc_code/ 静态文件
+① 记忆/逻辑/状态全外部寄存 ── 落 .cc-code/ 静态文件
 ② 责任垂直化 ── 每个 agent 只掌一层，禁止越权
 ③ 决策串行 ── pm → architect → dev → qa，一次只派一个 agent
 ```
@@ -54,12 +54,12 @@ pm ──► uiux ──► architect ──► dev ──► qa
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） |
 | **L4 验收** | `active/gates.md` | QA 实测结果 + FAIL 清单 + `§2.4` 视觉段（A + U + V；dev 禁读） |
 | — | `active/bugs.md` | 未修复 bug 工作上下文（B-n 施工便签，修完搬走） |
-| — | `.cc_code/design/` | 方向卡、风格样板板与截图（uiux 写，**不是项目代码**，入 git） |
-| — | `.cc_code/test/visual/` | 视觉机器检查测试（qa 写，入 git）；`baseline/` 为截图基线（qa 独占，入 git） |
+| — | `.cc-code/design/` | 方向卡、风格样板板与截图（uiux 写，**不是项目代码**，入 git） |
+| — | `.cc-code/test/visual/` | 视觉机器检查测试（qa 写，入 git）；`baseline/` 为截图基线（qa 独占，入 git） |
 | — | `references/` | 项目级经验库（curator 全自动整理；INDEX 索引，architect / dev 按需读）。个人库 `~/.cc-code/lessons/`、团队库 `~/.cc-code/team/` 在项目外；主题文件写法范本见插件 `templates/references-example-async-queue.md` |
 | — | `docs/qa/` | QA 全量报告 + 合集板 + 证据产物 |
 | — | `backup/` | 冷数据归档：change-log.md / milestone-log.md / `retired/` 退役原文（人看历史，AI 工作时禁读） |
-| — | `.cc_code_version` | 场域版本戳 |
+| — | `.cc-code_version` | 场域版本戳 |
 
 > 谁写哪个文件、各 agent 的读写范围，单一出处 = `active/Agent.md` §二 / §三，此处不抄副本。`Agent.md` 与根目录 `CLAUDE.md` / `AGENTS.md` 是插件规范文件，唯一写者 = init 脚本（升级时机械覆盖，旧版先快照），项目内不手改。
 > 旧项目根目录的 `design.pen` 原地保留：**不读、不写、不转换**，不再是视觉事实源；视觉事实源是 `active/design.md`。
@@ -122,9 +122,9 @@ pm ──► uiux ──► architect ──► dev ──► qa
 | 两个模式 | `plan-uiux` **模式一 定风格**（新项目）、**模式二 改版**（已上线界面要改长相，qa 先出现状体检） |
 | 三道门 | ① 开工视觉门：本阶段涉及页面而 `design.md` 未锁 → 执行器拒跑，指路 `plan-uiux`；纯后端阶段放行标「不适用」<br>② 唯一视觉门：你亲口说「定了」，`design.md` 才锁定<br>③ 基线门：qa 通过后冻结截图基线；失败轮禁止冻结 |
 | 检查时机 | 现状体检（qa，模式二）／锁定前（uiux 自检 + 视觉地基 qa 复核）／开发后（qa，各执行命令）—— 三个时机的判据与规则号见插件 `skills/cc-code/references/ui-gates.md` |
-| 基线归属 | 截图基线 `.cc_code/test/visual/baseline/` 与允许值集合：**qa 独占写、入 git**；⛔ 不许全局忽略截图 |
+| 基线归属 | 截图基线 `.cc-code/test/visual/baseline/` 与允许值集合：**qa 独占写、入 git**；⛔ 不许全局忽略截图 |
 | 视觉地基 | `agent-mvp` 第一阶段固定：主题入口 + 全局框架 + 组件陈列页（项目里的**不上线路由**，逐项展示组件全部状态）；业务页面排在它之后 |
-| 合集板 | qa 把只能人看的审美问题（VS）汇总到 `.cc_code/docs/qa/` 的合集板给你看；**不卡流程、不进分母** |
+| 合集板 | qa 把只能人看的审美问题（VS）汇总到 `.cc-code/docs/qa/` 的合集板给你看；**不卡流程、不进分母** |
 | 双屏宽冒烟 | `deploy` 上线后 qa 在 **390 / 1440** 各截首页 + 一页主流程，并在同页同屏宽采样性能；只作证据，不新增阈值 |
 
 > 你说「太廉价 / 太花 / 太挤 / 像模板」这类人话时，uiux 会按插件 `frontend-forms.md` 的翻译表**只改主题数值**，不逐页重画；改完再走一次「定了」。
@@ -139,7 +139,7 @@ pm ──► uiux ──► architect ──► dev ──► qa
 | skill | 触发 | 什么时候用 |
 | --- | --- | --- |
 | `init` | `/cc-code:init` | 首次使用建好整个管理文件夹和核心文档；已有项目自动升级，全程零删除 |
-| `cc-code` | 自动 | 含 `.cc_code/` 的项目自动加载的流程管家：规划→开发→测试→验收，四步走完才准上线 |
+| `cc-code` | 自动 | 含 `.cc-code/` 的项目自动加载的流程管家：规划→开发→测试→验收，四步走完才准上线 |
 | `plan-mvp` | `/cc-code:plan-mvp` | 做新项目：pm 逐条问清需求并推断端与形态（不发问卷），uiux 写页面原型；【需求与原型批准】后 architect 问技术方案，【技术批准】后落盘 |
 | `plan-feature` | `/cc-code:plan-feature` | 加新功能：pm→uiux→architect 查冲突；新页版式两档（只用已锁数值免门但要登记；引入新数值/组件/母题回 `plan-uiux`） |
 | `plan-uiux` | `/cc-code:plan-uiux` | 定前端风格：方向卡（有条件）→ `design.md` 草稿 → 风格样板板，你说「定了」才锁；已上线界面要改版也走这里（模式二，qa 先体检） |
@@ -168,6 +168,8 @@ pm ──► uiux ──► architect ──► dev ──► qa
 > **1.13.0 起 plan 批准后自动开工**：你批准规划（定风格时说「定了」）后，对应的执行命令会自己接着跑，不用再敲。下面路线里标「自动」的步骤就是这样接上的；想停下随时按 Esc。上线（`deploy`）与交付（`pr`）仍只能你自己敲。
 >
 > **1.14.0 起执行命令运行中零提问**：规划收尾会先做一次「开工前断言体检」，把还没说清的地方趁你在场问完（每条带推荐答案，可以一句「都按推荐」）。开工后碰到规格缺口不会停下问你、也不会自己乱补：只把那一处挂起，其余照常做完。最后给你一份报告——先讲结果，再列挂起的问题和推荐答案，并附下一步命令和一段可直接粘贴的完整 prompt（同时写进 `status.md` 下一步），你补答一次就接着跑。
+
+> **1.15.0 起生成项目的代码零注释**：写出来的代码自己说明自己，不再带注释、被注释掉的代码和 `TODO` 标记，只留达成需求的最短实现。工具读取的指令（shebang、lint / 类型检查 / 编译器指令）不算注释。同版统一命名：本目录由 `.cc_code/` 改名 `.cc-code/`；若你的项目里还留着旧的 `.cc_code/`，先手动改名为 `.cc-code/`，再重跑 `init`。
 
 ### 路线 A：全新项目（0 → MVP）
 
@@ -306,7 +308,7 @@ AI：Dev 写 → QA 验：同一条断言连着两轮没过（QA 标「连续」
 
 | 级别 | 位置 | 说明 |
 | --- | --- | --- |
-| 项目 | `.cc_code/references/` | 跟项目走；architect / dev 读 |
+| 项目 | `.cc-code/references/` | 跟项目走；architect / dev 读 |
 | 个人 | `~/.cc-code/lessons/` | 跟人走；curator 写，architect 读，经 architect 转写进 `project.md` §五 才影响开发 |
 | 团队 | `~/.cc-code/team/<仓库名>/` | 只读；把 git 地址发给 AI 并说明是团队经验，由 curator 克隆 |
 

@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.14.0** ｜ [English](./README.en.md) ｜ 简体中文
+> Version: **1.15.0** ｜ [English](./README.en.md) ｜ 简体中文
 
 > 极简开发工作流系统 —— 把 LLM 装进「认知沙盒」，让它成为精确、稳定、可溯源的自动化软件工业母机。
 > 宪法原则：**只对结果负责，不在乎过程**（结果是否符合需求是唯一尺子）。
@@ -36,10 +36,10 @@
 ## 设计哲学
 
 LLM 写代码有三病：**写着写着忘了目标、上下文越滚越脏、凭记忆瞎答**。
-cc-code 的处方：**把记忆、状态、规则全部外部寄存到 `.cc_code/` 静态文件**，AI 每次会话按协议读文件定位自己，而不是靠脑容量。
+cc-code 的处方：**把记忆、状态、规则全部外部寄存到 `.cc-code/` 静态文件**，AI 每次会话按协议读文件定位自己，而不是靠脑容量。
 
 ```
-① 记忆/逻辑/状态全外部寄存 ── 不交给 agent，落 .cc_code/ 静态文件
+① 记忆/逻辑/状态全外部寄存 ── 不交给 agent，落 .cc-code/ 静态文件
 ② 责任垂直化 ── 每角色只掌一层，上下文干净，禁止越权
 ③ active 三判据 ── 最新 + 最完整 + 最纯净（硬铁律）
 ④ 规则单一出处 ── 一条规则只写在「受众必经之路」上一次，⛔禁复述
@@ -101,7 +101,7 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
 
 谁写哪个文件见 `templates/Agent.md` §二 / §三，此处不抄副本。
 
-除 curator 外，所有 agent 开 `memory: project`（记忆存在生成项目的 `.claude/agent-memory/<agent>/`，只记本角色经验）；项目约定永远从 `.cc_code/active/*` 读，不从记忆读。Codex 端本版只保证生成链不坏（inherit 档继承父会话，不写 model 行；uiux 的 opus 档映射 gpt-5.4 + effort high）。
+除 curator 外，所有 agent 开 `memory: project`（记忆存在生成项目的 `.claude/agent-memory/<agent>/`，只记本角色经验）；项目约定永远从 `.cc-code/active/*` 读，不从记忆读。Codex 端本版只保证生成链不坏（inherit 档继承父会话，不写 model 行；uiux 的 opus 档映射 gpt-5.4 + effort high）。
 
 **主人参与点（全流程只有这几处）**：
 
@@ -202,6 +202,8 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
              过期内容 → backup/retired/<源文件名>.md（原文整段搬走, 一字不丢）
 ```
 
+**1.15.0：** 生成项目的代码零注释。技术宪法（`project.md` §二）新增第 6 条铁律：代码自己说明自己，意图靠命名与结构表达，源码与测试代码都不许写注释、留被注释掉的代码、`TODO` 标记、冗余分支和死代码，只写达成需求的最短、最准确的实现；工具读取的指令（shebang、lint / 类型检查 / 编译器指令）不算注释。dev 交付前逐文件自查一遍，命中即删净。同版统一命名：生成项目的场域目录由 `.cc_code/` 改名 `.cc-code/`（版本戳随之改为 `.cc-code_version`，权限路径与忽略规则同步），与个人级 `~/.cc-code/` 一致，全仓库不再有 `cc_code` 写法。已有 `.cc_code/` 的旧项目不会被自动改名：先手动改名为 `.cc-code/`，再重跑 `init`（版本戳缺失会走升级迁移）。
+
 **1.12.0：** 新增 `/cc-code:pr`——把已验收的改动交给外部审查平台：规范 commit → 推送功能分支 → 带描述建合并请求（改了什么 / 怎么测的 / 出事怎么撤 / 关联规格 / 影响面，高风险加决策日志），然后停手。qa 新增「提交证据」：重跑本次断言的命令，原始输出与截图写成证据文件，主控原样拼进描述、不改一字。主控的唯一显式例外改为「版本库操作」，交付只限 pr 命令内、不碰主干。被打回或线上 bug 照常走 debug / feature 链。入口说明 `CLAUDE.md` 压到 100 行以内。skill 16 → 17，agent 6 不变。
 
 **1.12.1：** 定风格提速。对比度提前到写数值时就算（设计规格新增「文字与底色配对表」，不达标直接改色值，不用等页面渲染出来再返工）；uiux 锁前自检规定检查顺序（先修溢出、再量其余、最后可访问性复核），修复轮只复查没过的项，截图只在终检拍一次；修复轮最多 3 轮，超了交回卡点和推荐解法问主人，绝不带瑕疵锁定。
@@ -216,7 +218,7 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
 
 **1.10.0：** 经验沉淀交给新增的 **curator** agent，全自动、静默，主人零操作、零确认、零裁决，最终报告只多一行结果（无变化不写）。
 - 执行器（agent-mvp / agent-feature / agent-debug / just-do-it）每次结算后，主控后台派 curator；qa 只在验收矩阵上标「连续 / 回归」与根因类别，curator 过三道筛后按级别分库，architect / dev 按渐进式披露读 INDEX 并在完成报告里写「采纳经验」一行。
-- 经验库三级同构：项目 `.cc_code/references/`、个人 `~/.cc-code/lessons/`、团队 `~/.cc-code/team/<仓库名>/`（只读）；只追加不覆盖，7 个活跃日未采纳休眠、14 个归档。
+- 经验库三级同构：项目 `.cc-code/references/`、个人 `~/.cc-code/lessons/`、团队 `~/.cc-code/team/<仓库名>/`（只读）；只追加不覆盖，7 个活跃日未采纳休眠、14 个归档。
 - 新增唯一的 **Stop hook** 做保底（只比时间戳，不调 AI、不联网），漏派 curator 时提醒主会话补派；agent 5 → 6。
 - `init` 一次配好：建经验库骨架，并幂等合并 `.claude/settings.local.json` 权限，写个人库、拉团队库不弹确认。
 - codex 暂不适配（生成链照常、校验不破）；agent-whole-qa 本次不接入。
@@ -326,9 +328,9 @@ pm ──► uiux ──► architect ──► dev ──► qa
 | :--- | :--- | :--- | :--- | :--- |
 | 阻断 | `VH` | 是 | 是 | `gates.md` §2.4 V 段 → Critical Failures → 回 dev（≤3 轮） |
 | 次要 | `VM` | 否 | 是（随组行） | 行内 + Minor Failures |
-| 人判 | `VS` | 否 | 否 | **合集板**（`.cc_code/docs/qa/`），主人看 |
+| 人判 | `VS` | 否 | 否 | **合集板**（`.cc-code/docs/qa/`），主人看 |
 
-- **机器检查写成测试运行器测试**（Playwright），提交进 `.cc_code/test/visual/`；Playwright 浏览器工具只做探索取证；性能只走 Lighthouse 命令行。
+- **机器检查写成测试运行器测试**（Playwright），提交进 `.cc-code/test/visual/`；Playwright 浏览器工具只做探索取证；性能只走 Lighthouse 命令行。
 - **视觉模型只给证据，不给判词**：输出只能进 VS 线索与合集板，⛔ 不阻断。
 - 九个组码：01 设计数值（锁前）／02 依赖与源码／03 颜色与主题一致／04 字体与排版／05 布局与构图／06 视觉对齐／07 文本与内容／08 动效／09 响应式与可访问性与性能与基线。
 
@@ -337,10 +339,10 @@ pm ──► uiux ──► architect ──► dev ──► qa
 | 事项 | 口径 |
 | :--- | :--- |
 | 视觉地基 | `project.md` §九 **首个阶段固定**：主题入口 + 全局框架 + 组件陈列页（项目里**不上线**的路由）；业务页面排在它之后，主题未过视觉门不开工 |
-| 基线归属 | 截图基线 `.cc_code/test/visual/baseline/` 与允许值集合：**qa 独占写、入 git**；只比组件陈列页与样板页（数据固定），按「浏览器 + 系统」分文件 |
+| 基线归属 | 截图基线 `.cc-code/test/visual/baseline/` 与允许值集合：**qa 独占写、入 git**；只比组件陈列页与样板页（数据固定），按「浏览器 + 系统」分文件 |
 | 合集板 | qa 产出、主人看、**不卡流程**；收口与加新页后给一次 |
 | 双屏宽冒烟 | `deploy` 上线后 qa 在 **390 / 1440** 各截首页 + 一页主流程，并在同页同屏宽采样性能；只作证据，不新增阈值 |
-| 目录归属 | `.cc_code/design/`（uiux 写：方向卡、样板板与截图）／`.cc_code/test/visual/`（qa 写：视觉测试）／`.cc_code/test/visual/baseline/`（qa 独占：基线）／`.cc_code/docs/qa/`（qa 写：逐轮报告与合集板） |
+| 目录归属 | `.cc-code/design/`（uiux 写：方向卡、样板板与截图）／`.cc-code/test/visual/`（qa 写：视觉测试）／`.cc-code/test/visual/baseline/`（qa 独占：基线）／`.cc-code/docs/qa/`（qa 写：逐轮报告与合集板） |
 | 忽略口径 | 只忽略临时产物（`docs/qa/artifacts/`、`coverage/`、`test-results/`）；⛔ 绝不用 `*.png` / `screenshots/` 全局通配 ignore 截图，⛔ 设计目录与基线必须入库 |
 
 ### 其它命令的视觉边界
@@ -373,7 +375,7 @@ pm ──► uiux ──► architect ──► dev ──► qa
 
 ```
 /cc-code:init          搭场域（9 个规范骨架 + bugs.md debug 便签 + 迁移散落物 + 盖版本戳
-                       + 设计目录与截图基线目录 + 刷新 .cc_code/README.md 使用手册）
+                       + 设计目录与截图基线目录 + 刷新 .cc-code/README.md 使用手册）
                        旧版场域自动走升级迁移（零删除）
        ↓
 会话开启(2步)          Read Agent.md(读权限表) → status.md(定坐标 + 「风格：」行)
@@ -445,11 +447,11 @@ pm ──► uiux ──► architect ──► dev ──► qa
 ```
 
 - **新项目**：直接搭场域 + 盖版本戳，切 PM 等需求。
-- **旧项目（无 `.cc_code/`）**：备份旧 `CLAUDE.md` → `.cc_code/backup/YYYY-MM/CLAUDE.md.legacy`，主控只分拣，按文件派 pm / uiux / architect / qa 按映射表分拆回填 `active/` 各文件（`prd`→pm、`ux`/`design`→uiux、`project/data/api`→architect、`gates/bugs`→qa），`Agent.md` 与根目录 `CLAUDE.md` 由 init 脚本按插件模板覆盖。
-- **前端项目**：`init` 建好 `.cc_code/design/`（方向卡与样板板）与 `.cc_code/test/visual/baseline/`（截图基线）两个目录，两者都入 git；升级轨会做一次机械前端探测，无前端时 `design.md` 只建骨架并标「不适用（无前端）」，不派 uiux。
-- **旧版场域（已有 `.cc_code/` 但版本戳缺失或更旧）**：自动走升级迁移 —— **归档 → 清点 → 迁移 → 校验 → 归位 → 盖戳**，`init.sh` 中 `rm` 出现 0 次，旧物只 `cp` 快照与 `mv` 归位，内容永远可回溯。校验门未过则停手，戳不盖，下次 `init` 仍判为待升级。
+- **旧项目（无 `.cc-code/`）**：备份旧 `CLAUDE.md` → `.cc-code/backup/YYYY-MM/CLAUDE.md.legacy`，主控只分拣，按文件派 pm / uiux / architect / qa 按映射表分拆回填 `active/` 各文件（`prd`→pm、`ux`/`design`→uiux、`project/data/api`→architect、`gates/bugs`→qa），`Agent.md` 与根目录 `CLAUDE.md` 由 init 脚本按插件模板覆盖。
+- **前端项目**：`init` 建好 `.cc-code/design/`（方向卡与样板板）与 `.cc-code/test/visual/baseline/`（截图基线）两个目录，两者都入 git；升级轨会做一次机械前端探测，无前端时 `design.md` 只建骨架并标「不适用（无前端）」，不派 uiux。
+- **旧版场域（已有 `.cc-code/` 但版本戳缺失或更旧）**：自动走升级迁移 —— **归档 → 清点 → 迁移 → 校验 → 归位 → 盖戳**，`init.sh` 中 `rm` 出现 0 次，旧物只 `cp` 快照与 `mv` 归位，内容永远可回溯。校验门未过则停手，戳不盖，下次 `init` 仍判为待升级。
 
-> 根目录 `CLAUDE.md` 是纯入口引导（会话开启协议 + 三铁律 + 文件索引），不含业务状态。Claude Code 原生自动加载它，从而被引导进 `.cc_code/` 状态机。
+> 根目录 `CLAUDE.md` 是纯入口引导（会话开启协议 + 三铁律 + 文件索引），不含业务状态。Claude Code 原生自动加载它，从而被引导进 `.cc-code/` 状态机。
 
 ## Codex CLI 适配（1.1.0）
 
@@ -486,7 +488,7 @@ $cc-code:plan-mvp 触发
 | :--- | :--- | :--- |
 | 自动 | plan-mvp / plan-feature 触发即 AI 自开 plan-lock，hook 拦下一切 Edit/Write/apply_patch（plan-debug 不进 plan 模式，不开） | 引擎级拦截 |
 | 加固 | 人可先敲内建 `/plan`（引擎级只读，双层更硬） | 引擎级只读 |
-| 出关 | AI 呈落盘清单 → 人点头 → AI `rm .cc_code/.runtime/plan-lock` | 对话内确认 |
+| 出关 | AI 呈落盘清单 → 人点头 → AI `rm .cc-code/.runtime/plan-lock` | 对话内确认 |
 
 ### 已知残余差异（诚实清单）
 
@@ -531,7 +533,7 @@ $cc-code:plan-mvp 触发
 
 测试基建契约登记在 `active/project.md` §六。三条铁律：
 
-1. **测试代码必须入 git** —— codegraph 尊重 `.gitignore`，被 ignore 的测试不进索引 → `affected` 永久失效。该 ignore 的是测试**产物**（`coverage/` / `test-results/` / `.cc_code/docs/qa/artifacts/`），不是测试**代码**。`init` 新建的 `.cc_code/test/` 默认不 ignore；视觉测试 `.cc_code/test/visual/`、截图基线 `baseline/` 与设计目录 `.cc_code/design/` 同样必须入库——⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。
+1. **测试代码必须入 git** —— codegraph 尊重 `.gitignore`，被 ignore 的测试不进索引 → `affected` 永久失效。该 ignore 的是测试**产物**（`coverage/` / `test-results/` / `.cc-code/docs/qa/artifacts/`），不是测试**代码**。`init` 新建的 `.cc-code/test/` 默认不 ignore；视觉测试 `.cc-code/test/visual/`、截图基线 `baseline/` 与设计目录 `.cc-code/design/` 同样必须入库——⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。
 2. **测试必须 import 被测源码** —— 静态 `import` ✅ 动态 `await import()` ✅ 纯 HTTP 打接口 ⛔（无 import 边可追）。
 3. **非标准命名必须登记 glob** —— 默认只认 `*.spec.*` / `*.test.*` / `__tests__/`，其余需 `--filter`。
 
@@ -542,7 +544,7 @@ $cc-code:plan-mvp 触发
 | skill | 触发 | 用途 |
 | --- | --- | --- |
 | `init` | `/cc-code:init` | 首次使用建好整个管理文件夹和核心文档；已有项目自动升级，全程零删除 |
-| `cc-code` | 自动 | 含 `.cc_code/` 的项目自动加载的流程管家：规划→开发→测试→验收，四步走完才准上线 |
+| `cc-code` | 自动 | 含 `.cc-code/` 的项目自动加载的流程管家：规划→开发→测试→验收，四步走完才准上线 |
 | `plan-mvp` | `/cc-code:plan-mvp` | 做新项目：pm 逐条问清需求并推断端与形态（不发问卷），uiux 画页面原型；【需求与原型批准】后 architect 问技术方案，【技术批准】后落盘 |
 | `plan-feature` | `/cc-code:plan-feature` | 加新功能前先扫现有代码与已锁的视觉规格查冲突，列出改哪建哪；新页版式两档（免门登记 / 回门转 `plan-uiux`） |
 | `plan-uiux` | `/cc-code:plan-uiux` | 定前端风格：方向卡（有条件）→ `design.md` 草稿 → 风格样板板，你说「定了」才锁；已上线界面要改版也走这里（模式二，qa 先体检） |
@@ -566,7 +568,7 @@ $cc-code:plan-mvp 触发
 
 ## Agent（6 个）
 
-六个 agent 与 cc-code 角色一一对应（**角色 = agent**，主控只编排），**独立于任何具体项目**，所有项目约定一律 defer 到 `.cc_code/active/project.md`；测试 / 构建 / 自检命令只认其中的测试基建契约：
+六个 agent 与 cc-code 角色一一对应（**角色 = agent**，主控只编排），**独立于任何具体项目**，所有项目约定一律 defer 到 `.cc-code/active/project.md`；测试 / 构建 / 自检命令只认其中的测试基建契约：
 
 
 
@@ -579,7 +581,7 @@ $cc-code:plan-mvp 触发
 | `uiux` | opus | UIUX（L2 双文件作者） | 写 `ux.md`（形态表 / 页面清单 / ASCII 原型 / testid / 五态 / 断点 / 流转）与 `design.md`（风格与长相）；`plan-uiux` 里出方向卡、风格样板板与截图；**不写项目代码**，只在 plan-mvp / plan-feature / plan-uiux 出场 |
 | `curator` | sonnet | Curator（经验整理，后台静默） | 所有经验库的唯一写者：结算后过三道筛、分级、追加、去重、休眠 / 归档、重建 INDEX；只回一行结果；不碰 active、源码与视觉段 |
 
-> agent 定义「怎么干」，cc-code 定义「干什么+在哪干」，`.cc_code/active/` 是唯一耦合接口。
+> agent 定义「怎么干」，cc-code 定义「干什么+在哪干」，`.cc-code/active/` 是唯一耦合接口。
 
 ## 文件分层（L0~L4）
 
@@ -629,7 +631,7 @@ cc-code/
 ```
 项目根/
 ├── CLAUDE.md              🧭 入口引导（Claude 原生自动加载，纯协议不含业务状态）
-└── .cc_code/
+└── .cc-code/
     ├── README.md          🧭 使用手册（每次 init 刷新：项目逻辑 / Skill / 使用方案 / 示例）
     ├── active/          🔴 热数据（每次对话必读，按 L0~L4 分层）
     │   ├── Agent.md       L0 角色路由表 / 最高宪法
@@ -651,15 +653,15 @@ cc-code/
     ├── references/      🟢 项目级经验库（curator 全自动整理：INDEX + 主题文件 + archive/ + log/，角色按需读）
     ├── backup/          🧊 冷数据（change-log / milestone-log / retired/ 退役原文 / CLAUDE.md.legacy；默认不入库）
     │   └── YYYY-MM/     升级时：pre-upgrade-<旧版>/ 只读快照 + upgrade_audit.md + superseded/ 归位物
-    └── .cc_code_version 🔖 场域版本戳（决定 init 是否走升级迁移）
+    └── .cc-code_version 🔖 场域版本戳（决定 init 是否走升级迁移）
 
-跨项目经验库（不在 .cc_code/ 里，init 建好）：
+跨项目经验库（不在 .cc-code/ 里，init 建好）：
 ~/.cc-code/
     ├── lessons/         🟢 个人库（curator 写，跟人走，结构同项目库）
     └── team/<仓库名>/   🟢 团队库（只读，curator 只负责克隆与拉取）
 ```
 
-> 忽略口径：只忽略临时产物（`.cc_code/docs/qa/artifacts/`、`coverage/`、`test-results/`）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图——`.cc_code/design/` 与 `.cc_code/test/visual/baseline/` 必须入库。
+> 忽略口径：只忽略临时产物（`.cc-code/docs/qa/artifacts/`、`coverage/`、`test-results/`）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图——`.cc-code/design/` 与 `.cc-code/test/visual/baseline/` 必须入库。
 
 ## 角色串行
 
@@ -725,7 +727,7 @@ agent-whole-qa 本次不接入。
 
 | 级别 | 位置 | 谁写 |
 | --- | --- | --- |
-| 项目 | `.cc_code/references/` | curator |
+| 项目 | `.cc-code/references/` | curator |
 | 个人 | `~/.cc-code/lessons/` | curator |
 | 团队 | `~/.cc-code/team/<仓库名>/` | 只读；curator 只负责克隆与拉取（每个活跃日最多一次，限时，失败静默跳过） |
 
@@ -800,7 +802,7 @@ architect 与 dev 的完成报告都必含一行「采纳经验：<条目标题>
 
 ## 唯一的 Stop hook
 
-cc-code 只有**一个** Stop hook，职责单一：经验整理的保底提醒。其余 `.cc_code/` 文件仍由 AI 在对话内顺手写。
+cc-code 只有**一个** Stop hook，职责单一：经验整理的保底提醒。其余 `.cc-code/` 文件仍由 AI 在对话内顺手写。
 
 ```
  会话收尾（Stop）
@@ -808,7 +810,7 @@ cc-code 只有**一个** Stop hook，职责单一：经验整理的保底提醒�
       ▼
  已处于 hook 续跑中？ ──是──► 立即退出（防循环）
       │否
- 项目有 .cc_code/ 且有开工时间戳？ ──否──► 静默退出
+ 项目有 .cc-code/ 且有开工时间戳？ ──否──► 静默退出
       │是
  验收记录修改时间 新于 curator 开工时间戳？ ──否──► 静默退出
       │是
@@ -837,7 +839,7 @@ cc-code 只有**一个** Stop hook，职责单一：经验整理的保底提醒�
 
 ## 新手入门
 
-每个项目 init 后，`.cc_code/README.md` 会生成一份**使用手册**（项目逻辑 / Skill 一览 / 使用方案 / 使用示例），并且**每次 `/cc-code:init` 自动刷新到最新版** —— 不熟悉 cc-code 的协作者直接读它即可，无需翻本仓库。
+每个项目 init 后，`.cc-code/README.md` 会生成一份**使用手册**（项目逻辑 / Skill 一览 / 使用方案 / 使用示例），并且**每次 `/cc-code:init` 自动刷新到最新版** —— 不熟悉 cc-code 的协作者直接读它即可，无需翻本仓库。
 
 ## License
 

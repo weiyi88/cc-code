@@ -14,18 +14,19 @@ skills/      17 个目录  → /cc-code:<name> 显式调用 或 自然语言自�
 agents/       6 个 .md → pm / architect / dev / qa / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 双文件写者，只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者）
 hooks/        hooks.json + curator-reminder.sh（唯一的 Stop hook：经验整理保底提醒，只比时间戳，不调 AI、不联网）
 scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）
-templates/   10 个 .md 骨架（L0~L4 九件 + bugs.md debug 施工便签）+ references-INDEX.md（init 时 cp 进 .cc_code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
+templates/   10 个 .md 骨架（L0~L4 九件 + bugs.md debug 施工便签）+ references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
 assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→ init.sh --codex 落用户项目
 ```
 
 > 历史沿革：早期版本有 `commands/` 目录，现已全部并入 `skills/`。
-> 0.5.0 起删除 `hooks/`（Stop Hook 机制废除）与 `templates/errors.md` —— 所有 `.cc_code/` 文件由 AI 顺手写，无自动化机械活。
+> 0.5.0 起删除 `hooks/`（Stop Hook 机制废除）与 `templates/errors.md` —— 所有 `.cc-code/` 文件由 AI 顺手写，无自动化机械活。
 > 1.1.0 起 `assets/codex/` 回归 hooks —— 性质不同：0.5.0 删的是「自动写文件」的机械活，1.1.0 加的是「拦写操作」的守门护栏。
 > 1.10.0 起重新引入**唯一的 Stop hook**（`hooks/`，经验整理保底：只比 `gates.md` 与 curator 开工时间戳，不调 AI、不联网、同一次改动最多提醒一次）；0.5.0 的废除沿革保留，该 hook 不写任何文件内容。
 > 1.11.0 起新增**前端与视觉子系统**：`plan-uiux` ⇄ `agent-uiux` 一对新命令、`templates/design.md`、四份共用参考（`ui-gates` / `frontend-forms` / `dev-qa-loop` / `assertions`，后者由 agent-whole-qa 参考迁址）；pen 主链降级为方向卡可选介质。
 > 1.12.0 起新增**交付命令** `pr`（与 `deploy` 同为出口命令，配 `skills/pr/references/mr-template.md` 格式唯一出处）；主控的唯一显式例外改称「版本库操作」，交付只限该命令内；qa 新增「提交证据」一节。外部审查平台与 cc-code 的边界：pr 是唯一出口，打回与线上 bug 照常走 debug / feature 链。
 > 1.13.0 起 **plan 批准后自动开工**：`agent-mvp` / `agent-feature` / `agent-debug` / `agent-uiux` 四个执行命令去掉触发闸门，由对应 plan 命令在批准（或「定了」）后直接调起；没批准的规划由执行命令自己的入口检查拒跑。plan / 出口（`deploy` / `pr`）/ `just-do-it` / `init` / `agent-whole-qa` 等其余命令闸门不变。Codex 侧 plan 结束不再回锁，放开给执行命令写盘。
 > 1.14.0 起 **执行命令运行中零提问**：plan-mvp / plan-feature 收尾加「开工前断言体检」（编排 = `templates/Agent.md` §五，判据 = `agents/qa.md`），缺口趁主人在场问完才开工；agent-* 运行中的规格缺口一律挂起（不问、不发明，其余照跑），结尾一份交人报告附下一步命令与可直接粘贴的完整 prompt（单一出处 = `skills/cc-code/references/dev-qa-loop.md` §九；能自己定 / 必须挂起的分界只在 `agents/dev.md`）。
+> 1.15.0 起 **零注释铁律**：生成项目的源码与测试代码一律不写注释（唯一出处 = `templates/project.md` §二第 6 条），dev 交付前自查一行只指向该条（`agents/dev.md` Step 4），qa 不新增审查职责。同版统一命名：场域目录 `.cc_code/` → `.cc-code/`（`scripts/init.sh` 的 TARGET 与版本戳 `.cc-code_version` 为唯一出处，其余文件只引用该名）。
 
 ## Codex 适配生成链（1.1.0）
 
@@ -73,7 +74,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 | 视觉判词、规则号、阈值、允许值集合、基线纪律、`gates.md` V 段写法 | 插件 `skills/cc-code/references/ui-gates.md` |
 | 一轮定义、按失败项计轮、≤3 轮、升级包、任务单最小字段 | 插件 `skills/cc-code/references/dev-qa-loop.md` |
 | 页面 / 五态 / 断点 / 转场的断言写法 | 插件 `skills/cc-code/references/assertions.md`（1.11.0 起从 agent-whole-qa 迁址，语义未变） |
-| 设计规格章节 | `templates/design.md`（生成项目 `.cc_code/active/design.md`） |
+| 设计规格章节 | `templates/design.md`（生成项目 `.cc-code/active/design.md`） |
 
 ### 两个模式与一个视觉门
 
@@ -95,14 +96,14 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 ### 视觉地基与基线
 
 - `project.md` §九 首个阶段固定为**视觉地基**：主题入口 + 全局框架 + 组件陈列页（不上线路由）；业务页面泳道在视觉门过之前不开工。
-- 视觉测试 `.cc_code/test/visual/`、截图基线 `.cc_code/test/visual/baseline/`、允许值集合：**qa 独占写、入 git**；`init.sh` 只建目录并写忽略注释，⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。
+- 视觉测试 `.cc-code/test/visual/`、截图基线 `.cc-code/test/visual/baseline/`、允许值集合：**qa 独占写、入 git**；`init.sh` 只建目录并写忽略注释，⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。
 - 运行时视觉检查（浏览器层）只在 qa 与并行泳道的**汇合回归**跑；泳道内 qa 只回逻辑层报告。
 
 ---
 
 ## 状态机
 
-详见 `skills/cc-code/SKILL.md`。核心：所有 `.cc_code/` 文件都由 AI 在对话内顺手写（需理解力），无自动化机械活。`status.md` 只答坐标 / 卡点 / 下一步，长度恒定一屏；里程碑一律落 `backup/milestone-log.md`。
+详见 `skills/cc-code/SKILL.md`。核心：所有 `.cc-code/` 文件都由 AI 在对话内顺手写（需理解力），无自动化机械活。`status.md` 只答坐标 / 卡点 / 下一步，长度恒定一屏；里程碑一律落 `backup/milestone-log.md`。
 
 ## 规则归属：单一出处（SSOT）分层 — 0.13.1 立规
 
@@ -197,7 +198,7 @@ codegraph MCP server **只暴露 `codegraph_explore` 一个工具**。
 
 ## 场域版本戳与三轨升级
 
-`.cc_code/.cc_code_version` 记录场域形态对应的插件版本，是 `init` 的分流判据：
+`.cc-code/.cc-code_version` 记录场域形态对应的插件版本，是 `init` 的分流判据：
 
 ```
 active/Agent.md 存在？

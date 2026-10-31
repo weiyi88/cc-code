@@ -17,7 +17,7 @@ export const meta = {
 
 // ── 参数（主控在 PREFLIGHT 后传入；脚本无文件系统、取不到时间）──
 const cfg = args || {}
-const ROOT = cfg.projectRoot || '.cc_code'
+const ROOT = cfg.projectRoot || '.cc-code'
 const ACTIVE = `${ROOT}/active`
 const DATE = cfg.date || 'undated'
 const BASE_URL = cfg.baseUrl || ''

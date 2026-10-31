@@ -22,7 +22,7 @@ disable-model-invocation: true
 
 | 检查 | 不过时 |
 | --- | --- |
-| 有 `.cc_code/active/` | 指路 `/cc-code:init` |
+| 有 `.cc-code/active/` | 指路 `/cc-code:init` |
 | `gates.md` §一 Verdict = PASS 且 §三 为空 | 指路 `/cc-code:agent-whole-qa` |
 | 工作区干净（无未提交改动） | 列出文件，问主人是否提交；⛔ 不擅自提交 |
 
@@ -94,7 +94,7 @@ disable-model-invocation: true
 | 项 | 内容 |
 | --- | --- |
 | 尺子 | §8.1 每个组件的健康检查 + 登录流程能走通；视觉子集按 `../cc-code/references/ui-gates.md`「开发后」（首页 + 一页主流程） |
-| 证据 | 健康检查实测结果 + 线上日志（按 project.md §七 去平台查发布后时段的 ERROR）；视觉与性能证据落 `project.md` §六 登记的产物目录（默认 `.cc_code/docs/qa/artifacts/`），`gates.md` §八 只留路径与结论 |
+| 证据 | 健康检查实测结果 + 线上日志（按 project.md §七 去平台查发布后时段的 ERROR）；视觉与性能证据落 `project.md` §六 登记的产物目录（默认 `.cc-code/docs/qa/artifacts/`），`gates.md` §八 只留路径与结论 |
 | 视觉冒烟 | 首页 + 一页主流程 × **390 / 1440** 各一张截图；只作证据，⛔ 不自行定审美、⛔ 不新增阈值 |
 | 性能采样 | 同页同屏宽跑 Lighthouse 命令行；严重级别只按 `project.md` §六「性能门限」**那一行**取；未登记 → 只记录数值、不判、不阻断 |
 | 无前端 | 视觉冒烟与性能采样两行跳过，在 `gates.md` §八 写明「不适用（无前端）」 |

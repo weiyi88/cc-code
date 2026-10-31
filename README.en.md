@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.14.0** ｜ English ｜ [简体中文](./README.md)
+> Version: **1.15.0** ｜ English ｜ [简体中文](./README.md)
 
 > A minimalist development workflow system — puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
 > Constitutional principle: **own the result, not the process** (whether the result meets the requirements is the only yardstick).
@@ -36,10 +36,10 @@
 ## Design Philosophy
 
 LLMs writing code suffer three diseases: **forgetting the goal mid-way, context rot, and hallucinating from memory**.
-cc-code's prescription: **externalize all memory, state, and rules into `.cc_code/` static files**. The AI locates itself by reading files per protocol each session, not by brain capacity.
+cc-code's prescription: **externalize all memory, state, and rules into `.cc-code/` static files**. The AI locates itself by reading files per protocol each session, not by brain capacity.
 
 ```
-① Memory/log/state fully externalized ── not in the agent, in .cc_code/ static files
+① Memory/log/state fully externalized ── not in the agent, in .cc-code/ static files
 ② Responsibility verticalized ── each role owns one layer, clean context, no overreach
 ③ active three criteria ── latest + most complete + purest (hard iron rule)
 ④ Single source of truth for rules ── each rule is written exactly once, on its
@@ -105,7 +105,7 @@ uiux appears on the planning side only (`plan-mvp` / `plan-feature` / `plan-uiux
 
 Who writes which file: see `templates/Agent.md` §2 / §3 (single source; not copied here).
 
-Every agent except curator has `memory: project` (stored in the generated project's `.claude/agent-memory/<agent>/`, role-specific lessons only); project conventions are always read from `.cc_code/active/*`, never from memory. On Codex this release only guarantees the generation chain still works (the inherit tier writes no model line and follows the parent session; uiux's opus tier maps to gpt-5.4 + effort high).
+Every agent except curator has `memory: project` (stored in the generated project's `.claude/agent-memory/<agent>/`, role-specific lessons only); project conventions are always read from `.cc-code/active/*`, never from memory. On Codex this release only guarantees the generation chain still works (the inherit tier writes no model line and follows the parent session; uiux's opus tier maps to gpt-5.4 + effort high).
 
 **Owner participation points (the only ones in the whole flow)**:
 
@@ -207,6 +207,8 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
                retired content → backup/retired/<source>.md (moved verbatim, nothing lost)
 ```
 
+**1.15.0:** zero comments in generated code. The technical constitution (`project.md` §2) gains rule 6: code explains itself, intent is carried by naming and structure. Source and test code may not contain comments, commented-out code, `TODO` markers, redundant branches or dead code — only the shortest, most accurate implementation of the requirement. Tool-read directives (shebang, lint / type-check / compiler directives) do not count as comments. dev checks every touched file once before delivery and strips any hit. Unified naming in the same release: the field directory of generated projects is renamed from `.cc_code/` to `.cc-code/` (the version stamp becomes `.cc-code_version`; permission paths and ignore rules follow), matching the personal-level `~/.cc-code/`, and no `cc_code` spelling remains in the repo. Existing projects with a `.cc_code/` are not renamed automatically: rename it to `.cc-code/` by hand, then rerun `init` (a missing version stamp triggers the upgrade migration).
+
 **1.12.0:** adds `/cc-code:pr` — hands accepted changes to an external review platform: a conventional commit → push a feature branch → open a merge request with the description (what changed / how it was tested / how to roll back / linked spec / blast radius, plus a decision log for high risk), then stops. qa gains "submission evidence": it reruns the commands for this increment's assertions and writes the raw output and screenshots into an evidence file, which the orchestrator pastes into the description verbatim. The orchestrator's single explicit exception becomes "version-control operations"; delivery happens only inside the pr command and never touches the main branch. Rejections and production bugs still go through the debug / feature chains. The entry file `CLAUDE.md` is trimmed to 100 lines. Skills 16 → 17, agents stay 6.
 
 **1.12.1:** faster style locking. Contrast is now computed while the values are written (the design spec gains a "text × background pairing table"; a failing pair is fixed by changing the color value, with no render-and-redo loop). The uiux pre-lock self-check gets a fixed order (overflow first, then the remaining groups, accessibility last as a recheck); repair rounds recheck only what failed, and screenshots are taken once at the final check. Repair rounds are capped at 3; past that, uiux hands back the blocker and a recommended fix for the owner, and never locks with known violations.
@@ -221,7 +223,7 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
 
 **1.10.0:** experience sediment is handed to a new **curator** agent: fully automatic and silent - the owner does nothing, confirms nothing, rules on nothing, and sees exactly one result line in the final report (nothing written when nothing changed).
 - After every settlement of an executor (agent-mvp / agent-feature / agent-debug / just-do-it) the orchestrator dispatches curator in the background; qa only marks "consecutive / regression" and the root-cause category on the acceptance matrix, curator runs three gates and files lessons into the right level, architect / dev read the INDEX progressively and report an "adopted experience" line.
-- Three libraries share one structure: project `.cc_code/references/`, personal `~/.cc-code/lessons/`, team `~/.cc-code/team/<repo>/` (read-only); append-only, dormant after 7 active days without adoption, archived after 14.
+- Three libraries share one structure: project `.cc-code/references/`, personal `~/.cc-code/lessons/`, team `~/.cc-code/team/<repo>/` (read-only); append-only, dormant after 7 active days without adoption, archived after 14.
 - A new, **only** Stop hook is the safety net (compares timestamps only - no AI, no network) and reminds the main session to dispatch curator if it was forgotten; agents 5 → 6.
 - `init` configures everything once: creates the library skeletons and idempotently merges `.claude/settings.local.json` permissions so writing the personal library and pulling the team library never prompt.
 - Codex not adapted yet (generation chain unchanged, verification unbroken); agent-whole-qa not wired in this release.
@@ -332,9 +334,9 @@ pm ──► uiux ──► architect ──► dev ──► qa
 | :--- | :--- | :--- | :--- | :--- |
 | Blocking | `VH` | Yes | Yes | `gates.md` §2.4 V section → Critical Failures → back to dev (≤3 rounds) |
 | Minor | `VM` | No | Yes (with its group row) | Row + Minor Failures |
-| Human judgement | `VS` | No | No | **Collection board** (`.cc_code/docs/qa/`), the owner looks |
+| Human judgement | `VS` | No | No | **Collection board** (`.cc-code/docs/qa/`), the owner looks |
 
-- **Machine checks are written as test-runner tests** (Playwright) committed under `.cc_code/test/visual/`; the Playwright browser tool is only for exploratory evidence; performance only via the Lighthouse CLI.
+- **Machine checks are written as test-runner tests** (Playwright) committed under `.cc-code/test/visual/`; the Playwright browser tool is only for exploratory evidence; performance only via the Lighthouse CLI.
 - **The visual model gives evidence, never verdicts**: its output may only feed VS leads and the collection board; it never blocks.
 - Nine group codes: 01 design values (pre-lock) / 02 dependencies & source / 03 color & theme consistency / 04 type & typography / 05 layout & composition / 06 visual alignment / 07 text & content / 08 motion / 09 responsive & accessibility & performance & baseline.
 
@@ -343,10 +345,10 @@ pm ──► uiux ──► architect ──► dev ──► qa
 | Item | Rule |
 | :--- | :--- |
 | Visual foundation | `project.md` §9 **first phase is fixed**: theme entry + global shell + component gallery (a **non-shipping** route in the project); business pages come after it, and no business lane starts before the theme passes the visual gate |
-| Baseline ownership | Screenshot baseline `.cc_code/test/visual/baseline/` and the allowed-value set: **qa writes exclusively, in git**; only the component gallery and board pages are compared (fixed data), split per "browser + OS" |
+| Baseline ownership | Screenshot baseline `.cc-code/test/visual/baseline/` and the allowed-value set: **qa writes exclusively, in git**; only the component gallery and board pages are compared (fixed data), split per "browser + OS" |
 | Collection board | Produced by qa, read by the owner, **never blocks**; delivered after wrap-up and after new pages |
 | Dual-viewport smoke | After `deploy`, qa captures the home page + one main-flow page at **390 / 1440** and samples performance at the same page/viewport; evidence only, no new thresholds |
-| Directory ownership | `.cc_code/design/` (uiux: direction cards, board, screenshots) / `.cc_code/test/visual/` (qa: visual tests) / `.cc_code/test/visual/baseline/` (qa exclusive: baselines) / `.cc_code/docs/qa/` (qa: per-round reports and collection board) |
+| Directory ownership | `.cc-code/design/` (uiux: direction cards, board, screenshots) / `.cc-code/test/visual/` (qa: visual tests) / `.cc-code/test/visual/baseline/` (qa exclusive: baselines) / `.cc-code/docs/qa/` (qa: per-round reports and collection board) |
 | Ignore policy | Ignore transient artifacts only (`docs/qa/artifacts/`, `coverage/`, `test-results/`); ⛔ never ignore screenshots with a global `*.png` / `screenshots/` wildcard; ⛔ the design directory and baselines must be committed |
 
 ### Visual boundaries of other commands
@@ -379,7 +381,7 @@ After install you get the `/cc-code:*` command family, 17 skills, 6 companion ag
 
 ```
 /cc-code:init          Scaffold (9 canonical skeletons + bugs.md debug note + migrate scattered files + stamp version
-                       + design dir and screenshot-baseline dir + refresh .cc_code/README.md handbook)
+                       + design dir and screenshot-baseline dir + refresh .cc-code/README.md handbook)
                        Old-version fields auto-run upgrade migration (zero deletion)
        ↓
 Session open (2 steps)  Read Agent.md (permission table) → status.md (set coords + the "Style:" line)
@@ -453,11 +455,11 @@ In any project root:
 ```
 
 - **New project**: scaffold + stamp version, switch to PM, await requirements.
-- **Existing project (no `.cc_code/`)**: back up old `CLAUDE.md` → `.cc_code/backup/YYYY-MM/CLAUDE.md.legacy`; the orchestrator only sorts, dispatching pm / uiux / architect / qa per file to split and backfill `active/` per the mapping table (`prd`→pm, `ux`/`design`→uiux, `project/data/api`→architect, `gates/bugs`→qa); `Agent.md` and root `CLAUDE.md` are overwritten by the init script from plugin templates.
-- **Frontend projects**: `init` creates `.cc_code/design/` (direction cards and boards) and `.cc_code/test/visual/baseline/` (screenshot baselines); both are committed. The upgrade track runs a mechanical frontend probe: with no frontend, `design.md` is created as a skeleton marked "not applicable (no frontend)" and uiux is not dispatched.
-- **Old-version field (has `.cc_code/` but version stamp missing or older)**: auto upgrade migration — **archive → audit → migrate → verify → relocate → stamp**. `init.sh` uses `rm` zero times; old files only `cp` snapshot and `mv` relocate, always recoverable. If the verify gate fails, stop, no stamp; next `init` still judges as pending-upgrade.
+- **Existing project (no `.cc-code/`)**: back up old `CLAUDE.md` → `.cc-code/backup/YYYY-MM/CLAUDE.md.legacy`; the orchestrator only sorts, dispatching pm / uiux / architect / qa per file to split and backfill `active/` per the mapping table (`prd`→pm, `ux`/`design`→uiux, `project/data/api`→architect, `gates/bugs`→qa); `Agent.md` and root `CLAUDE.md` are overwritten by the init script from plugin templates.
+- **Frontend projects**: `init` creates `.cc-code/design/` (direction cards and boards) and `.cc-code/test/visual/baseline/` (screenshot baselines); both are committed. The upgrade track runs a mechanical frontend probe: with no frontend, `design.md` is created as a skeleton marked "not applicable (no frontend)" and uiux is not dispatched.
+- **Old-version field (has `.cc-code/` but version stamp missing or older)**: auto upgrade migration — **archive → audit → migrate → verify → relocate → stamp**. `init.sh` uses `rm` zero times; old files only `cp` snapshot and `mv` relocate, always recoverable. If the verify gate fails, stop, no stamp; next `init` still judges as pending-upgrade.
 
-> Root `CLAUDE.md` is a pure entry guide (session-open protocol + three iron rules + file index), no business state. Claude Code natively auto-loads it, guiding into the `.cc_code/` state machine.
+> Root `CLAUDE.md` is a pure entry guide (session-open protocol + three iron rules + file index), no business state. Claude Code natively auto-loads it, guiding into the `.cc-code/` state machine.
 
 ## Codex CLI Support (1.1.0)
 
@@ -494,7 +496,7 @@ $cc-code:plan-mvp fires
 | :--- | :--- | :--- |
 | Automatic | plan-mvp / plan-feature arming is AI-run on trigger (plan-debug does not enter plan mode, so it never arms); the hook blocks all Edit/Write/apply_patch | Engine-level block |
 | Hardening | Optionally run built-in `/plan` first (engine-level read-only, double layer) | Engine-level read-only |
-| Exit | AI presents write list → owner approves → AI `rm .cc_code/.runtime/plan-lock` | In-conversation consent |
+| Exit | AI presents write list → owner approves → AI `rm .cc-code/.runtime/plan-lock` | In-conversation consent |
 
 ### Known residual gaps (honest list)
 
@@ -539,7 +541,7 @@ Anomaly        reports one line (corrupt index / rebuild suggestion); zero outpu
 
 The test-infrastructure contract is registered in `active/project.md` §6. Three iron rules:
 
-1. **Test code must be in git** — codegraph respects `.gitignore`; ignored tests aren't indexed → `affected` permanently fails. What should be ignored is test **artifacts** (`coverage/` / `test-results/` / `.cc_code/docs/qa/artifacts/`), not test **code**. `init`'s new `.cc_code/test/` is not ignored by default; neither may be the visual tests `.cc_code/test/visual/`, the baselines `baseline/`, or the design directory `.cc_code/design/` — ⛔ never use a global `*.png` / `screenshots/` wildcard to ignore screenshots.
+1. **Test code must be in git** — codegraph respects `.gitignore`; ignored tests aren't indexed → `affected` permanently fails. What should be ignored is test **artifacts** (`coverage/` / `test-results/` / `.cc-code/docs/qa/artifacts/`), not test **code**. `init`'s new `.cc-code/test/` is not ignored by default; neither may be the visual tests `.cc-code/test/visual/`, the baselines `baseline/`, or the design directory `.cc-code/design/` — ⛔ never use a global `*.png` / `screenshots/` wildcard to ignore screenshots.
 2. **Tests must import the source under test** — static `import` ✅ dynamic `await import()` ✅ pure HTTP-interface scripts ⛔ (no import edge to trace).
 3. **Non-standard names must register a glob** — defaults match `*.spec.*` / `*.test.*` / `__tests__/`; others need `--filter`.
 
@@ -550,7 +552,7 @@ The test-infrastructure contract is registered in `active/project.md` §6. Three
 | skill | Trigger | Purpose |
 | --- | --- | --- |
 | `init` | `/cc-code:init` | First run scaffolds the management folder and core docs; existing projects auto-upgrade, zero deletion |
-| `cc-code` | auto | Flow steward auto-loaded in projects with `.cc_code/`: plan→dev→test→accept, no shipping until all four steps pass |
+| `cc-code` | auto | Flow steward auto-loaded in projects with `.cc-code/`: plan→dev→test→accept, no shipping until all four steps pass |
 | `plan-mvp` | `/cc-code:plan-mvp` | New project: pm asks through requirements and infers ends/forms (no questionnaire), uiux drafts page prototypes; after [requirements & prototypes approval] architect asks tech points and lands docs after [tech approval] |
 | `plan-feature` | `/cc-code:plan-feature` | Scans existing code and the locked visual spec for conflicts before adding a feature; new pages follow two tiers (locked values: no gate but register / new values, components or motifs: back to `plan-uiux`) |
 | `plan-uiux` | `/cc-code:plan-uiux` | Settle the frontend style: direction cards (conditional) → `design.md` draft → style board; only the owner saying "定了" locks it. Restyling a launched UI also runs here (mode two, qa checks first) |
@@ -574,7 +576,7 @@ The test-infrastructure contract is registered in `active/project.md` §6. Three
 
 ## Agents (6)
 
-Six agents map one-to-one to cc-code roles (**role = agent**; the main thread only orchestrates), **independent of any specific project**; all project conventions defer to `.cc_code/active/project.md`, and test / build / self-check commands come only from its test-infra contract:
+Six agents map one-to-one to cc-code roles (**role = agent**; the main thread only orchestrates), **independent of any specific project**; all project conventions defer to `.cc-code/active/project.md`, and test / build / self-check commands come only from its test-infra contract:
 
 | agent | Model | cc-code Role | Responsibility |
 | --- | --- | --- | --- |
@@ -585,7 +587,7 @@ Six agents map one-to-one to cc-code roles (**role = agent**; the main thread on
 | `uiux` | opus | UIUX (L2 two-file author) | Writes `ux.md` (form table / page list / ASCII prototypes / testids / five states / breakpoints / flow) and `design.md` (style and look); produces direction cards, style board and screenshots in `plan-uiux`; **no project code**, appears only in plan-mvp / plan-feature / plan-uiux |
 | `curator` | sonnet | Curator (experience sediment, silent in background) | The only writer of every experience library: after settlement it runs three gates, classifies, appends, dedups, sleeps / archives, rebuilds INDEX; returns one line only; never touches active files, source or the visual section |
 
-> Agents define "how to do"; cc-code defines "what to do + where"; `.cc_code/active/` is the only coupling interface.
+> Agents define "how to do"; cc-code defines "what to do + where"; `.cc-code/active/` is the only coupling interface.
 
 ## File Layering (L0~L4)
 
@@ -636,7 +638,7 @@ cc-code/
 ```
 project-root/
 ├── CLAUDE.md              🧭 Entry guide (Claude natively auto-loads, pure protocol no business state)
-└── .cc_code/
+└── .cc-code/
     ├── README.md          🧭 Handbook (refreshed each init: project logic / Skill / usage / examples)
     ├── active/          🔴 Hot data (read every conversation, layered L0~L4)
     │   ├── Agent.md       L0 role routing table / supreme constitution
@@ -658,15 +660,15 @@ project-root/
     ├── references/      🟢 Project-level experience library (curator maintains it automatically: INDEX + topic files + archive/ + log/, roles read on demand)
     ├── backup/          🧊 Cold data (change-log / milestone-log / retired/ originals / CLAUDE.md.legacy; gitignored)
     │   └── YYYY-MM/     On upgrade: pre-upgrade-<old>/ read-only snapshot + upgrade_audit.md + superseded/ relocated
-    └── .cc_code_version 🔖 Field version stamp (decides whether init runs upgrade migration)
+    └── .cc-code_version 🔖 Field version stamp (decides whether init runs upgrade migration)
 
-Cross-project libraries (outside .cc_code/, created by init):
+Cross-project libraries (outside .cc-code/, created by init):
 ~/.cc-code/
     ├── lessons/         🟢 Personal library (curator writes, follows the person, same structure as the project library)
     └── team/<repo>/     🟢 Team library (read-only; curator only clones and pulls)
 ```
 
-> Ignore policy: ignore transient artifacts only (`.cc_code/docs/qa/artifacts/`, `coverage/`, `test-results/`); ⛔ never ignore screenshots with a global `*.png` / `screenshots/` wildcard — `.cc_code/design/` and `.cc_code/test/visual/baseline/` must be in git.
+> Ignore policy: ignore transient artifacts only (`.cc-code/docs/qa/artifacts/`, `coverage/`, `test-results/`); ⛔ never ignore screenshots with a global `*.png` / `screenshots/` wildcard — `.cc-code/design/` and `.cc-code/test/visual/baseline/` must be in git.
 
 ## Role Serialization
 
@@ -732,7 +734,7 @@ A processing log keeps the same mark from being handled twice. Evidence comes fr
 
 | Level | Location | Who writes |
 | --- | --- | --- |
-| Project | `.cc_code/references/` | curator |
+| Project | `.cc-code/references/` | curator |
 | Personal | `~/.cc-code/lessons/` | curator |
 | Team | `~/.cc-code/team/<repo>/` | read-only; curator only clones and pulls (at most once per active day, time-boxed, failures skipped silently) |
 
@@ -807,7 +809,7 @@ Priority: active files > project > personal > team; conflicts between experience
 
 ## The Only Stop Hook
 
-cc-code has exactly **one** Stop hook, with a single job: the safety net for experience sediment. All other `.cc_code/` files are still written by AI in-conversation.
+cc-code has exactly **one** Stop hook, with a single job: the safety net for experience sediment. All other `.cc-code/` files are still written by AI in-conversation.
 
 ```
  Session wrap-up (Stop)
@@ -815,7 +817,7 @@ cc-code has exactly **one** Stop hook, with a single job: the safety net for exp
       ▼
  Already inside a hook continuation? ──yes──► exit at once (loop guard)
       │no
- Project has .cc_code/ and a start timestamp? ──no──► exit silently
+ Project has .cc-code/ and a start timestamp? ──no──► exit silently
       │yes
  Acceptance record newer than curator's start timestamp? ──no──► exit silently
       │yes
@@ -844,7 +846,7 @@ The old "default move" would miskill `setup.py`/`manage.py`/`AGENTS.md`/`build.s
 
 ## Onboarding
 
-After each project init, `.cc_code/README.md` generates a **handbook** (project logic / Skill list / usage / examples), and **auto-refreshes to the latest version each `/cc-code:init`** — collaborators unfamiliar with cc-code can just read it, no need to browse this repo.
+After each project init, `.cc-code/README.md` generates a **handbook** (project logic / Skill list / usage / examples), and **auto-refreshes to the latest version each `/cc-code:init`** — collaborators unfamiliar with cc-code can just read it, no need to browse this repo.
 
 ## License
 

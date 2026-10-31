@@ -7,7 +7,7 @@
 
 **判据一句话**：**换一套皮肤仍然成立** → 写这里；**换皮肤就会变** → 写 `design.md`。同一事实只落一处，⛔ 两处都不记。
 
-> 视觉数值、组件长相、图标、配色与明暗方案全部在 `.cc_code/active/design.md`（唯一视觉事实源）；前端形态的十种分类与选型规则唯一出处 = 插件 `skills/cc-code/references/frontend-forms.md`；视觉判词与规则号唯一出处 = 插件 `skills/cc-code/references/ui-gates.md`。本文件只留指针。
+> 视觉数值、组件长相、图标、配色与明暗方案全部在 `.cc-code/active/design.md`（唯一视觉事实源）；前端形态的十种分类与选型规则唯一出处 = 插件 `skills/cc-code/references/frontend-forms.md`；视觉判词与规则号唯一出处 = 插件 `skills/cc-code/references/ui-gates.md`。本文件只留指针。
 
 ### ⛔ 写入纪律（active = 最新 + 最完整 + 最纯净）
 

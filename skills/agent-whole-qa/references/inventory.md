@@ -265,7 +265,7 @@ codegraph 按行为聚类：同名 / 签名相似 / 调用同一组依赖 → �
 
 ## 八、落盘格式
 
-`.cc_code/docs/qa/<YYYY-MM-DD>-inventory.md`
+`.cc-code/docs/qa/<YYYY-MM-DD>-inventory.md`
 
 ```markdown
 # 全量验收清单 — <日期> 第 N 轮

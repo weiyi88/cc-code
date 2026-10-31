@@ -26,7 +26,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 
 ## 前置检查（启动时一次性，七项）
 
-1. 确认项目根存在 `.cc_code/`（否则提示先 `/cc-code:init`）。
+1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
 2. 确认角色可用：`dev` / `qa`（⛔ 不派 uiux）。
 3. **开工定位（⭐第一动作，见下节）**——定位失败即拒跑，后续检查全免。
 4. **设计规格**：**先读 `status.md`「风格：」并以它为准**——`已锁` → ⛔ 报「风格已落地，无事可做」并结束（`design.md` §0 待 uiux 下次出场补写，以 status 为准）；`未锁 / 未锁（冷启动豁免）` → ⛔ 拒跑（未定 → `plan-uiux`）；`无前端` → ⛔ 拒跑，本命令不适用；`已定未实现` → 继续核对 `active/design.md` §0 = `改版待实现` 且「本次改版范围」写清受影响页面与改动面，不符 → ⛔ 拒跑（未规划 → `plan-feature`；缺陷 → `agent-debug`）。status 缺失时才回退按 `design.md` §0 判。
@@ -79,7 +79,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 
 | 项 | 内容 |
 | --- | --- |
-| 范围 | `design.md` 全文件（视觉唯一依据）；`project.md` §一.1（家族 / 主题入口 / 图标库）与 §六（视觉门命令 / 视口 / 亮暗）；`ux.md` 只读本次改版范围内的页章（仅在 `design.md` 要求调整布局时）；派单另列 `.cc_code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
+| 范围 | `design.md` 全文件（视觉唯一依据）；`project.md` §一.1（家族 / 主题入口 / 图标库）与 §六（视觉门命令 / 视口 / 亮暗）；`ux.md` 只读本次改版范围内的页章（仅在 `design.md` 要求调整布局时）；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
 | 做 | ① 按 `design.md` **重新生成各端主题文件**（生成物，⛔ 禁手改）② 按 `design.md` 调组件长相与页面布局（栅格 / 间距 / 构图 / 图标图像 / 动效按已锁数值）③ 只改本次改版范围；⛔ 不新造数值、不引第二家族 / 第二图标库、不在主题入口外写色值字面量 |
 | 挂起 | 碰到跨页流转 / 五态 / testid / 接口契约 / 数据契约 / 需要新增页面 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；`design.md` 自相矛盾或与 `ux.md` 布局相抵 → 同样挂起（规格归 uiux）。主控按 `../cc-code/references/dev-qa-loop.md` §九 记进挂起清单，⛔ 运行中不问主人 |
 | 跑 | Agent(dev) → 自检：按 `project.md` §六 登记的命令依次跑代码规范检查、类型检查、单测、e2e、视觉门（有哪些跑哪些；视觉门只跑不改，⛔ 不写基线） |
@@ -94,7 +94,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 | 范围 | `design.md` 只读（视觉唯一尺子）；`ux.md` 只读受影响页的五态与流转判定项；`src/` 只读本段改动（读写权限以 `Agent.md` §三 为准） |
 | 做 | ① **全量交互回归**：主题全局生效，全部页面逐页跑五态，⛔ 不只测改版范围 ② **全页视觉**：每一页 × 声明视口 × 亮暗（尺子 = `design.md` + `ui-gates.md`，查 02~09 组）③ **基线对比**：只比组件陈列页与样板页；范围内差异 → 候选，范围外 → 判回归 ④ 完整跑一遍，不抽样 |
 | 跑 | Agent(qa) → Dev 段 `affected` 回归范围优先（拿不到则全量）；视觉门命令取自 `project.md` §六；机器检查写成测试运行器测试；界面驱动工具只做探索取证；性能只在全量验收与部署用 Lighthouse 命令行 |
-| 写 | `gates.md` V 段（qa 唯一写者，主控不代写）；视觉测试落 `project.md` §六 视觉测试位置；**截图基线 qa 独占、入 git**；逐轮报告与合集板落 `.cc_code/docs/qa/` |
+| 写 | `gates.md` V 段（qa 唯一写者，主控不代写）；视觉测试落 `project.md` §六 视觉测试位置；**截图基线 qa 独占、入 git**；逐轮报告与合集板落 `.cc-code/docs/qa/` |
 | 输出 | QA 报告（Verdict + V 段结果 + Critical Failures + 基线差异清单 + 回归范围来源） |
 | ✅ 完成后 | 执行 `/cc-code:cc-code` 校准（静默） |
 
@@ -129,7 +129,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
       细则唯一出处 = `../cc-code/references/ui-gates.md` §7.2 ③）
       （其他受影响页只出截图证据、不做像素基线；失败轮 ⛔ 不冻；范围外差异判回归）
     ▼
- ② qa 出合集板（VS 汇总：一条一行 + 截图 + 一句观察），落 .cc_code/docs/qa/
+ ② qa 出合集板（VS 汇总：一条一行 + 截图 + 一句观察），落 .cc-code/docs/qa/
       （不卡流程、不进分母、不触发回环）
     ▼
  ③ 主控追加 backup/milestone-log.md 一行

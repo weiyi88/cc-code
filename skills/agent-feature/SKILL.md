@@ -16,7 +16,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 > **并行泳道（1.6.0）**：`project.md` §九 9.2 有本 F 号的泳道行 → 按 `../cc-code/references/parallel-lanes.md`（本 skill 目录的同级，插件内单一出处） 同一角色多人并发；没有 → 单线程照旧。
 
 ## 前置检查（启动时一次性）
-1. 确认项目根存在 `.cc_code/`（否则提示先 `/cc-code:init`）。
+1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
 2. 确认双 agent 可用：`dev` / `qa`（视觉层由 qa 执行；⛔ 不派 uiux）。
 3. **增量定位（⭐第一动作，见下节）**——定位失败即拒跑，后续检查全免。
 4. **视觉门（按本次增量判定）**：判据与 `agent-mvp` 前置检查第 7 条完全同一套，**先读 `status.md`「风格：」**（`design.md` §0 只在 status 缺失时兜底）——`已定未实现` → ⛔ 拒跑，指路 `/cc-code:agent-uiux`；本次增量涉及页面且 `未锁`（或 status 缺失而 `design.md` §0 = 草稿 / 缺失）→ ⛔ 拒跑，指路 `/cc-code:plan-uiux`；`已锁` → 放行（`design.md` §0 仍写「改版待实现」属 uiux 尚未补写的滞后，以 status 为准）；`无前端` / 纯后端 → 放行并标「不适用」；`未锁（冷启动豁免）` → 放行，范围仅存量未改页面（⛔ 不再二次豁免）；冷启动豁免的判定与发放流程同 `agent-mvp`。
@@ -78,7 +78,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ### ① Dev 段（agent: dev）
 | 项 | 内容 |
 | --- | --- |
-| 范围 | prd 只读 F-n 命中模块小节 + §1.5 命中断言；ux 只读命中 U 项；design 只读本次新页 / 改动页的构图与已锁数值（不整份改，⛔ 不写）；data / api 只读命中契约小节（读写权限以 `Agent.md` §三 为准）；派单另列 `.cc_code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
+| 范围 | prd 只读 F-n 命中模块小节 + §1.5 命中断言；ux 只读命中 U 项；design 只读本次新页 / 改动页的构图与已锁数值（不整份改，⛔ 不写）；data / api 只读命中契约小节（读写权限以 `Agent.md` §三 为准）；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
 | 做 | 只按增量范围实现：改写命中模块 + 新增/补齐测试；遵循 project.md 约定；⛔ 不重构无关代码；实现细节缺信息可自行决定并写进报告。有页面时只引用已锁主题数值、只用 `project.md` §一.1 登记的一个家族与一套图标；需要新数值 → 挂起该页 / 该元素（§九，下一步 `plan-uiux`），其余照做 |
 | 挂起 | 需求或契约（prd / ux / design / api / data）有缺口或冲突 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；主控按 `dev-qa-loop.md` §九 记进挂起清单，⛔ 运行中不问主人。视觉规格矛盾同样挂起，改规格归 `uiux`（`plan-uiux`），⛔ dev 不自改数值 |
 | 跑 | Agent(dev) → 自检：按 `project.md` §六 测试基建契约登记的命令，依次跑代码规范检查、类型检查、单测、e2e、视觉门（有哪些跑哪些；视觉门只跑不改，⛔ 不写基线） |
@@ -95,7 +95,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 | 做 | 只为增量范围的断言建验收清单 + 三层测试 + 视觉层（尺子 = `design.md` + `ui-gates.md`）；完整跑一遍（不抽样）。视觉查本次受影响页面 × 声明视口 × 亮暗 × 五态；本增量新增页按「开发后」查 |
 | 跑 | Agent(qa) → ① 段 `affected` 回归范围优先（拿不到则全量）；疑难交互用界面驱动工具探索取证；测试与视觉门命令取自 `project.md` §六 |
 | 输出 | QA 报告（Verdict + 断言追溯矩阵 + Critical Failures 清单 + V 段视觉结果 + 回归范围来源标注）；新增页的人判 VS 进合集板，不卡流程 |
-| 写 | `gates.md`（qa 唯一写者，主控不代写）；补测落测试根；视觉测试与截图基线落 `project.md` §六 登记的视觉测试位置与基线目录（**基线 qa 独占、入 git**）；逐轮报告与合集板落 `.cc_code/docs/qa/` |
+| 写 | `gates.md`（qa 唯一写者，主控不代写）；补测落测试根；视觉测试与截图基线落 `project.md` §六 登记的视觉测试位置与基线目录（**基线 qa 独占、入 git**）；逐轮报告与合集板落 `.cc-code/docs/qa/` |
 | ✅ 完成后 | 执行 `/cc-code:cc-code` 校准（静默） |
 
 > 需求永远只来自 `prd.md` / `ux.md` / `design.md` / `api.md`，⛔ 不拿代码当尺子；qa 用 codegraph 的权限见 Agent.md codegraph 权限矩阵。
@@ -131,6 +131,6 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 - **运行中零提问**：dev / qa 不能问用户，主控运行中也不问；要人的事一律按 `dev-qa-loop.md` §九 挂起、结尾一次交人。
 - **dev 完成报告缺「采纳经验」一行** → 续接同一个 dev 补（规则见 `active/Agent.md` §五）。
 - **每次切阶段前必须 `/cc-code:cc-code` 校准**，禁止凭记忆推进；校准静默，不打扰人。
-- **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc_code/active/project.md`，不替它假设。
+- **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc-code/active/project.md`，不替它假设。
 - 进度以 `status.md` 为准、验收以 `gates.md` 为准。
 - 不向用户报告归档细节；只在结尾交人报告里报结果、待你补答与下一步。

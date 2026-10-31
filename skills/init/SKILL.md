@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 ## 第 1 步：三轨判定
 
-扫描当前工作区，由 `.cc_code/.cc_code_version` 版本戳分流：
+扫描当前工作区，由 `.cc-code/.cc-code_version` 版本戳分流：
 
 | 探测条件 | 轨道 | 行为 |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ disable-model-invocation: true
 bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" "$(pwd)"
 ```
 
-脚本按三轨自动分流。Track B/A 生成 `active/ backup/ docs/qa/ images/ scripts/ references/ design/ test/visual/baseline/` + **9 个 active 模板骨架**（按 L0~L4 分层：`Agent status` / `prd` / `ux` / `design` / `project data api` / `gates`）+ `bugs.md`（0.13.0 起，debug 链施工便签，常态为空）+ `references/` 经验库骨架（`INDEX.md` + `archive/` + `log/`，见下「经验库与权限」）+ **根目录 `CLAUDE.md` 入口引导** + **`.cc_code/README.md` 使用手册**（每次 init 无条件刷新到最新版，版本号取插件版本）+ **版本戳**。Track C 搬散落物 + 补建缺失的 `bugs.md` + 刷新手册 + 补建经验库骨架与权限 + 补建设计目录与截图基线目录 + **主控跑 D4 轻量骨架体检（只读报告，不改文件）**。Track D 见第 2C 步（脚本 D2 阶段自动补建缺失的经验库骨架与 `bugs.md`，D2.5 之后合并权限）。
+脚本按三轨自动分流。Track B/A 生成 `active/ backup/ docs/qa/ images/ scripts/ references/ design/ test/visual/baseline/` + **9 个 active 模板骨架**（按 L0~L4 分层：`Agent status` / `prd` / `ux` / `design` / `project data api` / `gates`）+ `bugs.md`（0.13.0 起，debug 链施工便签，常态为空）+ `references/` 经验库骨架（`INDEX.md` + `archive/` + `log/`，见下「经验库与权限」）+ **根目录 `CLAUDE.md` 入口引导** + **`.cc-code/README.md` 使用手册**（每次 init 无条件刷新到最新版，版本号取插件版本）+ **版本戳**。Track C 搬散落物 + 补建缺失的 `bugs.md` + 刷新手册 + 补建经验库骨架与权限 + 补建设计目录与截图基线目录 + **主控跑 D4 轻量骨架体检（只读报告，不改文件）**。Track D 见第 2C 步（脚本 D2 阶段自动补建缺失的经验库骨架与 `bugs.md`，D2.5 之后合并权限）。
 
 子命令（供 AI 在升级阶段调用）：
 
@@ -45,26 +45,26 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" "$(pwd)"
 
 | 脚本动作 | 位置 | 说明 |
 | --- | --- | --- |
-| 建项目经验库 | `.cc_code/references/` | `INDEX.md` + `archive/` + `log/`（`adoption.md` `active-days.md` `processed.md` `started` `reminded`）；缺什么补什么，已有的一个字不动；旧主题文件原样保留 |
+| 建项目经验库 | `.cc-code/references/` | `INDEX.md` + `archive/` + `log/`（`adoption.md` `active-days.md` `processed.md` `started` `reminded`）；缺什么补什么，已有的一个字不动；旧主题文件原样保留 |
 | 建个人经验库 | `~/.cc-code/lessons/` | 同结构（`log/` 里改为 `adoption.md` `active-days.md` `team-pull.md`）；建失败只告警，不挡 init |
-| 合并项目权限 | `.claude/settings.local.json`（含本机绝对路径，只对本机生效，默认不入 git） | 加入 `permissions.additionalDirectories` 的 `$HOME/.cc-code`（展开后的绝对路径），以及 `permissions.allow` 的 `~/.cc-code/**` 读与改、项目库 `.cc_code/references/**` 的改、`printf` 追加（追加目标另按改文件规则检查）、团队库克隆与精确匹配的快进拉取两条 git 命令。已有设置原样保留，重复运行不重复加 |
+| 合并项目权限 | `.claude/settings.local.json`（含本机绝对路径，只对本机生效，默认不入 git） | 加入 `permissions.additionalDirectories` 的 `$HOME/.cc-code`（展开后的绝对路径），以及 `permissions.allow` 的 `~/.cc-code/**` 读与改、项目库 `.cc-code/references/**` 的改、`printf` 追加（追加目标另按改文件规则检查）、团队库克隆与精确匹配的快进拉取两条 git 命令。已有设置原样保留，重复运行不重复加 |
 
 - 合并工具：有 `jq` 用 `jq`，没有退 `python3`；两者都没有就只告警并打印要手动加的条目，不动文件。
 - 改动已有 `settings.local.json` 前，原文件快照到 `backup/YYYY-MM/settings.local.json.pre-merge`；文件不是合法 JSON 则不碰，只告警。
 - 团队库 `~/.cc-code/team/<仓库名>/` 不由脚本建，主人给出 git 地址时由 curator 克隆。
 - `log/started` 是 curator 的开工时间戳，`log/reminded` 是 Stop hook 的「已提醒」记号；插件 Stop hook（`hooks/hooks.json` → `hooks/curator-reminder.sh`，随插件注册，不由 init 安装）只比它们与 `gates.md` 的修改时间。
 
-散落物迁移采用**「默认不动」判定链**（任一命中即跳过）：① 保护白名单 → ② **git 已追踪**（最强判据：人 commit 过 = 不是垃圾）→ ③ 被 package.json/CI/Dockerfile/源码引用 → 三关全过才做正向识别（名字像临时物/过程报告才搬）→ ④ 都不匹配则**原地保留**并记入 `backup/YYYY-MM/needs_review.md` 交人工判断。搬走的记入 `migration_manifest.md`。同时把 `.cc_code/backup/` 追加进根 `.gitignore`。
+散落物迁移采用**「默认不动」判定链**（任一命中即跳过）：① 保护白名单 → ② **git 已追踪**（最强判据：人 commit 过 = 不是垃圾）→ ③ 被 package.json/CI/Dockerfile/源码引用 → 三关全过才做正向识别（名字像临时物/过程报告才搬）→ ④ 都不匹配则**原地保留**并记入 `backup/YYYY-MM/needs_review.md` 交人工判断。搬走的记入 `migration_manifest.md`。同时把 `.cc-code/backup/` 追加进根 `.gitignore`。
 
 > ⚠️ 判定链宁可漏搬也绝不误杀 —— `setup.py` / `manage.py` / `conftest.py` / `AGENTS.md` / `build.sh` / `logo.png` 这类项目基建必须原地不动。
 
 CLAUDE.md 处理（init.sh 自动完成，机械活）：
 
 - **Track B 新项目**：直接 `cp templates/CLAUDE.md → 根目录/CLAUDE.md`。
-- **Track A 旧项目**：先把旧 `CLAUDE.md` 备份至 `.cc_code/backup/YYYY-MM/CLAUDE.md.legacy`，再用入口模板覆盖根目录 `CLAUDE.md`。
+- **Track A 旧项目**：先把旧 `CLAUDE.md` 备份至 `.cc-code/backup/YYYY-MM/CLAUDE.md.legacy`，再用入口模板覆盖根目录 `CLAUDE.md`。
 - **Track D 升级**：D1 快照之后，脚本把 `active/Agent.md`、根目录 `CLAUDE.md`、`AGENTS.md` 机械覆盖为插件模板新版，旧版快照进 `backup/YYYY-MM/pre-upgrade-<旧版>/spec/`。这三件是插件规范文件，唯一写者 = init 脚本，项目不自定义 `Agent.md` 权限，项目差异一律写进 `project.md`；脚本不改任何其它已存在文件的内容。
 
-> 新生成的 `CLAUDE.md` 是**纯入口引导**（会话开启协议 + 三铁律 + 文件索引），不含任何业务状态。Claude Code 原生会自动加载它，从而被引导进 `.cc_code/` 状态机。
+> 新生成的 `CLAUDE.md` 是**纯入口引导**（会话开启协议 + 三铁律 + 文件索引），不含任何业务状态。Claude Code 原生会自动加载它，从而被引导进 `.cc-code/` 状态机。
 
 ## 第 2B 步：codegraph 装载引导（⭐0.10.0 新增，三轨通用）
 
@@ -106,9 +106,9 @@ CLAUDE.md 处理（init.sh 自动完成，机械活）：
 | `pendingChanges` 非 0 | 有未追写改动 | 静默跑一次 `codegraph sync`（新鲜度保险） |
 | `reindexRecommended: true` | 引擎版本升级过 | 报一行建议 `codegraph index -f`，⛔ 不自动执行 |
 
-### `.cc_code/test/` 是测试代码目录（⛔ 绝不 ignore）
+### `.cc-code/test/` 是测试代码目录（⛔ 绝不 ignore）
 
-`init.sh` 新建 `.cc_code/test/`，且 `update_gitignore()` 只 ignore `backup/` 与**临时产物子目录**（`.cc_code/docs/qa/artifacts/`、`coverage/`、`test-results/`），并写入注释警告。**测试代码是源码，被 ignore 就不进 codegraph 索引 → `affected` 永久失效**。同样必须入库的还有：`.cc_code/design/`（方向卡与样板板）、`.cc_code/test/visual/`（视觉测试）与 `baseline/`（截图基线）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。测试 glob 由 Architect 登记在 `project.md` §六。
+`init.sh` 新建 `.cc-code/test/`，且 `update_gitignore()` 只 ignore `backup/` 与**临时产物子目录**（`.cc-code/docs/qa/artifacts/`、`coverage/`、`test-results/`），并写入注释警告。**测试代码是源码，被 ignore 就不进 codegraph 索引 → `affected` 永久失效**。同样必须入库的还有：`.cc-code/design/`（方向卡与样板板）、`.cc-code/test/visual/`（视觉测试）与 `baseline/`（截图基线）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。测试 glob 由 Architect 登记在 `project.md` §六。
 
 ## 第 2B' 步：前端风格与视觉目录（⭐1.11.0 改）
 
@@ -118,8 +118,8 @@ CLAUDE.md 处理（init.sh 自动完成，机械活）：
 
 | 目录 | 写者 | 入库 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `.cc_code/design/` | uiux | ✅ 必须入 git | 方向卡、风格样板板与样板板截图（不是项目代码） |
-| `.cc_code/test/visual/baseline/` | qa 独占 | ✅ 必须入 git | 截图基线；同目录放允许值集合夹具 |
+| `.cc-code/design/` | uiux | ✅ 必须入 git | 方向卡、风格样板板与样板板截图（不是项目代码） |
+| `.cc-code/test/visual/baseline/` | qa 独占 | ✅ 必须入 git | 截图基线；同目录放允许值集合夹具 |
 
 - 升级轨做一次**机械前端探测**（`package.json` 前端依赖，或源码里的页面组件文件）：无前端 → `design.md` 只建骨架并把状态标成「不适用（无前端）」，**不派 uiux**；有前端 → 建空骨架，交给 uiux 按审计迁移。
 - 忽略口径：只忽略临时产物（`docs/qa/artifacts/`、`coverage/`、`test-results/`）；⛔ 不许全局忽略截图，设计目录与基线必须入库。
@@ -134,11 +134,11 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 
 产物三件：`AGENTS.md → CLAUDE.md` 软链（宪法双端同源）｜`.codex/hooks.json + hooks/gate.sh`（plan-lock 写盘拦截）｜`.codex/agents/*.toml`（pm/architect/dev/qa/uiux/curator 角色沙箱，唯一源 `agents/*.md` 的生成物；重跑会清掉源已删除的旧角色 toml，如 1.8.0 删除的旧综合规划角色）。
 
-告知主人两件事（一次性）：① codex 首跑会在 `/hooks` 要求审查信任 gate.sh，trust 一次生效；② codex 侧 plan 笼子用法 = 先 `/plan`（内建只读），或 `touch .cc_code/.runtime/plan-lock` 开护栏、出关 `rm`。⛔ 非.codex 用户不问不做（零打扰）。
+告知主人两件事（一次性）：① codex 首跑会在 `/hooks` 要求审查信任 gate.sh，trust 一次生效；② codex 侧 plan 笼子用法 = 先 `/plan`（内建只读），或 `touch .cc-code/.runtime/plan-lock` 开护栏、出关 `rm`。⛔ 非.codex 用户不问不做（零打扰）。
 
 ## 写者分工与派发（2A / 2C 共用；⭐1.9.3）
 
-> **主控只派不写。** 单一写者铁律的全文唯一出处 = `templates/Agent.md` §一（生成项目里的 `.cc_code/active/Agent.md` §一），本命令不复述，只列 init 里谁写哪个文件、按什么顺序派。
+> **主控只派不写。** 单一写者铁律的全文唯一出处 = `templates/Agent.md` §一（生成项目里的 `.cc-code/active/Agent.md` §一），本命令不复述，只列 init 里谁写哪个文件、按什么顺序派。
 
 | 文件 | 唯一写者 | 派发顺序 |
 | --- | --- | --- |
@@ -162,7 +162,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 
 ## 第 2A 步：Track A 旧 CLAUDE.md 分拆协议（理解力活，由各文件的写者 agent 完成）
 
-仅 Track A 执行。读取 `.cc_code/backup/YYYY-MM/CLAUDE.md.legacy` 的只有主控，**主控只做「原文分拣」**：按下表把旧内容的段落**原文**（不改写、不总结、不丢）分到各层，然后按上一节顺序派写者落盘。
+仅 Track A 执行。读取 `.cc-code/backup/YYYY-MM/CLAUDE.md.legacy` 的只有主控，**主控只做「原文分拣」**：按下表把旧内容的段落**原文**（不改写、不总结、不丢）分到各层，然后按上一节顺序派写者落盘。
 
 ```
   A1 主控读 legacy 全文 ──► 按下表分拣：每段原文 → 一个目标文件（拿不准归 project.md 兜底）
@@ -196,7 +196,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 | 无法归类的杂项 / 项目背景 | `active/project.md` 的「特殊约束」 | architect | 兜底，绝不丢弃 |
 
 铁律：分拣时每一段信息都要有着落，拿不准的归 `project.md` 兜底；落盘完成后主控用机械方式核对「段落 → 去向」清单无遗漏（清单里无「待定」行）；旧 `CLAUDE.md` 已被入口模板覆盖，无须保留原状。
-**路径联动**：若 legacy 内容引用了被迁移的旧文件名（如 `PRODUCT_SPEC_V2.md`），主控把 `backup/YYYY-MM/migration_manifest.md` 里对应的映射行一并写进任务说明，由写者落盘时把原文里的旧路径改写为新相对路径（如 `.cc_code/docs/PRODUCT_SPEC_V2.md`）。
+**路径联动**：若 legacy 内容引用了被迁移的旧文件名（如 `PRODUCT_SPEC_V2.md`），主控把 `backup/YYYY-MM/migration_manifest.md` 里对应的映射行一并写进任务说明，由写者落盘时把原文里的旧路径改写为新相对路径（如 `.cc-code/docs/PRODUCT_SPEC_V2.md`）。
 
 ## 第 2C 步：Track D 升级迁移协议（理解力活，由各文件的写者 agent 完成）
 
@@ -204,7 +204,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 **⛔ 主控全程不 Edit / Write 任何角色文件**：D3 ~ D5 按「写者分工与派发」逐文件派写者，每个 agent 只收到「自己文件的旧快照路径 + 对应模板路径 + 迁移要求」，只写自己的文件；先 pm、后 uiux、再 architect、最后 qa；status 主控自己写。
 
 ```
-D1 归档快照   脚本已做：cp active/ + .cc_code 根层 md
+D1 归档快照   脚本已做：cp active/ + .cc-code 根层 md
               → backup/YYYY-MM/pre-upgrade-<旧版>/    ← 只读后悔药
               原位一个字未动，active/ 全程可用，中断也不瘸
      ▼
@@ -230,7 +230,7 @@ D7 盖戳       脚本机械动作：init.sh --stamp（仅校验全过才允许�
 | audit 类别 | 判据 | 迁移动作 |
 | --- | --- | --- |
 | ① 规范位缺失 | `active/<canon>.md` 不存在 | 脚本已按 `templates/` 补建空骨架（只补缺的）；该文件的写者再找同层等价物（见下表）迁入填充；确实没有则保持骨架；`status.md` 由主控填 |
-| ② 位置偏离 | 规范文件躺在 `.cc_code/` 根层 | 内容整体由写者迁入 `active/<同名>`；原件留待 D6 归位 |
+| ② 位置偏离 | 规范文件躺在 `.cc-code/` 根层 | 内容整体由写者迁入 `active/<同名>`；原件留待 D6 归位 |
 | ③ 规范外多余 | 文件名不在规范 9 之列 | 主控按下表**整文件分拣**（只分派快照路径，不改写不摘抄），写者按下表归并；**兜底 `project.md` 的「特殊约束」，绝不丢弃** |
 | ④ 规范位已就位 | 位置对 | ⚠️ **位置对不代表格式对** —— 转 D4 做骨架格式体检（0.9.0 起 8 个角色文件全检；`Agent.md` 由脚本覆盖，不在此列） |
 
@@ -362,8 +362,8 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --relocate \
 | `design.pen`（根目录） | 旧 pen 项目 | ❌ 原地保留，不读不写不转换、不入 superseded |
 | `backup/` | 全部 | ❌ 绝不动，冷数据是最后防线 |
 | `references/` | 全部 | ❌ 经验资料库，绝不动（脚本 D2 只补建缺失的骨架，条目由 curator 写） |
-| `.cc_code/design/` | 方向卡、样板板与截图 | ❌ uiux 产物，不是冗余；任何情况下都不归位 |
-| `.cc_code/test/visual/` 与 `baseline/` | 视觉测试与截图基线 | ❌ qa 独占产物，必须入库，绝不归位 |
+| `.cc-code/design/` | 方向卡、样板板与截图 | ❌ uiux 产物，不是冗余；任何情况下都不归位 |
+| `.cc-code/test/visual/` 与 `baseline/` | 视觉测试与截图基线 | ❌ qa 独占产物，必须入库，绝不归位 |
 | `docs/` `images/` `scripts/` `tests/` | 全部 | ❌ 只在报告里清点，交主人处置 |
 | 项目源码 / 测试目录 | `src/` 等 | ❌ Dev 域，绝不碰 |
 
@@ -378,6 +378,6 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --stamp
 ## 第 3 步：进入状态机循环
 
 1. Read 根目录 `CLAUDE.md` → 按其「会话开启协议」执行。
-2. Read `.cc_code/active/Agent.md` → 读文件路由权限表（角色 = 被派出的 agent，Agent.md 不再有「当前激活角色」字段）。
-3. Read `.cc_code/active/status.md` → 同步坐标。
+2. Read `.cc-code/active/Agent.md` → 读文件路由权限表（角色 = 被派出的 agent，Agent.md 不再有「当前激活角色」字段）。
+3. Read `.cc-code/active/status.md` → 同步坐标。
 4. 按 `cc-code` skill 协议持续约束后续行为（热数据由各文件的唯一写者写，主控只写自己的文件，见 `Agent.md` §一 / §二）。

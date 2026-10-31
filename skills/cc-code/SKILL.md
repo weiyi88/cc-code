@@ -1,12 +1,12 @@
 ---
 name: cc-code
-description: 含 .cc_code/ 的项目自动加载的流程管家：规划→开发→测试→验收，四步走完才准上线
+description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开发→测试→验收，四步走完才准上线
 ---
 
 # cc-code 极简开发工作流协议
 
 > 本 skill 是工作流的**运行时协议**（持续约束），与 `/cc-code:init` 命令（一次性入场）配合。
-> init 搭好 `.cc_code/` 场域后，本协议在每次会话自动接管 AI 行为。
+> init 搭好 `.cc-code/` 场域后，本协议在每次会话自动接管 AI 行为。
 
 ## 宪法原则（凌驾于铁律之上）
 
@@ -16,12 +16,12 @@ description: 含 .cc_code/ 的项目自动加载的流程管家：规划→开�
 
 1. **上下文最小化** — 任何时刻只读完成当前任务所需的最小文件集，禁止全量读取。
 2. **决策串行** — 严守 pm → uiux → architect → dev → qa 顺序；派哪个 agent 就是哪个角色，主控是编排者、不扮演任何角色、不代写任何角色文件，禁止越权。
-3. **记忆外部化** — 进度/踩坑/归档全部落到 `.cc_code/` 静态文件，AI 不在 prompt 中维护状态。
+3. **记忆外部化** — 进度/踩坑/归档全部落到 `.cc-code/` 静态文件，AI 不在 prompt 中维护状态。
 
 ## 会话开启协议（每次必执行）
 
-1. **分工挂载** — Read `.cc_code/active/Agent.md`，认清编排者与 6 个 agent 的分工、各 agent 的权限卡片，绝对服从禁读名单。
-2. **状态同步** — Read `.cc_code/active/status.md`（当前坐标）。
+1. **分工挂载** — Read `.cc-code/active/Agent.md`，认清编排者与 6 个 agent 的分工、各 agent 的权限卡片，绝对服从禁读名单。
+2. **状态同步** — Read `.cc-code/active/status.md`（当前坐标）。
 3. **业务执行** — 仅按 `Agent.md` §三 对应 agent 的权限读写文件，禁止越权。
 
 ## 文件分层（先认层，再认谁写）
@@ -42,7 +42,7 @@ description: 含 .cc_code/ 的项目自动加载的流程管家：规划→开�
 
 ## agent 权限
 
-6 个 agent：`pm` / `architect` / `dev` / `qa` / `uiux` / `curator`。**每个 agent 的必读 / 可写 / 禁读只以 `.cc_code/active/Agent.md` §三 为准、codegraph 权限只以其 codegraph 权限矩阵为准**，本 skill 不抄副本。
+6 个 agent：`pm` / `architect` / `dev` / `qa` / `uiux` / `curator`。**每个 agent 的必读 / 可写 / 禁读只以 `.cc-code/active/Agent.md` §三 为准、codegraph 权限只以其 codegraph 权限矩阵为准**，本 skill 不抄副本。
 > `uiux` 只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场，⛔ 不出现在任何 `agent-*` 命令；风格落地由 `agent-uiux` 编排 dev → qa，不派 uiux。
 
 > 主控（跑命令的主会话）是编排者：只传话，不扮演任何 agent；它的写权限与**唯一显式例外**（版本库操作：git 提交，与 `/cc-code:pr` 的交付）见 `active/Agent.md` §一。
