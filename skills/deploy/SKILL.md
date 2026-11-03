@@ -1,21 +1,21 @@
 ---
 name: deploy
-description: 按部署契约把各组件发上线，qa 线上验过才算数，出事一键回滚
+description: 按部署契约把各组件发上线，上线冒烟验过才算数，出事一键回滚
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, SendMessage, AskUserQuestion, WebFetch, TaskCreate, TaskUpdate, TaskList
 disable-model-invocation: true
 ---
 
 # /cc-code:deploy — 上线编排器（一个命令，任意平台组合）
 
-> **定位**：工作流最后一棒。只把**已验收通过**的代码发到线上、开通云资源、线上冒烟、留现状。
+> **定位**：工作流最后一棒。只把 dev 一次完整实现的代码发到线上、开通云资源、上线冒烟、留现状。
 > **事实来源**：`active/project.md` §八 部署契约（组件 × 平台 × 密钥 × 健康检查）。命令只读契约，⛔ 不凭记忆猜平台。
 > **平台知识**：`references/<平台>.md`，契约里用到哪个平台只读哪一份。加平台 = 加一份文档，⛔ 不加命令。
 
 | 用法 | 场景 | 判据 |
 | --- | --- | --- |
-| `/cc-code:deploy` | 首次上线 | `gates.md` §八 目标环境行为空 → 走开通资源 |
-| `/cc-code:deploy` | 日常发版 | §八 已有行 → 跳过开通 |
-| `/cc-code:deploy rollback` | 线上出事 | 退回 §八「上一可用版本」 |
+| `/cc-code:deploy` | 首次上线 | `backup/milestone-log.md` 无该环境上线记录 → 走开通资源 |
+| `/cc-code:deploy` | 日常发版 | 已有上线记录 → 跳过开通 |
+| `/cc-code:deploy rollback` | 线上出事 | 退回「上一可用版本」（里程碑关联列的版本标识） |
 | `/cc-code:deploy <环境>` | 指定环境 | 缺省 = 生产 |
 
 ## 前置检查（任一不过即停，告诉主人缺什么、该走哪个命令）
@@ -23,8 +23,11 @@ disable-model-invocation: true
 | 检查 | 不过时 |
 | --- | --- |
 | 有 `.cc-code/active/` | 指路 `/cc-code:init` |
-| `gates.md` §一 Verdict = PASS 且 §三 为空 | 指路 `/cc-code:agent-whole-qa` |
+| 检测闸（项目有 `.cc-code/` 时）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" verify` 退出码 0（检测＝符合且指纹一致） | 1 未检测 / 2 不符合 / 3 过期 → 拒绝，一句话指路 `/cc-code:check-fix`，⛔ 不代跑；4（非 cc-code 项目）→ 不适用，放行 |
+| `status.md` 无未结挂起 | 列出未结挂起，请主人先处理 |
 | 工作区干净（无未提交改动） | 列出文件，问主人是否提交；⛔ 不擅自提交 |
+
+> 检测闸只拦发布：`/cc-code:deploy rollback` 分支不受此限。
 
 ## 运行逻辑
 
@@ -49,11 +52,11 @@ disable-model-invocation: true
      数据库迁移 → 登录与回调 → 队列/存储 → 接口/Worker/定时 → 前端
      某组件失败 → 后续不再发，进 ⑥ 冒烟已发部分
      ▼
- ⑥ qa 独立线上冒烟：健康检查 + 登录流程 + 视觉截图与性能子集（主控不自判）
+ ⑥ 上线冒烟（主控直接执行）：健康检查 + 登录流程 + 查发布后时段线上 ERROR 日志（只认命令实测输出）
      ├─ PASS → ⑦
      └─ FAIL → 报告人话结论 → 问主人是否回滚
      ▼
- ⑦ qa 就地更新 gates.md §八 → status.md 坐标 → milestone-log 一行 → 结束
+ ⑦ 主控把各组件版本标识追加进 backup/milestone-log.md（关联列）→ status.md 坐标 → 结束
 ```
 
 ### ① 读部署契约
@@ -73,7 +76,7 @@ disable-model-invocation: true
 
 - 任务说明格式固定：只写「读哪些文件 + 主人原话 + 本轮要交回什么」，⛔ 不夹带主控自己的理解或技术内容。
 - architect 是 subagent，不能直接问主人：问题一律交回主控，由主控交人。
-- 发现 §八 与已验收的接口 / 数据契约冲突 → architect 停下，交回冲突描述，主控交人裁决。
+- 发现 §八 与既有接口 / 数据契约冲突 → architect 停下，交回冲突描述，主控交人裁决。
 
 ### ③ 预检闸（平台无关，四道全过才发）
 
@@ -86,31 +89,27 @@ disable-model-invocation: true
 
 ### ⑤ 发布
 
-- 每发完一个组件，记下平台返回的**版本标识**（部署 ID / Worker 版本 / 镜像 tag / 迁移版本），交 qa 写 `gates.md` §八。
+- 每发完一个组件，记下平台返回的**版本标识**（部署 ID / Worker 版本 / 镜像 tag / 迁移版本），⑦ 统一记入里程碑。
 - 首次开通产生的资源标识（库 ID、队列名、域名路由）允许写进**已存在的**平台配置文件：由主控派 `dev` 写（只写标识，主控不自己写），再单独提交 `chore(deploy): ...`（提交属主控的显式例外，见 `active/Agent.md` §一），提交前确认。
 
-### ⑥ qa 冒烟（agent: qa）
+### ⑥ 上线冒烟（主控直接执行）
 
 | 项 | 内容 |
 | --- | --- |
-| 尺子 | §8.1 每个组件的健康检查 + 登录流程能走通；视觉子集按 `../cc-code/references/ui-gates.md`「开发后」（首页 + 一页主流程） |
-| 证据 | 健康检查实测结果 + 线上日志（按 project.md §七 去平台查发布后时段的 ERROR）；视觉与性能证据落 `project.md` §六 登记的产物目录（默认 `.cc-code/docs/qa/artifacts/`），`gates.md` §八 只留路径与结论 |
-| 视觉冒烟 | 首页 + 一页主流程 × **390 / 1440** 各一张截图；只作证据，⛔ 不自行定审美、⛔ 不新增阈值 |
-| 性能采样 | 同页同屏宽跑 Lighthouse 命令行；严重级别只按 `project.md` §六「性能门限」**那一行**取；未登记 → 只记录数值、不判、不阻断 |
-| 无前端 | 视觉冒烟与性能采样两行跳过，在 `gates.md` §八 写明「不适用（无前端）」 |
-| 写 | `gates.md` §八（qa 唯一写者，主控不代写） |
-| 输出 | Verdict（PASS / FAIL 清单）+ 就地更新 gates.md §八（只改该环境那一行；旧版本信息被覆盖前整行搬 `backup/retired/gates.md`，细则见 `active/Agent.md` §四第 5 条） |
+| 尺子 | §8.1 每个组件的健康检查 + 登录流程能走通 |
+| 证据 | 健康检查实测结果 + 线上日志（按 project.md §七 去平台查发布后时段的 ERROR）；命令取自 deploy 契约与对应平台 references |
+| 输出 | PASS / FAIL 清单；通过 / 不通过只认命令实测输出，主控不自判 |
 
 ### rollback 分支
 
 ```
- 读 gates.md §八「上一可用版本」（逐组件版本标识）
+ 读 backup/milestone-log.md 关联列「上一可用版本」（逐组件版本标识）
      ▼
  列回滚清单 → 主人确认
      ▼
  逆序回滚：前端 → 接口/Worker → 队列 ……（数据库按 §8.1「回滚方式」列处理）
      ▼
- qa 冒烟 → 更新 §八 → 结束
+ 重跑上线冒烟 → 记入里程碑 → 结束
 ```
 
 > 平台回滚只回代码，不回库结构：数据库一行的回滚方式以 §8.1 为准，所以迁移必须兼容上一版代码（细则见 `project.md` §八）。
@@ -119,12 +118,11 @@ disable-model-invocation: true
 
 | 铁律 | 违反时 |
 | --- | --- |
-| 部署不改业务代码 | 平台要求改代码 / 加依赖 / 改运行时声明 → 停，给出 just-do-it 一句话需求或指路 plan-feature，验收后再来。唯一例外：上面「资源标识」那一条 |
+| 部署不改业务代码 | 平台要求改代码 / 加依赖 / 改运行时声明 → 停，给出 just-do-it 一句话需求或指路 plan-feature，完成后再来。唯一例外：上面「资源标识」那一条 |
 | 密钥不进对话 | 不读值、不打印、不让主人贴；只经命令管道从 `.env` 文件 / 平台登录态传给平台命令行 |
 | 危险动作逐条确认 | 推生产分支、生产迁移、改 DNS / 域名、删除资源、回滚，各自单独确认 |
-| 未验收不上线 | 前置检查不过就停 |
-| 冒烟不自判 | 只认 qa 的 Verdict |
-| 视觉与性能只取证 | 截图与性能结果只作证据；⛔ 不自行定审美、⛔ 不新增阈值。性能严重级别只按 `project.md` §六「性能门限」那一行取；未登记只记录数值，不判、不阻断；无前端跳过并写明 |
+| 前置不过不上线 | 前置检查不过就停 |
+| 冒烟不自判 | 通过 / 不通过只认命令实测输出 |
 | 命令以官方为准 | references 里的命令是参考；执行前查该平台最新官方文档（有 Context7 用 Context7，否则 WebFetch 官方站），冲突以官方为准 |
 
 ## 谁写什么
@@ -132,7 +130,6 @@ disable-model-invocation: true
 | 文件 | 写者 |
 | :--- | :--- |
 | `project.md` §八 部署契约 | `architect`（主控只读，⛔ 不代写） |
-| `gates.md` §八 目标环境行 | `qa`（主控不代写） |
 | 平台配置文件里的资源标识（首次开通后） | `dev`（主控派发，只写标识） |
 
 > 其余（主控写 `status.md` 与 milestone 行、本命令不碰的 prd / ux / data / api / 业务代码）见 `active/Agent.md` §一 / §三；角色权限的单一出处 = Agent.md §三，主控是编排者，不扮演任何角色。

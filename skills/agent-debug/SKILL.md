@@ -1,10 +1,12 @@
 ---
 name: agent-debug
-description: 按修复方案改代码，跑相关测试全绿才算修好
+description: 【暂停】按修复方案改代码，跑相关测试全绿才算修好
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdate, TaskList, mcp__codegraph__codegraph_explore
 ---
 
 # agent-debug — 双 agent × cc-code 驱动 bug 修复执行编排器
+
+> ⚠️ **暂停（1.17.0 起）**：本命令依赖旧 qa 的全量验收 / 复现取证职责；qa 已改造为检测员（只比对本次改动），本命令待重新设计，暂勿使用。日常交付走 `/cc-code:check-fix`。
 
 > **纯执行器**：只修已诊断的 bug，**不诊断**。根因与方案由 `/cc-code:plan-debug` 经 qa 自动整理进 `active/bugs.md` 的 B-n 条目，**只接 状态 = 待修复 的条目**（状态定义见 `templates/bugs.md`），本命令读 B-n 直接开发，**运行中零提问**：撞上需求 / 契约冲突的 B-n 挂起、3 轮仍不过的项记账，其余 B-n 照修，结尾一次交人（唯一出处 = `../cc-code/references/dev-qa-loop.md` §九）。
 > **主控是编排者，不扮演任何角色**：派哪个 agent 就是哪个角色；角色权限唯一出处 = `active/Agent.md` §三。主控的写权限见 `active/Agent.md` §一，⛔ 不写 `gates.md` / `bugs.md` / L1~L3 文件。

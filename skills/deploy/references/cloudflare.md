@@ -66,7 +66,7 @@ wrangler kv namespace create <名字>
 | 普通 Worker / 队列消费者 | `wrangler deploy` |
 | Pages 静态站 | `wrangler pages deploy <产物目录> --project-name <项目>` |
 
-发布后 `wrangler deployments list` 取 **Worker 版本 ID** 交 qa 记入 §八。
+发布后 `wrangler deployments list` 取 **Worker 版本 ID** 交回主控记入里程碑。
 
 ## 回滚
 

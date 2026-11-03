@@ -1,11 +1,13 @@
 ---
 name: agent-whole-qa
-description: 上线前开浏览器把每个页面每个按钮全点一遍，FAIL 自动修；按功能模块 fan-out
+description: 【暂停】上线前开浏览器把每个页面每个按钮全点一遍，FAIL 自动修；按功能模块 fan-out
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, Workflow, TaskCreate, TaskUpdate, TaskList, mcp__codegraph__codegraph_explore
 disable-model-invocation: true
 ---
 
 # agent-whole-qa — 全量验收 + 修复闭环编排器
+
+> ⚠️ **暂停（1.17.0 起）**：本命令依赖旧 qa 的全量验收 / 复现取证职责；qa 已改造为检测员（只比对本次改动），本命令待重新设计，暂勿使用。日常交付走 `/cc-code:check-fix`。
 
 > **与 `qa` agent 的关系**：`qa` 是「单模块测一次」的原子能力；本 skill 是「全模块 × 多轮 + 修复回环」的编排层，**复用 `qa`，不重写测试逻辑**。
 > **与 `agent-mvp` 的关系**：`agent-mvp` 每阶段用 `qa` 做增量验收；本 skill 用于 **MVP 收口前的一次性全量清算**。

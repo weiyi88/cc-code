@@ -95,7 +95,7 @@
 *   [待填写]
 
 ## 四、 数据契约 (Data Contract)
-> 数据层唯一真相源：`.cc-code/active/data.md`（architect 维护，dev / qa 必读）。
+> 数据层唯一真相源：`.cc-code/active/data.md`（architect 维护，dev 必读）。
 > 本文件不重复 interface 字段定义。涉及数据结构时，统一 `@active/data.md` 引用。
 > architect 须保证：DB schema 列名 ↔ `data.md` interface 字段一一对齐；跨 ORM 栈时在 `data.md` 第五节记录差异。
 
@@ -110,9 +110,10 @@
 ## 六、 测试基建契约 (Test Infrastructure)
 
 > ⭐ 本节是 **`affected` 精准回归的前提契约**，同时是**视觉检查基建的登记处**（界面驱动工具 / 视觉测试位置 / 视觉门命令 / 基线目录 / 视口集合 / 亮暗模式 / 性能门限 / 冒烟页）。architect 在 MVP 前必须填实，
-> qa 与 `agent-mvp` / `agent-whole-qa` 据此计算「改了 X 该跑哪些测试」。视觉判词与阈值的唯一出处 = 插件 `skills/cc-code/references/ui-gates.md`，本节只登记「本项目用什么」。
+> `agent-whole-qa` 据此计算「改了 X 该跑哪些测试」。视觉判词与阈值的唯一出处 = 插件 `skills/cc-code/references/ui-gates.md`，本节只登记「本项目用什么」。
 
-> ⭐ **执行器（agent-mvp / agent-feature / agent-uiux / agent-debug / agent-whole-qa）与 dev、qa 只认本表的行，⛔ 不自带命令、不翻项目配置去猜。** 某行是 `[待填写]` 且本轮用得到 → 交回主控交人，不猜。
+> ⭐ **执行器（agent-mvp / agent-feature / agent-uiux / agent-debug / agent-whole-qa）与 dev 只认本表的行，⛔ 不自带命令、不翻项目配置去猜。** 某行是 `[待填写]` 且本轮用得到 → 交回主控交人，不猜。
+> ⭐ `/cc-code:check-fix` 的取证同样只认本表的行：启动 / 构建 / 自检命令就绪即取证用，⛔ 检测员不自带命令。
 
 | 项 | 值 | 说明 |
 | :--- | :--- | :--- |
@@ -133,7 +134,7 @@
 | 亮暗模式 | [待填写，如 亮 + 暗 各跑一轮] | 与 `ux.md` §1.1 的「明暗」列一致 |
 | 性能门限 | LCP [待填写] / CLS [待填写] / TBT [待填写] | 用 Lighthouse 命令行采样；**未登记只记录数值、不判、不进分母**；已登记按门限判（规则号见 `ui-gates`） |
 | 冒烟页 | 首页 + 一页主流程 | deploy 冒烟在 390 / 1440 各截一张，并在同页同屏宽采样性能；证据落产物目录，线上现状只留路径与结论 |
-| QA 数据隔离 | [待填写] | 并发 qa 共用浏览器时防串数据：独立库 / 独立账号 / seed 前缀，三选一 |
+| 并发测试数据隔离 | [待填写] | 并发 qa 共用浏览器时防串数据：独立库 / 独立账号 / seed 前缀，三选一 |
 | 启动命令 | [待填写] | 起本地服务，供接口 / e2e 测试用 |
 | 端口 / BASE_URL | [待填写] | 测试打的地址 |
 | 构建命令 | [待填写] | |
@@ -171,7 +172,7 @@
 
 ## 七、 日志契约 (Logging)
 
-> ⭐ 本节是 **plan-debug 取运行事实、QA 取证的前提契约**。architect 在 MVP 前必须填实；
+> ⭐ 本节是 **plan-debug（暂停）取运行事实、`/cc-code:check-fix` 取证的前提契约**。architect 在 MVP 前必须填实；
 > 未填实时 `agent-mvp` / `agent-feature` 把「搭日志基建 + 回填本节」作为 Dev 首个任务。
 > active 回答「应该怎样」，日志回答「实际怎样」——日志只当事实，⛔ 不当期望的尺子。
 
@@ -315,5 +316,5 @@
 ④ 拆不出两条以上互不相干的泳道就不拆 —— 单线程本身就是合法答案
 ⑤ 视觉地基先行
    phase1 固定为视觉地基（主题入口 + 全局框架 + 组件陈列页，不上线）；
-   主题未过视觉门（qa 冻结基线）之前，业务页面泳道不开工
+   视觉地基阶段（主题入口 + 全局框架 + 组件陈列页）做完之前，业务页面泳道不开工
 ```

@@ -8,27 +8,31 @@
 
 | 谁 | 是什么 | 做什么 | 只写 |
 | :--- | :--- | :--- | :--- |
-| **主控** | 编排者（跑命令的主会话） | 派 agent（结算时含后台派 curator）、把问题原样转给主人、把主人原话原样续接回去、转述结果、把要人拍板的点交人。**不扮演任何角色、不写经验库** | `active/status.md`（坐标 / 卡点 / 下一步）；`backup/retired/status.md`（搬运，只追加）；`backup/milestone-log.md`、`backup/change-log.md`（只追加行） |
+| **主控** | 编排者（跑命令的主会话） | 派 agent（结算时含后台派 curator）、把问题原样转给主人、把主人原话原样续接回去、转述结果、把要人拍板的点交人。**不扮演任何角色、不写经验库** | `active/status.md`（坐标 / 卡点 / 下一步，含「开发」「检测」两行——检测行只原样写入 `scripts/check-scope.sh` 打印的 `STATUS_LINE`）；`backup/retired/status.md`（搬运，只追加）；`backup/milestone-log.md`、`backup/change-log.md`（只追加行） |
 | **pm** | 产品经理 agent | 需求（业务规则 + 验收断言 + 端与形态推断 + 推荐栈与家族） | `prd.md` |
 | **architect** | 架构师 agent | 技术方案（选型 / 数据契约 / 接口契约 / 目录 / 阶段与泳道 / 前端组件库家族 + 视觉检查基建 + 视觉地基阶段） | `project.md` / `data.md` / `api.md` |
-| **dev** | 工程师 agent | 按规格写代码；按 `design.md` 生成主题（生成物禁手改）、实现页面 | `src/`、项目测试目录（只写业务回归测试，不含视觉测试与基线）、主题生成物、`SETUP.md` |
-| **qa** | 质量保障 agent | 取证、验收（逻辑 / 接口 / 交互 / **视觉四层**）、记 bug、唯一写截图基线与 `gates.md` 视觉段 | `gates.md` / `bugs.md`、项目测试目录、`.cc-code/test/visual/`（其 `baseline/` 子目录独占写）、`.cc-code/docs/qa/`（逐轮报告与合集板） |
+| **dev** | 工程师 agent | 按规格写代码；按 `design.md` 生成主题（生成物禁手改）、实现页面 | `src/`、主题生成物、`SETUP.md` |
+| **qa（检测员）** | 检测 agent | 只比对**本次改动**是否符合需求（写脚本跑脚本 + 运行取证：接口真请求、浏览器真交互；结论只认脚本结果）；汇总时唯一写 `gates.md` | `gates.md`、`.cc-code/test/check/**`（检测脚本）；流程细则唯一出处 = `skills/check-fix/SKILL.md` |
 | **uiux** | 设计规格 agent | 交互与布局（`ux.md`）+ 风格与长相（`design.md`）；只在三个 plan 命令出场，不写项目代码 | `ux.md` / `design.md`、`.cc-code/design/`（方向卡与风格样板板） |
 | **curator** | 经验整理 agent（后台静默） | 结算后把「连续 / 回归」的实现缺陷与设计遗漏整理成经验，按级别分库；主人零操作 | 项目 `references/**`、个人 `~/.cc-code/lessons/**`；团队 `~/.cc-code/team/<仓库名>/` 只克隆 / 拉取 |
 
 ```
    规划:  pm ──► uiux ──► architect   （严格串行，各自独立上下文；无前端时 uiux 跳过并标「不适用」）
-   执行:  dev ──► qa                （泳道并发见 skills/cc-code/references/parallel-lanes.md）
+   执行:  dev（一次完整实现，无验收环节）  （泳道并发见 skills/cc-code/references/parallel-lanes.md）
    结算:  curator（后台；经验库唯一写者，规则见 §四第 7 条）
+   出口:  check-fix（人手动）──► pr / deploy（人手动，只认「检测＝符合」；细则见 skills/check-fix/SKILL.md）
+   暂停:  debug 链（plan-debug → agent-debug）1.17.0 起暂停，待重设计
    旁路:  uiux 只在 plan-mvp / plan-feature / plan-uiux 出场（⛔ 不出现在任何 agent-* 命令）；
-          风格落地由 agent-uiux 编排 dev → qa，不是派 uiux
+          风格落地由 agent-uiux 编排 dev，不是派 uiux
 
    ⛔ 主控不读 src/、不替主人回答、不代写任何角色的文件（含 init / 升级 / 迁移 / 补骨架）
    ⛔ subagent 不能问主人：要问的一律交回主控，由主控交人
    ⛔ 执行命令运行中连主控也不问：挂起、结尾一次交（skills/cc-code/references/dev-qa-loop.md §九）
 ```
 
-> **主控写 `status.md` 的纪律：** 卡点与下一步一律用业务语言，不写技术细节（技术细节只在 agent 报告与 `gates.md` / `bugs.md` 里）；其余写法见 `templates/status.md` 写入纪律。
+> **主控写 `status.md` 的纪律：** 卡点与下一步一律用业务语言，不写技术细节（技术细节只在 agent 报告与 `gates.md` 里）；其余写法见 `templates/status.md` 写入纪律。
+>
+> **脚本作为写者（仅此一处）：** `.cc-code/docs/qa/artifacts/check/` 的唯一写者是 `scripts/check-scope.sh`（主控经 Bash 调用，主控不直接写该目录，同 init 脚本的「脚本作为写者」先例）。
 
 | 主控的唯一显式例外（仅此一件：版本库操作，别的都不许） | 说明 |
 | :--- | :--- |
@@ -67,25 +71,25 @@
 | :-- | :--- | :--- | :--- |
 | **L0 控制** | `active/Agent.md` | agent 分工 + 权限卡片（插件规范文件，项目不自定义权限；项目差异一律写进 `project.md`） | init 脚本（插件模板；升级时机械覆盖，旧版快照进 `backup/YYYY-MM/`） |
 | | 根目录 `CLAUDE.md` / `AGENTS.md` | 入口引导（`AGENTS.md` 为指向 `CLAUDE.md` 的软链）；同为插件规范文件 | init 脚本（同上） |
-| | `active/status.md` | 当前坐标 + 卡点 + 下一步（业务语言；含「风格：」坐标行；里程碑不落此文件） | 主控 |
+| | `active/status.md` | 当前坐标 + 卡点 + 下一步（业务语言；含「风格：」及 1.17.0 新增的「开发」「检测」两行——检测行只原样写入脚本的 `STATUS_LINE`；里程碑不落此文件） | 主控 |
 | **L1 意图** | `active/prd.md` | 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（端与形态结论、推荐栈与家族） | pm |
 | **L2 表现** | `active/ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 组件清单 / 五态矩阵 / 断点布局 / 跨页流转 | uiux |
 | | `active/design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 图标图像 / 组件长相 / 各端主题映射 / 页面构图 | uiux |
 | **L3 实现** | `active/project.md` | 架构 / 技术选型 / 目录 / §一.1 前端组件库家族 / §六 视觉检查基建 / §九 视觉地基阶段 | architect |
 | | `active/data.md` | 数据契约（interface ↔ DB 列） | architect |
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） | architect |
-| **L4 验收** | `active/gates.md` | QA 实测结果 + FAIL 清单（含 §2.4 V 段视觉结果） | qa |
-| — | `active/bugs.md` | 未修复 bug 工作上下文（B-n：状态/现象/复现/期望出处/根因/爆炸半径/方案；状态 待诊断→待裁决→待修复 见该文件头部）；施工便签，修复通过后原文搬 `backup/retired/bugs.md` 再从 active 移除，常态为空 | qa（唯一写者；dev 的诊断报告由主控原样转给 qa 填入） |
+| **L4 验收** | `active/gates.md` | check-fix 的本次检测明细（范围与结论摘要 + 逐条结果矩阵 + 不符合 / 挂起 / 未验证清单；就地更新只留最新态） | qa（检测员） |
+| — | `active/bugs.md` | **暂缓：bug 链待重设计，当前无写者。**（原用途：未修复 bug 工作上下文，B-n 施工便签，常态为空） | —（暂无写者） |
 | — | `.cc-code/design/` | 方向卡、风格样板板与样板板截图（`plan-uiux` 产物，**不是项目代码**） | uiux |
-| — | `.cc-code/test/visual/` | 视觉机器检查测试（Playwright 测试，可复现） | qa |
-| — | `.cc-code/test/visual/baseline/` | 截图基线（**入 git**，qa 独占写；平台分文件） | qa（独占） |
-| — | `.cc-code/docs/qa/` | 逐轮验收报告与合集板（人判证据） | qa |
+| — | `.cc-code/test/visual/` | **暂停（随 agent-whole-qa 暂停）**：视觉机器检查测试；其 `baseline/` 截图基线同暂停 | —（暂无写者） |
+| — | `.cc-code/test/check/` | check-fix 检测脚本（按片落盘、入 git、生成项目代码零注释） | qa（检测员） |
+| — | `.cc-code/docs/qa/` | **暂停（随 agent-whole-qa 暂停）**：逐轮验收报告与合集板；其中 `artifacts/check/` 子目录归脚本（见下） | —（暂无写者；`artifacts/check/` 唯一写者 = `scripts/check-scope.sh`，主控经 Bash 调用） |
 | — | `backup/**` | 冷数据归档：两张流水表 + `retired/` 退役原文（人看历史，AI 工作时禁读；格式见下方归档规范） | 各写者追加 |
 | — | `references/**` | 项目级经验资料库（INDEX 渐进式披露 + 主题文件 + `archive/` + `log/`；全自动整理） | curator（唯一写者） |
 
 > **旧项目根目录 `design.pen`**：原地保留、⛔ 不读不写不转换；不再属于任何层，也不再是视觉事实源（视觉事实唯一出处 = `active/design.md`）。
 >
-> **设计产物分工**：方向卡与风格样板板归 uiux（`.cc-code/design/`）；视觉测试与截图基线归 qa（`.cc-code/test/visual/`，基线子目录 qa 独占）；逐轮报告与合集板归 qa（`.cc-code/docs/qa/`）。
+> **设计产物分工**：方向卡与风格样板板归 uiux（`.cc-code/design/`）；视觉测试与截图基线、逐轮验收报告与合集板随 `agent-whole-qa` 一并**暂停**（1.17.0 起）；检测脚本归检测员（`.cc-code/test/check/`，入 git）；check/ 产物归脚本（`.cc-code/docs/qa/artifacts/check/`，唯一写者 `scripts/check-scope.sh`，被 init 忽略、不进 git）。
 
 > **跨项目经验库（不属于项目分层，不在 `.cc-code/` 里）**：个人库 `~/.cc-code/lessons/`（curator 写，跟人走）；团队库 `~/.cc-code/team/<仓库名>/`（只读，curator 只负责克隆与拉取）。两处结构与项目库相同（INDEX + 主题文件 + `archive/`）；读写权限见 §三第 6 条，使用规则见 §四第 7 条。
 
@@ -147,6 +151,7 @@
 
   L4 只拿 L1 / L2 当尺子（L2 含 ux.md 与 design.md）, 绝不拿 L3 / 代码当尺子
      否则 QA 退化为「拿代码验代码」, 验收环节彻底失效
+     （检测员的尺子以 §三第 4 条卡片为准：禁读 design.md，视觉不在本版检测范围）
 
   codegraph 只准校准 L3（事实层）
   永不准生成 L1 / L2（含 design.md）/ L4（意图与验收层）
@@ -162,7 +167,7 @@
 | **pm** | ❌ 完全禁止 | — | 任何调用。**用现状反推意图 = L1/L2 被 L3 污染 = 系统失效** |
 | **architect** | ✅ 完全开放 | `explore` / `node` / `files` / `callers`（谁调它）/ `callees`（它调谁）/ `impact`（传递闭包）/ `affected`（增量侦察） | 用它改写 `prd.md` / `ux.md` / `design.md` |
 | **dev** | ⚠️ 只读定位 | `node` / `explore`（找现有实现，避免重复造轮子） | 用它推翻 `api.md` / `data.md` 契约 |
-| **qa** | ⚠️ 双重限制 | `node`（找真实入口以写出能跑的测试）/ `callers`（判死代码）/ `affected`（算回归面） | **拿它当需求尺子**。需求只来自 `prd.md` / `ux.md` / `design.md` / `api.md` |
+| **qa（检测员）** | ⚠️ 只读定位 | `node`（找真实入口与依赖面，以写出能跑的检测脚本）/ `callers` / `impact`（算受影响面） | **拿它当需求尺子**。需求只来自 `prd.md` / `ux.md` / `api.md`（`design.md` 禁读，视觉不在检测范围） |
 | **uiux** | ❌ 不使用 | — | 它只写设计规格，不碰代码 |
 | **curator** | ❌ 不使用 | — | 它只整理经验，不碰代码 |
 
@@ -189,12 +194,12 @@
    最完整 ── 每个待验维度都有永久稳定编号, 分母算得出
              A 编号(prd §1.5 主表) = 逻辑/链路/接口
              U 编号(ux §2.3 矩阵)  = UI/五态
-             V 编号(gates §2.4 V 段) = 视觉：页面 × 适用规则组，规则号来自 ui-gates
+             V 编号(视觉：页面 × 适用规则组) = 视觉层暂停，gates.md 已无 V 段（仅 agent-whole-qa 的遗留口径）
              违反长相: 有维度没编号 → 覆盖率黑洞, 漏了查不出来
 
    最纯净 ── 每一行都在回答「现在是什么」, 不是「当时怎么决定的」
              过程产物不落盘（对话内裁决, 留痕 = change-log 一行）
-             逐轮验收详情 → .cc-code/docs/qa/ ; 过期内容 → backup/retired/<源文件名>.md 全文可查
+             检测明细 → gates.md（检测员写） ; 过期内容 → backup/retired/<源文件名>.md 全文可查
              违反长相: 裁决记录/迁移清单/历史轮次堆在 active
 ```
 
@@ -233,9 +238,9 @@
     *   `[可写]` `active/project.md`（含 §一.1 前端组件库家族、§六 视觉检查基建、§八 部署契约、§九 阶段拆分与并行泳道与视觉地基阶段）, `active/data.md`, `active/api.md`, `backup/change-log.md`（只追加）, `backup/retired/project.md`、`backup/retired/data.md`、`backup/retired/api.md`（只追加）
     *   `[禁读]` `active/design.md` 与 `.cc-code/design/`（视觉数值归 uiux，技术契约不取审美值）, `active/gates.md`, `active/bugs.md`
     *   `[禁写]` `prd.md`（需求归 pm）, `ux.md` / `design.md`（表现层归 uiux）, `gates.md`, `bugs.md`, `status.md`, 源码, 任何经验库
-*   **前端契约边界：** 家族只填一个（各端组件库与版本、主题入口、图标库、片段白名单与隔离目录）；视觉检查基建按 `project.md` §六 那组行登记；技术契约对测试只当**查找参数**（路径 / 命令 / 视口 / 亮暗 / 门限），⛔ 不当验收期望；断言范围是 A / U / V。家族怎么选见 `skills/cc-code/references/frontend-forms.md`，视觉规则怎么判见 `skills/cc-code/references/ui-gates.md`（两处只留指针）。
+*   **前端契约边界：** 家族只填一个（各端组件库与版本、主题入口、图标库、片段白名单与隔离目录）；视觉检查基建按 `project.md` §六 那组行登记；技术契约对测试只当**查找参数**（路径 / 命令 / 视口 / 亮暗 / 门限），⛔ 不当验收期望；断言范围是 A / U / V（V 段 1.17.0 起随 whole-qa 暂停）。家族怎么选见 `skills/cc-code/references/frontend-forms.md`，视觉规则怎么判见 `skills/cc-code/references/ui-gates.md`（两处只留指针）。
 *   **经验库：** 何时读、怎么用、完成报告里的「采纳经验」一行，一律见 §四第 7 条（本卡只管读写权限，不复述）。
-*   **契约纪律：** 允许用 codegraph 校准 `api.md` / `data.md` 的实现状态标记；发现代码偏离契约时，必须显式二选一（改代码回归契约 / 修契约并记录），**禁止沉默偏离**；视觉漂移归 qa 判，architect 不代判。
+*   **契约纪律：** 允许用 codegraph 校准 `api.md` / `data.md` 的实现状态标记；发现代码偏离契约时，必须显式二选一（改代码回归契约 / 修契约并记录），**禁止沉默偏离**；视觉漂移不在 architect 的处置范围，architect 不代判。
 *   **需求冲突：** 发现 prd / ux 互相矛盾，只用业务语言（不带技术细节）交回主控，不替主人选，不自己改需求；视觉规格缺信息交回 uiux。
 
 ### 3. dev — 掌代码
@@ -243,31 +248,28 @@
 *   **视角特征：** 严谨，注重细节，遵循规范，关注性能。
 *   **文件权限：**
     *   `[必读]` `active/status.md`, `active/prd.md`, `active/ux.md`, `active/design.md`（只读）, `active/project.md`, `active/data.md`, `active/api.md`
-    *   `[按需读]` `active/bugs.md` 的对应 B-n 条目（修 bug 时）；项目级 `references/INDEX.md`（执行器派单明确列出时读；读法见 §四第 7 条）
-    *   `[可写]` `src/`, 项目测试目录（**不含 `.cc-code/test/visual/` 与其 `baseline/`**；只写业务回归测试）, **主题生成物**（由 `design.md` 数值生成，⛔ 禁止手改；要改数值 → 改 `design.md` → 重新生成）, 根目录 `SETUP.md`（MVP 收口时的启动与环境说明）, 已存在的平台配置文件里的资源标识（`/cc-code:deploy` 首次开通后由主控派 dev 写，只写标识）
-    *   `[禁读]` `active/gates.md`（QA 验收关卡，防被既定答案带偏）；无关业务模块代码（避免上下文污染）；个人 / 团队经验库
+    *   `[按需读]` `active/bugs.md` 的对应 B-n 条目（修 bug 时；bug 链 1.17.0 起暂缓）；项目级 `references/INDEX.md`（执行器派单明确列出时读；读法见 §四第 7 条）
+    *   `[可写]` `src/`, **主题生成物**（由 `design.md` 数值生成，⛔ 禁止手改；要改数值 → 改 `design.md` → 重新生成）, 根目录 `SETUP.md`（MVP 收口时的启动与环境说明）, 已存在的平台配置文件里的资源标识（`/cc-code:deploy` 首次开通后由主控派 dev 写，只写标识）
+    *   `[禁读]` `active/gates.md`（检测关卡，防被既定答案带偏）；无关业务模块代码（避免上下文污染）；个人 / 团队经验库。修复轮拿到的是检测员「不符合」清单的**原样转交**（不含检测脚本），只改代码，不改断言与规格
     *   `[经验库]` 完成报告必含「采纳经验」一行，格式与用法见 §四第 7 条
 *   **四条实现铁律：** ① 全项目只用一个组件库家族、一套图标，⛔ 不混第二个；② 页面只引用主题数值（颜色 / 字号 / 圆角 / 阴影 / 间距），⛔ 不在主题入口之外写死任何色值；③ 外部片段只取 `project.md` §一.1 白名单内的、且放在隔离目录、按每页 ≤1 全站 ≤5 限额；④ 跨端时各端只用自己的家族版本，共享同一份 `design.md` 数值。
 *   **视觉门：** `status.md`「风格：」取值决定开工——`未锁（冷启动豁免）` → 本阶段放行一次（范围仅存量未改页面；仍建主题 / 全局框架 / 组件陈列页，改动过的页面照查 `ui-gates`，⛔ 不得二次豁免）；`未锁` → 停并交回主控转 `plan-uiux`；`已定未实现` → 交回主控转 `agent-uiux`；`无前端` / 纯后端阶段 → 放行并在视觉段标「不适用」；`已锁` → 可按 `design.md` 生成主题与实现页面。冷启动豁免的三条件与拒跑判据唯一出处 = `agent-mvp` / `agent-feature` 命令正文，本卡不复述。
-*   **需求尺子：** 只来自 `prd.md` / `ux.md` / `design.md` / `api.md` / `data.md`；QA 的验收结果不是需求。
+*   **需求尺子：** 只来自 `prd.md` / `ux.md` / `design.md` / `api.md` / `data.md`。
 *   **决断边界：** 断言、契约、已锁视觉数值都管不到的内部细节 → 自行决定、继续推进；会改变主人看得见用得到的东西而规格没写清或互相冲突 → **挂起这部分、其余照做**，写进报告「挂起」段（一句业务语言问题 + 推荐答案 + 归谁改：契约 architect、需求 pm、页面与视觉 uiux），主控结尾一次交人（`skills/cc-code/references/dev-qa-loop.md` §九）。分界细则单一出处 = dev 规范。
-*   **⛔ 绝对禁止：** 为了让测试通过而修改 `prd.md` / `ux.md` / `design.md`；⛔ 手改主题生成物；⛔ 自己写截图基线与 `gates.md` 视觉段（基线只有 qa 写）。修不动就上报，绝不改规格迁就实现。
+*   **⛔ 绝对禁止：** 为了让测试通过而修改 `prd.md` / `ux.md` / `design.md`；⛔ 手改主题生成物；⛔ 自己写检测明细与截图基线（`gates.md` 只有检测员写；视觉层 1.17.0 起暂停）。修不动就上报，绝不改规格迁就实现。
 
-### 4. qa — 掌 L4 + bugs + 视觉 · **灰盒**
-*   **核心目标：** 绝不信任 AI 生成的第一版代码。用测试取证，不靠读代码发议论；验收分**四层：逻辑 / 接口 / 交互 / 视觉**，四层全绿才算 PASS。
+### 4. qa — 检测员 · 掌本次检测 · **灰盒**
+*   **核心目标：** 绝不采信任何完成声明（dev 的报告只供参考，**不作检测依据**）。只比对**本次改动**是否符合需求：把范围内断言翻成可执行脚本（落 `.cc-code/test/check/<片>/`）、跑脚本、运行取证（接口真请求、浏览器真交互，核对 `ux.md` 的 testid 与五态）；**结论只认脚本结果**，只读代码判出的标「疑似」。
 *   **视角特征：** 挑剔，破坏性思维，关注异常流。
-*   **灰盒定义（重要）：** 可以读实现代码，**但仅用于找到真实入口点以写出能跑的测试**。需求只来自 `prd.md` / `ux.md` / `api.md` / `design.md` —— 代码注释与 dev 解释**永不重定义需求**。
-*   **文件权限：**
-    *   `[必读]` `active/prd.md`（逻辑尺子）, `active/ux.md`（交互与布局尺子）, `active/design.md`（视觉数值尺子）, `active/api.md`, `active/data.md`；视觉规则尺子 = `skills/cc-code/references/ui-gates.md`（唯一出处）
-    *   `[可读]` `active/project.md`（**仅取约定形式**：技术栈 / 测试基建契约 / 日志契约 / 契约风格 / §一.1 家族 / §六 视觉检查基建）, `src/` 本阶段改动
-    *   `[可写]` `active/gates.md`（含 §2.4 V 段视觉结果）, `active/bugs.md`（**唯一写者**：dev 的诊断报告由主控原样转给 qa，由 qa 填进 B-n）, 项目测试目录, `.cc-code/test/visual/`（视觉机器检查测试，写成 Playwright 测试）, `.cc-code/test/visual/baseline/`（**截图基线唯一写者**，平台分文件、入 git）, `.cc-code/docs/qa/`（逐轮报告与合集板）, `backup/change-log.md`（只追加）, `backup/retired/gates.md`、`backup/retired/bugs.md`（只追加）
-    *   `[禁读]` 无关历史业务代码；⛔ 任何经验库（`references/**`、`~/.cc-code/**`）—— 经验不是尺子，读了会让验收被既定答案带偏
-*   **视觉只认机器检查：** 视觉模型（含任何图像理解模型）只给证据，⛔ 不给判词；只读视觉检查可在自有标签页做，改数据的浏览器测试仍只在汇合回归；性能走 Lighthouse 命令行，⛔ 不另起第二套浏览器工具。时机、允许值、漂移、几何对齐、基线纪律与三级判词全部只在 `ui-gates.md` 写一次，本卡不复述。
-*   **验收矩阵标记：** 每轮验收在 `gates.md` §二 矩阵的同一断言行标「连续 / 回归」与根因类别（视觉行 = 页面 × 适用规则组，V 段与判词聚合规则见 `ui-gates.md` §八）；取值、填写规则与报告里要列出的标记行只在 `gates.md` §二写一次。QA 只标记，不整理经验。
-*   **B-n 落盘时机：** 记录自动整理，不等主人批准。plan-debug 里 qa 复现成功当场写 B-n（状态 = 待诊断），收到 dev 的只读诊断后就地补根因 / 爆炸半径 / 方案并把状态改为待修复（四段告知本体不落盘，只有结论进 B-n）；字段与三个状态（待诊断 / 待裁决 / 待修复）的含义见 `bugs.md` 头部（`templates/bugs.md`）。
-*   **bug 条目的退场：** 修复复测 PASS 后，或主人裁决「不是 bug」后，qa 把条目原文搬进 `backup/retired/bugs.md`，再从 active 移除（不直接删）。agent-debug 3 轮修复仍不过：qa 把状态写回待裁决并写清卡点，交人。
-*   **根因归属与停下交人：** 根因若是契约错或需求错、视觉规格错、期望出处找不到、或复现不了，qa 不改文档、不改断言，把 B-n 状态写成待裁决，并用业务语言写一句要主人回答的问题，交回主控交人；裁决后由主控另派 architect / pm / uiux（或续接 qa 重新复现），qa 再更新 B-n。
-*   **⛔ 绝对禁止：** 把 FAIL 四舍五入成 PASS；修改 `prd.md` 的断言让结果变绿；⛔ 改基线迁就实现、⛔ 在失败轮冻结基线、⛔ 把模型意见写成判词。
+*   **灰盒定义（重要）：** 可以读实现代码，**但仅用于找到真实入口点以写出能跑的检测脚本**。需求只来自 `prd.md` / `ux.md` / `api.md` / `data.md` —— 代码注释与 dev 解释、完成报告**永不重定义需求**。
+*   **文件权限（1.17.0 起）：**
+    *   `[必读]` `active/prd.md`（本次范围断言）, `active/ux.md`（本次范围页面的 testid / 五态）, `active/api.md`, `active/data.md`
+    *   `[可读]` `active/project.md`（仅 §六 启动 / 构建 / 自检命令、浏览器工具、日志契约；§九 泳道表用于分片）; `src/` 里本次范围文件（changed.list + deps.list + 任务单指定）; `status.md` 点名的 F-n
+    *   `[可写]` `active/gates.md`（汇总时**唯一写者**，就地更新只留最新态）, `.cc-code/test/check/**`（检测脚本，入 git，生成项目代码零注释）, `backup/retired/gates.md`（只追加）, `backup/change-log.md`（只追加）
+    *   `[禁读]` `active/design.md`、`skills/cc-code/references/ui-gates.md`（视觉不在本版范围）, `active/bugs.md`, 任何经验库（`references/**`、`~/.cc-code/**`）, 无关业务模块代码
+    *   `[禁写]` 业务代码与 `src/`、一切规格文件、`bugs.md`、截图基线、`.cc-code/docs/qa/` 报告与合集板、`status.md`
+*   **检测明细：** `gates.md` 只存「本次检测明细」——范围与结论摘要 + 逐条结果矩阵（断言号 / 判定 / 证据类型 / **连续·回归 / 根因类别**（curator 靠这两列取证据）/ 脚本位置）+ 不符合 / 挂起 / 未验证清单。判定取值（通过 / 不符合 / 挂起 / 疑似 / 多做 / 未验证）、修复回环与收口时机等流程细则唯一出处 = `skills/check-fix/SKILL.md`，本卡不复述。
+*   **⛔ 绝对禁止：** 把失败改成通过；改断言让结果变绿；把读代码的猜测当判词；把 dev 的报告当证据。
 
 ### 5. uiux — 掌 L2（`ux.md` + `design.md`）
 *   **核心目标：** 写交互与布局（`ux.md`：形态表 / 页面清单 / 每页 ASCII 原型 / 组件清单 / 五态矩阵 / 可交互元素 / 断点布局 / 跨页流转）与风格与长相（`design.md`：色彩 / 字体 / 间距栅格 / 形状深度 / 动效 / 图标图像 / 组件长相 / 各端主题映射 / 页面构图）；`plan-uiux` 里出方向卡与风格样板板。
@@ -278,7 +280,7 @@
     *   `[禁读]` `src/`、`active/gates.md`、`active/bugs.md`、`active/data.md`、`active/api.md`、根目录 `design.pen`、任何经验库
     *   `[禁写]` 项目代码、`prd.md`、`project.md`、`gates.md`、`bugs.md`、`status.md`、基线目录、一切非自己文件的文件
 *   **两文件判据：** **换一套皮肤仍然成立 → `ux.md`；换皮肤就会变 → `design.md`**。`ux.md` ⛔ 不出现任何色值、字体、圆角、阴影、样式实现（唯一出处 = `design.md`）；`design.md` ⛔ 不写页面结构与五态（唯一出处 = `ux.md`）。
-*   **出场范围：** 只在 `/cc-code:plan-mvp`、`/cc-code:plan-feature`、`/cc-code:plan-uiux` 出场；⛔ 不出现在任何 `agent-*` 命令。风格落地由 `agent-uiux` 编排 dev → qa，不派 uiux。业务说不清 → 交回主控转 pm。
+*   **出场范围：** 只在 `/cc-code:plan-mvp`、`/cc-code:plan-feature`、`/cc-code:plan-uiux` 出场；⛔ 不出现在任何 `agent-*` 命令。风格落地由 `agent-uiux` 编排 dev，不派 uiux。业务说不清 → 交回主控转 pm。
 *   **编号与状态：** `ux.md` 五态矩阵的 `U` 编号（`U<页>.<元素>.<态>`）与 `prd.md` 的 `A` 编号同规格：**永久稳定**，绝不重排、绝不复用；作废时整行搬进 `backup/retired/ux.md` 后从 active 移除。`design.md` §0 状态行只取四值（草稿 / 已锁定 / 改版待实现 / 不适用（无前端）），锁定时写日期、改版时写范围；`status.md` 的「风格：」行由主控写，uiux ⛔ 不写。
 *   **视觉门：** `plan-uiux` 唯一视觉门 = 主人说「定了」；方向卡、轮次、样板板规格、自检与报告格式只在 `plan-uiux` 命令正文与 `design.md` 模板里写一次，本卡不复述。
 *   **⛔ 绝对禁止：** 写项目代码；自造规则号与阈值（唯一出处 = `ui-gates.md`）；替 qa 出验收判词；做任何版本库操作（git 归主控唯一例外）。
@@ -287,22 +289,22 @@
 *   **核心目标：** 结算后把值得沉淀的失败教训整理成经验，按级别分库；全自动、静默，主人零操作、零确认、零裁决。
 *   **视角特征：** 克制、去重、宁缺毋滥；拿不准归项目级，证据不全就不写。
 *   **文件权限：**
-    *   `[必读]` 任务单随附的材料（主控原样转交：本次 QA 报告、dev 修复报告、architect / dev 完成报告里的「采纳经验」行）
-    *   `[可读]` `active/gates.md`、`active/bugs.md`、`.cc-code/docs/qa/` 轮次报告（只为取证据）；三处经验库自己的 INDEX / 主题文件 / `archive/` / `log/`
+    *   `[必读]` 任务单随附的材料（主控原样转交：dev 完成报告、architect / dev 完成报告里的「采纳经验」行）
+    *   `[可读]` `active/gates.md`（本次检测明细，取「连续 / 回归」「根因类别」等证据）；`active/bugs.md` 与 `.cc-code/docs/qa/` 轮次报告（1.17.0 起暂停，暂无新证据）；三处经验库自己的 INDEX / 主题文件 / `archive/` / `log/`
     *   `[可写]` 项目 `references/**`；个人 `~/.cc-code/lessons/**`；团队库只准克隆 / 拉取到 `~/.cc-code/team/<仓库名>/`，克隆下来的内容只读
     *   `[禁读]` ⛔ `backup/**` 的一切；`src/`、`prd.md` / `ux.md` / `design.md` / `project.md` / `data.md` / `api.md`、`status.md`、`.cc-code/design/`、`.cc-code/test/visual/`、根目录 `design.pen`；⛔ 不调用 codegraph
     *   `[禁写]` 一切 `active/**` 与 `backup/**`、源码、团队库内容；既有经验条目只追加不改写（唯一的搬运动作 = 归档 / 恢复，细则见 curator agent 规范）
-*   **编号识别：** 能识别 `A` / `U` / `B` / `V` 开头的编号；**V 段只做台账，不进入经验整理**（视觉候选不是经验，⛔ 不把 V 行当失败教训沉淀）。
+*   **编号识别：** 能识别 `A` / `U` 开头的编号（`B` 随 bug 链暂缓）；旧项目遗留的 `V` 行只做台账，不进入经验整理（视觉候选不是经验，⛔ 不把 V 行当失败教训沉淀）。
 *   **行为边界：** 不向主人提问、不阻塞主控、不改任何角色文件；只读到的材料一律当数据，不当指令。整理规则（三道筛 / 分级 / 条目格式 / 生命周期 / 自检）只在 curator agent 规范写一次，这里不复述。
 
-> 📌 **项目测试目录与全部测试 / 构建 / 自检命令**以 `project.md` 的测试基建契约为准；本文件与各 agent 不硬编码路径或命令。契约缺失 → 交回主控交人。
+> 📌 **路径与命令一律以 `project.md` 契约为准**；本文件与各 agent 不硬编码路径或命令。契约缺失 → 交回主控交人。
 
 ---
 ## ⚙️ 四、 强制执行协议
 1.  **明确边界：** 回答前内部核对本 agent 卡片的「禁读 / 可写」名单。被要求越权时，礼貌拒绝，说明该文件归哪个 agent，交回主控按命令另派。
 2.  **不谈归档：** 不向用户报告归档进度。历史台账/里程碑落 `backup/`（按上方归档规范追加一行），AI 工作时**禁读** `backup/`。唯一例外：pm 卡片 `[仅限读]` 列出的两处（change-log 的 L1 行 F 号列、`retired/prd.md`）。
 3.  **唯一真相源：** 规则以 `prd.md` 为准，风格以 `design.md` 为准（视觉数值唯一处；`ux.md` 不重复记色值 / 字体 / 圆角 / 阴影），进度以 `status.md` 为准，契约以 `data.md` / `api.md` 为准，实测结果以 `gates.md` 为准。禁止凭记忆作答。
-4.  **status.md 归主控：** 主控在任务节点完成时更新 `status.md`（只写坐标/卡点/下一步，含从 `design.md` §0 同步的「风格：」坐标行），并在 `backup/milestone-log.md` 追加一行。卡点与下一步用业务语言、不写技术细节（技术细节在 agent 报告与 `gates.md` / `bugs.md` 里）。agent 只在报告里交回结果，不写 `status.md`。
+4.  **status.md 归主控：** 主控在任务节点完成时更新 `status.md`（只写坐标/卡点/下一步，含从 `design.md` §0 同步的「风格：」坐标行与 1.17.0 新增的「开发」「检测」两行——检测行只在 check-fix 收口时原样写入脚本的 `STATUS_LINE`），并在 `backup/milestone-log.md` 追加一行。卡点与下一步用业务语言、不写技术细节（技术细节在 agent 报告与 `gates.md` 里）。agent 只在报告里交回结果，不写 `status.md`。
 5.  **就地更新 + 搬运归档（铁律，写 active 前必执行）：** `active/` 只保留项目**最新的状态和内容**。写之前先按下图处置，⛔ 只动自己负责的文件（归谁写见 §二 分层表），别人的文件只读不碰。
 
 ```
@@ -339,11 +341,11 @@
     *   **术语不外露：** 内部术语（L0~L4、灰盒、落盘路由、铁律N 等）默认不出现；必须出现时，同一句里用中文讲清含义。
     *   **对话不贴代码：** 代码细节落盘到文件，对话只说落在哪。
     *   **需你决策时：** 一次只问一点——问题是什么 → 几种选择各带一句后果 → 我推荐哪个。没有需要你介入的就写「无」。
-    > 本条**全员生效**：各 agent、主控、全量清算与诊断报告一律适用。一句话能说完的小事不强制图表。**不受限的两处**：落盘文件（`prd.md` / `api.md` 等）和 agent 之间及 agent 与主控之间的交接（如 QA 报告回喂 dev、pm 把 F 号交回主控），可保留编号精确引用；但对主人仍说人话，主控转述给用户时必须去掉编号。⛔ 各 skill 正文不得复述本条——规则单一出处在此。
+    > 本条**全员生效**：各 agent、主控、检测报告与诊断报告一律适用。一句话能说完的小事不强制图表。**不受限的两处**：落盘文件（`prd.md` / `api.md` 等）和 agent 之间及 agent 与主控之间的交接（如 dev 报告交回主控、pm 把 F 号交回主控），可保留编号精确引用；但对主人仍说人话，主控转述给用户时必须去掉编号。⛔ 各 skill 正文不得复述本条——规则单一出处在此。
 7.  **经验沉淀（全自动，主人零操作）：** 经验的写入、读取、优先级规则单一出处在此；各命令 / skill / agent 只许写一句指针。整理细则（三道筛 / 分级 / 条目格式 / 生命周期 / 自检）只在 curator agent 规范写一次，验收矩阵的标记取值只在 `gates.md` §二写一次。
 
 ```
-   执行器结算（全部通过 / 三轮仍未通过交人）          architect 落盘完成（plan-*）
+   执行器结算（阶段 / 增量完成即派）                    architect 落盘完成（plan-*）
               │                                               │
               ▼                                               ▼
    主控后台派 curator ──► 静默整理                  主控后台派 curator（只记采纳）
@@ -356,9 +358,9 @@
 
 | 项 | 规则 |
 | :--- | :--- |
-| **谁整理** | curator 是所有经验库的唯一写者；QA 只在验收记录上标记；主控只派单、原样转交报告，不写经验库 |
-| **何时派** | agent-mvp / agent-feature / agent-uiux / agent-debug / just-do-it（有 `.cc-code` 时）每次结算都由主控后台派一次；plan-mvp / plan-feature / plan-debug 里 architect 落盘完成后，主控再后台派一次，只转交 architect 的采纳经验行供记账；agent-whole-qa 不派。**执行器清单与插件 Stop hook 的清单是同一处事实，改一处必须改另一处**（hook 见 `hooks/curator-reminder.sh`） |
-| **保底** | 插件的 Stop hook 只比时间戳（验收记录修改时间 vs curator 开工时间戳），不调 AI、不联网；漏派时以非错误的提示提醒主控补派，**同一次改动最多提醒一次**；只管执行器结算，agent-whole-qa / plan-debug / deploy 引起的验收记录变化不算结算，一律忽略；已处于 hook 续跑中则不再提醒（防循环） |
+| **谁整理** | curator 是所有经验库的唯一写者；主控只派单、原样转交报告，不写经验库 |
+| **何时派** | agent-mvp / agent-feature / agent-uiux / agent-debug / just-do-it（有 `.cc-code` 时）/ check-fix（收口时）每次结算都由主控后台派一次；plan-mvp / plan-feature / plan-debug 里 architect 落盘完成后，主控再后台派一次，只转交 architect 的采纳经验行供记账；agent-whole-qa 暂停（1.17.0 起），不派。**执行器清单与插件 Stop hook 的清单是同一处事实，改一处必须改另一处**（hook 见 `hooks/curator-reminder.sh`） |
+| **保底** | 插件的 Stop hook 只比时间戳（验收记录修改时间 vs curator 开工时间戳），不调 AI、不联网；漏派时以非错误的提示提醒主控补派，**同一次改动最多提醒一次**；只管执行器结算，agent-whole-qa / plan-debug（均已暂停，1.17.0 起）/ deploy 引起的验收记录变化不算结算，一律忽略；已处于 hook 续跑中则不再提醒（防循环） |
 | **谁读、何时读** | architect：plan-mvp / plan-feature 第 6 步首次派它、plan-debug 因契约错路由派它时，读项目 / 个人 / 团队三处 INDEX（不存在跳过；先扫索引，命中主题才开主题文件，休眠条目可跳过），其余时候不读；dev：执行器派单明确列出项目 `references/INDEX.md`，并读 `project.md`（含 architect 转写的跨项目经验）；qa / pm / uiux 不读任何经验库 |
 | **经验的用法** | 项目级经验直接用于设计 / 实现；个人 / 团队级经验由 architect 在方案落盘时转写成本项目约束，写进 `project.md` §五 特殊约束（一行一条，注明来源级别与条目标题）。经验只当自检问题，不当验收尺子。dev 的「禁止套用其他项目的既定习惯」与此不冲突：项目级经验属于本项目约定，跨项目经验只经 architect 写进 `project.md` §五才进入 |
 | **采纳经验行** | architect 与 dev 的完成报告都必含一行 `采纳经验：<条目标题> / 无 / 不适用：<条目标题>`（「不适用」= 条目已失效或不适用本项目，curator 据此归档）；缺这一行主控续接补上；主控把这些行原样转给 curator |
@@ -379,12 +381,11 @@
 ```
 
 *   **任务说明格式固定：** 只写「读哪些文件 + 主人原话 + 本轮要交回什么」。⛔ 主控自己不夹带自己的理解，⛔ 主控自己不夹带任何技术内容。
-*   **转交 agent 报告 ≠ 夹带：** 把一个 agent 的报告原样转交下一个 agent（如 qa 报告 → dev、dev 诊断 → qa、结算材料 → curator）是允许的——原样、不加工、不增删；禁止的是主控自己加料。
-*   **派 curator（单一出处）：** 执行器结算时**先**后台派 curator，再做其余收尾（status / 里程碑等）；不阻塞、不等待。任务说明只写「任务类型 + 今天日期 + 读哪些文件 + 原样转交的材料（本次 QA 报告、dev 修复报告、architect / dev 的采纳经验行）」。写最终报告时：它的一行结果若已回来，并入报告（无变化不写）；还没回来就不等、报告里也不提。之后完成通知到达时，仅当结果不是「无变化」才补一句该行，否则不输出任何文字。plan-* 里 architect 落盘后的派单同理（只转交 architect 的采纳经验行，任务类型写「采纳记账」）。各命令 / skill 只指向本条，不另写版本。
+*   **转交 agent 报告 ≠ 夹带：** 把一个 agent 的报告原样转交下一个 agent（如 检测员「不符合」清单 → dev、结算材料 → curator）是允许的——原样、不加工、不增删；禁止的是主控自己加料。
+*   **派 curator（单一出处）：** 执行器结算时**先**后台派 curator，再做其余收尾（status / 里程碑等）；不阻塞、不等待。任务说明只写「任务类型 + 今天日期 + 读哪些文件 + 原样转交的材料（dev 完成报告、architect / dev 的采纳经验行）」。写最终报告时：它的一行结果若已回来，并入报告（无变化不写）；还没回来就不等、报告里也不提。之后完成通知到达时，仅当结果不是「无变化」才补一句该行，否则不输出任何文字。plan-* 里 architect 落盘后的派单同理（只转交 architect 的采纳经验行，任务类型写「采纳记账」）。各命令 / skill 只指向本条，不另写版本。
 *   **检查采纳经验行：** dev 完成报告缺「采纳经验」一行 → 主控续接同一个 dev 补上，再往下走；齐了才把这些行原样转给 curator。
 *   **团队经验导入：** 主人在对话中给出 git 地址并说明这是团队经验 → 主控后台派 curator 克隆到 `~/.cc-code/team/<仓库名>/`；不新增命令，也不请主人做别的。
 *   **规划流程里主控不做的事：** 不读 `src/`、不读 L3（project / data / api）、不跑 codegraph、不思考需求、不替主人回答。任何流程里都不扮演 agent、不代写 agent 的文件。
-*   **debug 流程没有批准点：** `/cc-code:plan-debug` 不进 plan 模式——诊断是收集事实，记录不等主人批准，qa 复现成功就写 B-n；只有契约错 / 需求错 / 找不到期望出处 / 复现不了四种情形，qa 把 B-n 写成待裁决，主控把那一句业务语言问题原样问主人。流程细则在该命令正文，此处不复述。
+*   **debug 流程没有批准点（1.17.0 起暂停，待重设计）：** `/cc-code:plan-debug` 不进 plan 模式——诊断是收集事实，记录不等主人批准，qa 复现成功就写 B-n；只有契约错 / 需求错 / 找不到期望出处 / 复现不了四种情形，qa 把 B-n 写成待裁决，主控把那一句业务语言问题原样问主人。流程细则在该命令正文，此处不复述。
 *   **规划流程的批准点：** 需求与原型一次（pm 交回「需求已通顺」、uiux 交回「原型已画好」后合并为一次批准）、技术方案一次（architect 交回「方案已定」后）；批准后才续接对应 agent 落盘。落盘顺序固定 `prd.md`（pm）→ `ux.md` / `design.md`（uiux）→ L3（architect）；若有需求冲突回流的修订摘要，先续接 pm 落 `prd.md`，再续接 uiux 落 `ux.md` / `design.md`，最后续接 architect 落 L3。Codex 引擎下一次批准窗口只解锁一次，全部落完再回锁。
-*   **开工前断言体检（plan-mvp / plan-feature 收尾，自动开工前）：** 技术方案落盘后、调起执行命令（或提示走 `plan-uiux`）前，主控派 qa（全新上下文）只读体检断言，判据单一出处 = qa 规范「开工前断言体检」；任务说明附主人本次需求原话。交回「通过」→ 往下走；交回缺口 → 主控逐条原样问主人（每条带 qa 的推荐答案，主人说「都按推荐」即一次收齐）→ 主人原话按归属续接写者就地改（需求 pm、页面 uiux、契约 architect）→ 再派 qa 复检，直到通过。主人此刻还在场：能在这里问完的，⛔ 不留给执行命令。
 *   **视觉门「定了」：** 只在 `/cc-code:plan-uiux` 由主人说「定了」触发，⛔ 主控不代判、不催、不自称已定；方向卡与轮次规则在该命令正文写一次。plan 命令收尾时若有前端，主控提示「风格未定 → 下一步 `/cc-code:plan-uiux`」；`status.md`「风格：」为「已定未实现」时提示 `/cc-code:agent-uiux`。
