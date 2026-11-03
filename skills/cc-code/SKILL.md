@@ -32,7 +32,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 | **L1 意图** | `prd.md` | 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（端与形态结论、推荐栈与家族） |
 | **L2 表现** | `ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 组件清单 / 五态矩阵 / 断点布局 / 跨页流转 |
 | | `design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 组件长相 / 各端主题映射 |
-| **L3 实现** | `project.md` / `data.md` / `api.md` | 架构 / 数据契约 / 接口契约；`project.md` 另含 §一.1 前端组件库家族、§六 视觉检查基建、§九 视觉地基阶段 |
+| **L3 实现** | `project.md` / `tasks.md` / `data.md` / `api.md` | 架构 / 任务清单（阶段、泳道、任务，architect 写）/ 数据契约 / 接口契约；`project.md` 另含 §一.1 前端组件库家族、§六 视觉检查基建、§九 视觉地基阶段 |
 | **L4 验收** | `gates.md`（另有 `bugs.md`） | 本次检测明细（check-fix 的检测员就地更新，只留最新态）/ 未修复 bug 工作上下文（debug 链暂停，暂不使用） |
 
 > 每个文件归谁写：只看 `active/Agent.md` §二（单一出处）。
@@ -52,7 +52,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 
 谁写哪个文件，以 `active/Agent.md` §二 为准（单一出处，含 `Agent.md` / `CLAUDE.md` / `AGENTS.md` 的写者），本 skill 不列写者。要改某个角色文件（任何命令、任何阶段，含 init / 升级 / 迁移）→ 一律派该文件的写者 agent，主控自己不 Edit / Write；规则全文见 `Agent.md` §一「单一写者铁律」。
 
-`status.md` 只答「坐标/卡点/下一步」（含「风格：」坐标行，由主控从 `design.md` §0 同步）；当前坐标区另有「开发」「检测」两行：开发行由主控在各执行器结算时写（dev 的报告只供参考，不作检测依据）；检测行只在 check-fix 收口时把脚本打印的 `STATUS_LINE=` 一行原样写入（`过期` 由 `verify` 算出，不手写）。两行细则唯一出处 = `skills/check-fix/SKILL.md`，本 skill 不复述。里程碑一律追加到 `backup/milestone-log.md`（格式见 `active/Agent.md` 归档规范），⛔ 不落 `status.md`。
+`status.md` 只答「坐标/卡点/下一步」（含「风格：」坐标行，由主控从 `design.md` §0 同步；另有「任务进度」一行 = 已完成任务号 · 进行中泳道，主控在泳道栅栏处更新，细则见 `references/parallel-lanes.md`）；当前坐标区另有「开发」「检测」两行：开发行由主控在各执行器结算时写（dev 的报告只供参考，不作检测依据）；检测行只在 check-fix 收口时把脚本打印的 `STATUS_LINE=` 一行原样写入（`过期` 由 `verify` 算出，不手写）。两行细则唯一出处 = `skills/check-fix/SKILL.md`，本 skill 不复述。里程碑一律追加到 `backup/milestone-log.md`（格式见 `active/Agent.md` 归档规范），⛔ 不落 `status.md`。
 
 > ⭐ **写 active 前必过「就地更新 + 搬运归档」**：规则单一出处 = `active/Agent.md` §四第 5 条，本 skill 不复述。
 
@@ -87,7 +87,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 
 > **开工提示（不阻断，只提示）**：plan 命令收尾时，若有前端则提示「风格未定 → `/cc-code:plan-uiux`」；`status.md`「风格：」= 已定未实现时提示 `/cc-code:agent-uiux`。视觉门的放行 / 拒跑判据只在 `agent-mvp` / `agent-feature` 命令正文写一次，本表不复述。
 >
-> **并行泳道**：`project.md` §九 写了泳道时，执行命令在阶段 / 增量内同角色多人并发（协议见本 skill 的 `references/parallel-lanes.md`）；没写则单线程。
+> **并行泳道**：`active/tasks.md` 写了泳道时，执行命令在阶段 / 增量内同角色多人并发（调度由脚本 `tasks-lint.sh` / `tasks-plan.sh` 算，协议见本 skill 的 `references/parallel-lanes.md`）；没写则单线程。
 
 > 上线：`/cc-code:deploy`（单命令，读 `project.md` §八 部署契约；`rollback` 子命令回退）。
 >
