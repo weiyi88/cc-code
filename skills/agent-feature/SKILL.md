@@ -12,7 +12,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 > **与 agent-mvp 的分工**：mvp 是「盖整栋楼」；feature 是「在楼里加一个房间」（无全量清算）。交付闸门 = `/cc-code:check-fix`（人手动，不在本命令流水线内）。
 > **视觉门**：与 `agent-mvp` 完全同一套（判据唯一出处 = `skills/agent-mvp/SKILL.md` 前置检查第 6 条），本命令不另立判据、不另设豁免。⛔ 本命令不派 uiux。
 > **风格延用铁律**：新页只沿用已锁定的 `design.md` 数值 / 已锁组件 / 已知构图范式；⛔ 不现场发明新数值、新组件、新视觉母题——那属 `plan-uiux`（两档规则唯一出处 = `/cc-code:plan-feature` 命令正文）。
-> **并行泳道（1.6.0）**：`project.md` §九 9.2 有本 F 号的泳道行 → 按 `../cc-code/references/parallel-lanes.md`（本 skill 目录的同级，插件内单一出处） 同一角色多人并发；没有 → 单线程照旧。
+> **并行泳道（1.18.0）**：增量 / 泳道拆分来源 = `active/tasks.md`（⛔ 不再读 `project.md` §九，也不自行拆）；开工前主控按下方「调度」表跑 `tasks-plan.sh plan <status 点名的 F 号> --done <已完成任务号>` 取调度，**照抄脚本输出做调度，不自己推理**。细则唯一出处 = `../cc-code/references/parallel-lanes.md`（本 skill 目录的同级，插件内单一出处）。
 
 ## 前置检查（启动时一次性）
 1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
@@ -60,7 +60,25 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
                               （⛔ 无全量清算）
 ```
 
-> 增量定位之后：§九 有本 F 号两条以上泳道 → 先过并行协议的启用体检，过了 dev 按泳道并发 + 栅栏同步，不过单线程跑。细则见并行协议，本节不复述。
+> 增量定位之后：开工前按下方「调度」表取本次增量的调度，照抄脚本输出；细则不复述。
+
+## 调度（开工前，主控照抄脚本输出，⛔ 不自己推理）
+
+```
+ 读 status.md「任务进度」取已完成任务号
+    → 跑 tasks-plan.sh plan <F 号> --done <已完成任务号>
+    → 按 STATE / PARALLEL 分支（照抄输出）
+```
+
+| 输出 | 动作 |
+| :--- | :--- |
+| `ok` + `ALLDONE=yes` | 本增量任务已全部完成 → 跳过 |
+| `ok` + `PARALLEL=yes` | 按 `LAYER` 逐层调 Workflow（`$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/lanes.workflow.js`，一次调用一层）；层间做栅栏归属核对并更新 `status.md`「任务进度」；Workflow 不可用 → 回退同层单条消息并发派多个 Agent（任务单与口径完全相同） |
+| `ok` + `PARALLEL=no` | 按 `LAYER` 顺序，每条 `todo` 泳道各派一次 dev，串行（泳道模式任务单；只剩一条 `todo` 就派一次） |
+| `none` | 单线程派 dev，开工前报一行「本增量单线程（无泳道）」 |
+| `invalid` | **响亮降级**：单线程跑完，交人报告第一行写明「本次未并发：\<ERROR 的人话\>；修表走 /cc-code:plan-feature」，并在 `status.md` 卡点写一行；⛔ 不修表、⛔ 不静默 |
+
+> 栅栏归属核对、Workflow 编排与回退细则唯一出处 = `../cc-code/references/parallel-lanes.md`。
 
 ## 阶段执行规范
 
@@ -71,12 +89,13 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 | 做 | 只按增量范围实现：改写命中模块；遵循 project.md 约定；⛔ 不重构无关代码；实现细节缺信息可自行决定并写进报告。有页面时只引用已锁主题数值、只用 `project.md` §一.1 登记的一个家族与一套图标；需要新数值 → 挂起该页 / 该元素（§九，下一步 `plan-uiux`），其余照做 |
 | 挂起 | 需求或契约（prd / ux / design / api / data）有缺口或冲突 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；主控按 `dev-qa-loop.md` §九 记进挂起清单，⛔ 运行中不问主人。视觉规格矛盾同样挂起，改规格归 `uiux`（`plan-uiux`），⛔ dev 不自改数值 |
 | 跑 | Agent(dev) |
-| 输出 | 增量代码 + 完成报告（文件清单 + 「采纳经验」一行，格式见 `Agent.md` §四第 7 条） |
+| 输出 | 增量代码 + 完成报告（文件清单 + 「完成任务号」+ 「采纳经验」一行，格式见 `Agent.md` §四第 7 条） |
 | ✅ 完成后 | 执行 `/cc-code:cc-code` 校准（静默） |
 
 ## 增量结算（Dev 段完成即结束，⛔ 无全量清算）
 
 - **主控**在 `backup/milestone-log.md` 追加一行（格式见 `active/Agent.md` 归档规范），⛔ 不写进 `status.md`。
+- **任务进度**：主控在每层栅栏后与结算时更新 `status.md`「任务进度」（已完成任务号 · 进行中泳道）；本次增量全部交付后写「无」。
 - 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」，并把「开发」行写成「完成 · F-n · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期；下一步清空 F-n 指向，或指向遗留待办）。
 - **后台派 `curator`**（阶段 / 增量完成即派，每次结算都派；规则见 `active/Agent.md` §四第 7 条，派发与结果并入方式见 §五「派 curator」）。
 - 报告：按 `dev-qa-loop.md` §九 三段出（结果 = 已实现的断言清单；待你补答 = 挂起清单；下一步命令 + 完整 prompt，下一步含交付前人手动 `/cc-code:check-fix`），下一步同步写进 `status.md`。

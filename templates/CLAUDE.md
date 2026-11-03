@@ -67,9 +67,10 @@ pm ──► uiux ──► architect ──► dev（一次完整实现，无�
 | **L1** | `active/prd.md` | 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（端与形态结论、推荐栈与家族） |
 | **L2** | `active/ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 组件清单 / 五态矩阵 / 断点布局 / 跨页流转 |
 | | `active/design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 图标图像 / 组件长相 / 各端主题映射 |
-| **L3** | `active/project.md` | 技术宪法（架构 / 选型 / 目录 / §一.1 前端组件库家族 / §六 视觉检查基建 / §九 视觉地基阶段 / 测试基建契约 / 部署契约 / 阶段与泳道） |
+| **L3** | `active/project.md` | 技术宪法（架构 / 选型 / 目录 / §一.1 前端组件库家族 / §六 视觉检查基建 / 测试基建契约 / 部署契约） |
 | | `active/data.md` | 数据契约（interface ↔ DB 列） |
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） |
+| | `active/tasks.md` | 阶段 / 泳道 / 任务清单（architect 写；进度在 `status.md`「任务进度」） |
 | **L4** | `active/gates.md` | check-fix 的本次检测明细（范围 + 结论 + 不符合清单；检测员写，就地更新只留最新态） |
 | — | `active/bugs.md` | 未修复 bug 工作上下文（B-n 施工便签）——**暂缓：bug 链待重设计，当前无写者** |
 | — | `.cc-code/design/` | 方向卡、风格样板板与样板板截图（`plan-uiux` 产物，不是项目代码；uiux 写） |

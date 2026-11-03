@@ -10,7 +10,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 > **校准铁律**：每一个阶段完成后，**必须**先执行 `/cc-code:cc-code` 校准当前状态（重读 `Agent.md`/`status.md`，重锁坐标），确认无误后再进入下一阶段。未校准禁止推进。校准静默进行，**不以「请确认」的姿态打扰人**。
 > **串行铁律**：每阶段只派 `dev`，一次完整实现；阶段之间串行，禁止跳序。**主控是编排者，不扮演任何角色**：派哪个 agent 就是哪个角色，角色权限唯一出处 = `active/Agent.md` §三；主控的写权限见 `active/Agent.md` §一，⛔ 不写 L1~L3 文件。
 > **视觉门（按阶段判定）**：判据先读 `status.md`「风格：」并以它为准（`design.md` §0 只在 status 缺失时兜底）。本阶段涉及页面且风格未锁 → ⛔ 拒跑，提示走 `/cc-code:plan-uiux`；`已定未实现` → ⛔ 拒跑，提示走 `/cc-code:agent-uiux`；`无前端` / 纯后端阶段放行并在视觉段标「不适用」；老项目冷启动只豁免一次（判据唯一出处 = 下方「前置检查」第 6 条）。⛔ 本命令不派 uiux（风格归 `plan-uiux`，风格落地归 `agent-uiux`）。
-> **并行泳道（1.6.0）**：阶段之间串行；阶段内 `project.md` §九 写了泳道 → 按 `../cc-code/references/parallel-lanes.md`（本 skill 目录的同级，插件内单一出处） 同一角色多人并发，没写 → 单线程照旧。
+> **并行泳道（1.18.0）**：阶段 / 泳道拆分来源 = `active/tasks.md`（⛔ 不再读 `project.md` §九，也不自行拆）；每阶段开工前主控按下方「调度」表取调度，**照抄脚本输出做调度，不自己推理**。细则唯一出处 = `../cc-code/references/parallel-lanes.md`（本 skill 目录的同级，插件内单一出处）。
 
 ## 与规划命令的分工（两两配对，单一职责）
 
@@ -29,7 +29,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
    ① `ux.md` §1.1 前端形态表（按端一行）② `project.md` §一.1 前端组件库家族 / 各端组件库 / 主题入口 / 图标库 ③ `design.md` §0 状态行。
    无前端项目：`design.md` §0 = 不适用（无前端）→ 视觉段整段标「不适用」，其余照跑。
 5. 执行 `/cc-code:cc-code` 完成会话开启协议，锁定当前阶段与坐标。
-6. **阶段来源与视觉门（按阶段判定）**：读 `project.md` §九（9.1 阶段 / 9.2 泳道）。首个阶段固定为「视觉地基」（主题入口 + 全局框架 + 组件陈列页，不上线路由；`design.md` §0 = 不适用（无前端）的项目不设视觉地基）。有阶段 → 按阶段逐段推进；无 → 整体作单阶段跑完。阶段内有两条以上泳道 → 先过并行协议的启用体检，过了并发跑、不过单线程跑（⛔ 不自行拆阶段 / 拆泳道，拆分是规划的职责）。
+6. **阶段来源与视觉门（按阶段判定）**：阶段拆分来源 = `active/tasks.md` 阶段表。首个阶段固定为「视觉地基」（主题入口 + 全局框架 + 组件陈列页，不上线路由；`design.md` §0 = 不适用（无前端）的项目不设视觉地基）。有阶段 → 按阶段逐段推进；无 → 整体作单阶段跑完。每阶段开工前按下方「调度」表跑 `tasks-plan.sh plan <阶段名> --done <已完成任务号>` 取本阶段调度（⛔ 不自行拆阶段 / 拆泳道，拆分是规划的职责）。
    开工前对**本阶段**判定视觉门。判据**先读 `status.md`「风格：」**（`design.md` §0 只在 status 缺失时兜底）：
    ```
    design.md §0 = 不适用（无前端）？
@@ -60,6 +60,24 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
    ```
    - 冷启动豁免阶段仍须建主题与组件陈列页；结算时主控把「补 `design.md` 并锁定（走 `plan-uiux`）」写进下一步，⛔ 第二次开工不再豁免。
 
+## 调度（每阶段开工前，主控照抄脚本输出，⛔ 不自己推理）
+
+```
+ 读 status.md「任务进度」取已完成任务号
+    → 跑 tasks-plan.sh plan <阶段名> --done <已完成任务号>
+    → 按 STATE / PARALLEL 分支（照抄输出）
+```
+
+| 输出 | 动作 |
+| :--- | :--- |
+| `ok` + `ALLDONE=yes` | 本阶段任务已全部完成 → 跳过 |
+| `ok` + `PARALLEL=yes` | 按 `LAYER` 逐层调 Workflow（`$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/lanes.workflow.js`，一次调用一层）；层间做栅栏归属核对并更新 `status.md`「任务进度」；Workflow 不可用 → 回退同层单条消息并发派多个 Agent（任务单与口径完全相同） |
+| `ok` + `PARALLEL=no` | 按 `LAYER` 顺序，每条 `todo` 泳道各派一次 dev，串行（泳道模式任务单；只剩一条 `todo` 就派一次） |
+| `none` | 单线程派 dev，开工前报一行「本阶段单线程（无泳道）」 |
+| `invalid` | **响亮降级**：单线程跑完，交人报告第一行写明「本次未并发：\<ERROR 的人话\>；修表走 /cc-code:plan-feature」，并在 `status.md` 卡点写一行；⛔ 不修表、⛔ 不静默 |
+
+> 栅栏归属核对、Workflow 编排与回退细则唯一出处 = `../cc-code/references/parallel-lanes.md`。
+
 ## 生命周期总览
 
 ```
@@ -68,16 +86,18 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
                  ├─ 涉及页面且风格未锁            → 拒跑 → /cc-code:plan-uiux
                  ├─ 无前端 / 纯后端阶段           → 标「不适用」放行
                  └─ 已锁（或冷启动豁免本次）      → 通过 ↓
+调度（读「任务进度」→ tasks-plan plan → 按「调度」表分支）
+                 ↓
 ①Dev 一次完整实现（视觉地基阶段：主题 + 全局框架 + 陈列页）→ 校准
                  ↓
 阶段结算 → 校准
                  ↓
           还有阶段未做？
-             ├─ 是 → 回 ①（每阶段开工前重新判定视觉门）
+             ├─ 是 → 回 ①（每阶段开工前重新判定视觉门 + 取调度）
              └─ 否 → MVP 收口 → 结尾交人报告
 ```
 
-> 阶段内有泳道时，Dev 段变成「dev 同角色多人并发 + 栅栏」，全部细则见并行协议，本节不复述。
+> 调度输出 `PARALLEL=yes` 时，Dev 段变成按 `LAYER` 逐层 Workflow 并发 + 栅栏（一泳道一个 dev subagent）；细则与回退唯一出处 = `../cc-code/references/parallel-lanes.md`，本节不复述。
 
 ## 阶段执行规范
 
@@ -90,12 +110,13 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 | 做 | 按规格一次完整实现代码；遵循 project.md 约定；实现细节缺信息可自行决定并写进报告。有页面时：按 `design.md` 生成各端主题（**生成物禁手改**），页面只引用主题数值、只用 §一.1 登记的一个家族与一套图标，⛔ 不在主题入口外写色值 / 圆角 / 阴影 / 字号字面量 |
 | 视觉地基（首阶段） | 写主题入口 + 全局框架 + 组件陈列页（项目内**不上线**路由，逐项呈现 `design.md` §八 全部状态）；组件陈列页不进导航、不进生产公开路由、不进 sitemap；无复核、无基线 |
 | 挂起 | 需求或契约（prd / ux / design / api / data）有缺口或冲突 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；主控按 `dev-qa-loop.md` §九 记进挂起清单，后续阶段照跑、挂起清单随任务单转给 dev（依赖挂起项的部分一并挂起），⛔ 运行中不问主人。视觉规格矛盾（`design.md` 内部或与 `ux.md` 布局相抵）同样挂起，改规格归 `uiux`（`plan-uiux`），⛔ dev 不自改数值 |
-| 输出 | 业务代码 + 完成报告（文件清单 + 主题再生成清单 + 组件陈列页影响 + 「采纳经验」一行，格式见 `Agent.md` §四第 7 条） |
+| 输出 | 业务代码 + 完成报告（文件清单 + 主题再生成清单 + 组件陈列页影响 + 「完成任务号」+ 「采纳经验」一行，格式见 `Agent.md` §四第 7 条） |
 | ✅ 完成后 | 执行 `/cc-code:cc-code` 校准 |
 
 ## 阶段结算
 
 - 每阶段完成，**主控**在 `backup/milestone-log.md` 追加一行（格式见 `active/Agent.md` 归档规范），⛔ 不写进 `status.md`。
+- **任务进度**：主控在每层栅栏后与结算时更新 `status.md`「任务进度」（已完成任务号 · 进行中泳道）；MVP 全部交付后写「无」。
 - 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」，并把「开发」行写成「完成 · <阶段> · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期）。本阶段走了冷启动豁免 → 下一步写「补 `design.md` 并锁定（走 `plan-uiux`）」，⛔ 不再二次豁免。
 - 执行 `/cc-code:cc-code` 校准，确认进入下一阶段。
 - **后台派 `curator`**（每阶段完成即派；规则见 `active/Agent.md` §四第 7 条、§五）；结果并入报告的方式见 `active/Agent.md` §五「派 curator」。
@@ -106,7 +127,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 
 1. 执行 `/cc-code:cc-code` 校准，确认所有阶段完成（挂起清单里的项列为未收口项）。
 2. 派 `dev` 产出 `SETUP.md`（启动与环境说明，内容取自 `project.md` §六 / §八，⛔ 不另立事实）；部署清单以 `project.md` §八 为准，上线走 `/cc-code:deploy`。
-3. `backup/milestone-log.md` 追加一行记 MVP 里程碑；`status.md` 只刷新坐标 / 卡点 / 下一步。
+3. `backup/milestone-log.md` 追加一行记 MVP 里程碑；`status.md` 只刷新坐标 / 卡点 / 下一步，「任务进度」写「无」。
 4. 报告：按 `dev-qa-loop.md` §九 三段出（结果 = 可部署 MVP / 未收口项；待你补答 = 挂起清单；下一步命令 + 完整 prompt），下一步同步写进 `status.md`。下一步可提示：交付前人手动 `/cc-code:check-fix`（通过后才许 pr / deploy）；上线走 `/cc-code:deploy`。
 
 ## 编排器行为准则

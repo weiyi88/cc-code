@@ -28,6 +28,7 @@ PLUGIN_VERSION="${PLUGIN_VERSION:-unknown}"
 
 # 规范 9 文件（L0~L4），升级清点的分母；design.md 是 L2 视觉半边（1.11.0 起，唯一写者 uiux）。
 # bugs.md 为 debug 链施工便签（0.13.0 起，新建与升级都补建，但不计入「规范位缺失」分母 —— 常态为空，缺了无碍主流程）
+# tasks.md 为阶段 / 泳道 / 任务清单（1.18.0 起，architect 唯一写者；新建与升级都补建，同样不计入分母 —— 缺了执行器单线程照跑）
 CANON="Agent.md status.md prd.md ux.md design.md project.md data.md api.md gates.md"
 
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
@@ -63,6 +64,18 @@ ensure_bugs() {
   if [ ! -f "$TARGET/active/bugs.md" ]; then
     [ -f "$TEMPLATES/bugs.md" ] && cp "$TEMPLATES/bugs.md" "$TARGET/active/bugs.md" && \
       log "已补建 active/bugs.md（0.13.0 debug 链施工便签）"
+  fi
+}
+
+# ══════════════════════════════════════════════════════════════════════════
+# tasks.md 补建（1.18.0 新增）—— 阶段 / 泳道 / 任务清单（接管 project.md §九）。
+# 只补建缺失，绝无脑覆盖（里面可能已有 architect 写好的真实拆分）。
+# 旧项目 project.md §九 里的真实内容迁入 tasks.md 属理解力活，由 architect 完成（见 skills/init/SKILL.md D4.1），脚本不碰。
+# ══════════════════════════════════════════════════════════════════════════
+ensure_tasks() {
+  if [ ! -f "$TARGET/active/tasks.md" ]; then
+    [ -f "$TEMPLATES/tasks.md" ] && cp "$TEMPLATES/tasks.md" "$TARGET/active/tasks.md" && \
+      log "已补建 active/tasks.md（1.18.0 阶段 / 泳道 / 任务清单）"
   fi
 }
 
@@ -750,6 +763,7 @@ if [ -f "$TARGET/active/Agent.md" ]; then
     migrate_scattered
     update_gitignore
     ensure_bugs
+    ensure_tasks
     refresh_handbook
     ensure_experience_perms   # 1.10.0：curator 静默工作所需权限（幂等合并）
     ensure_codegraph
@@ -767,6 +781,7 @@ if [ -f "$TARGET/active/Agent.md" ]; then
   migrate_scattered
   update_gitignore
   ensure_bugs
+  ensure_tasks
   ensure_experience_perms   # 1.10.0：curator 静默工作所需权限（幂等合并；经验库骨架已由 D2 清点里的 refresh_handbook 补好）
   ensure_codegraph
 
@@ -803,6 +818,7 @@ cp "$TEMPLATES/data.md"       "$TARGET/active/data.md"       # L3 实现
 cp "$TEMPLATES/api.md"        "$TARGET/active/api.md"        # L3 实现
 cp "$TEMPLATES/gates.md"      "$TARGET/active/gates.md"      # L4 验收
 cp "$TEMPLATES/bugs.md"       "$TARGET/active/bugs.md"       # debug 链施工便签（B-n）
+cp "$TEMPLATES/tasks.md"      "$TARGET/active/tasks.md"      # L3 实现：阶段 / 泳道 / 任务清单（architect 写）
 
 # references 索引（经验资料库，按需读取）+ 使用手册
 refresh_handbook

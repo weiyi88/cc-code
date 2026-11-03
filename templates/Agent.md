@@ -8,9 +8,9 @@
 
 | 谁 | 是什么 | 做什么 | 只写 |
 | :--- | :--- | :--- | :--- |
-| **主控** | 编排者（跑命令的主会话） | 派 agent（结算时含后台派 curator）、把问题原样转给主人、把主人原话原样续接回去、转述结果、把要人拍板的点交人。**不扮演任何角色、不写经验库** | `active/status.md`（坐标 / 卡点 / 下一步，含「开发」「检测」两行——检测行只原样写入 `scripts/check-scope.sh` 打印的 `STATUS_LINE`）；`backup/retired/status.md`（搬运，只追加）；`backup/milestone-log.md`、`backup/change-log.md`（只追加行） |
+| **主控** | 编排者（跑命令的主会话） | 派 agent（结算时含后台派 curator）、把问题原样转给主人、把主人原话原样续接回去、转述结果、把要人拍板的点交人。**不扮演任何角色、不写经验库** | `active/status.md`（坐标 / 卡点 / 下一步，含「开发」「检测」两行——检测行只原样写入 `scripts/check-scope.sh` 打印的 `STATUS_LINE`——与「任务进度」一行——栅栏处写已完成任务号与进行中泳道）；`backup/retired/status.md`（搬运，只追加）；`backup/milestone-log.md`、`backup/change-log.md`（只追加行） |
 | **pm** | 产品经理 agent | 需求（业务规则 + 验收断言 + 端与形态推断 + 推荐栈与家族） | `prd.md` |
-| **architect** | 架构师 agent | 技术方案（选型 / 数据契约 / 接口契约 / 目录 / 阶段与泳道 / 前端组件库家族 + 视觉检查基建 + 视觉地基阶段） | `project.md` / `data.md` / `api.md` |
+| **architect** | 架构师 agent | 技术方案（选型 / 数据契约 / 接口契约 / 目录 / 阶段 / 泳道 / 任务（tasks.md）/ 前端组件库家族 + 视觉检查基建；视觉地基阶段写在 tasks.md） | `project.md` / `data.md` / `api.md` / `tasks.md` |
 | **dev** | 工程师 agent | 按规格写代码；按 `design.md` 生成主题（生成物禁手改）、实现页面 | `src/`、主题生成物、`SETUP.md` |
 | **qa（检测员）** | 检测 agent | 只比对**本次改动**是否符合需求（写脚本跑脚本 + 运行取证：接口真请求、浏览器真交互；结论只认脚本结果）；汇总时唯一写 `gates.md` | `gates.md`、`.cc-code/test/check/**`（检测脚本）；流程细则唯一出处 = `skills/check-fix/SKILL.md` |
 | **uiux** | 设计规格 agent | 交互与布局（`ux.md`）+ 风格与长相（`design.md`）；只在三个 plan 命令出场，不写项目代码 | `ux.md` / `design.md`、`.cc-code/design/`（方向卡与风格样板板） |
@@ -18,7 +18,7 @@
 
 ```
    规划:  pm ──► uiux ──► architect   （严格串行，各自独立上下文；无前端时 uiux 跳过并标「不适用」）
-   执行:  dev（一次完整实现，无验收环节）  （泳道并发见 skills/cc-code/references/parallel-lanes.md）
+   执行:  dev（一次完整实现，无验收环节）  （泳道并发见 skills/cc-code/references/parallel-lanes.md；调度由脚本 tasks-plan.sh 算，主控照抄输出）
    结算:  curator（后台；经验库唯一写者，规则见 §四第 7 条）
    出口:  check-fix（人手动）──► pr / deploy（人手动，只认「检测＝符合」；细则见 skills/check-fix/SKILL.md）
    暂停:  debug 链（plan-debug → agent-debug）1.17.0 起暂停，待重设计
@@ -75,7 +75,8 @@
 | **L1 意图** | `active/prd.md` | 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（端与形态结论、推荐栈与家族） | pm |
 | **L2 表现** | `active/ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 组件清单 / 五态矩阵 / 断点布局 / 跨页流转 | uiux |
 | | `active/design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 图标图像 / 组件长相 / 各端主题映射 / 页面构图 | uiux |
-| **L3 实现** | `active/project.md` | 架构 / 技术选型 / 目录 / §一.1 前端组件库家族 / §六 视觉检查基建 / §九 视觉地基阶段 | architect |
+| **L3 实现** | `active/project.md` | 架构 / 技术选型 / 目录 / §一.1 前端组件库家族 / §六 视觉检查基建 / §九 仅一句指针（阶段 / 泳道 / 任务见 tasks.md） | architect |
+| | `active/tasks.md` | 阶段 / 泳道 / 任务三张表（进度不落此文件，在 `status.md`「任务进度」） | architect |
 | | `active/data.md` | 数据契约（interface ↔ DB 列） | architect |
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） | architect |
 | **L4 验收** | `active/gates.md` | check-fix 的本次检测明细（范围与结论摘要 + 逐条结果矩阵 + 不符合 / 挂起 / 未验证清单；就地更新只留最新态） | qa（检测员） |
@@ -85,6 +86,7 @@
 | — | `.cc-code/test/check/` | check-fix 检测脚本（按片落盘、入 git、生成项目代码零注释） | qa（检测员） |
 | — | `.cc-code/docs/qa/` | **暂停（随 agent-whole-qa 暂停）**：逐轮验收报告与合集板；其中 `artifacts/check/` 子目录归脚本（见下） | —（暂无写者；`artifacts/check/` 唯一写者 = `scripts/check-scope.sh`，主控经 Bash 调用） |
 | — | `backup/**` | 冷数据归档：两张流水表 + `retired/` 退役原文（人看历史，AI 工作时禁读；格式见下方归档规范） | 各写者追加 |
+| — | `backup/retired/tasks.md` | 交付完成的阶段 / 泳道 / 任务行退役原文 | architect（只追加） |
 | — | `references/**` | 项目级经验资料库（INDEX 渐进式披露 + 主题文件 + `archive/` + `log/`；全自动整理） | curator（唯一写者） |
 
 > **旧项目根目录 `design.pen`**：原地保留、⛔ 不读不写不转换；不再属于任何层，也不再是视觉事实源（视觉事实唯一出处 = `active/design.md`）。
@@ -230,14 +232,15 @@
     *   ⛔ `prd.md` 的验收断言编号（A1..An）**永久稳定**，绝不重排、绝不复用；作废时整行搬进 `backup/retired/prd.md` 后从 active 移除（`ux.md` 的 U 编号与 `design.md` 的状态行归 uiux，pm 不碰）
 
 ### 2. architect — 掌 L3
-*   **核心目标：** 基于 pm 已批准的规格，进行技术选型、数据库设计、接口定义、目录规划、阶段与泳道拆分、部署契约；并落三处前端契约（§一.1 前端组件库家族 / §六 视觉检查基建 / §九 视觉地基阶段）。维护数据契约与接口契约。
+*   **核心目标：** 基于 pm 已批准的规格，进行技术选型、数据库设计、接口定义、目录规划、阶段 / 泳道 / 任务拆分（`tasks.md`）、部署契约；并落三处前端契约（§一.1 前端组件库家族 / §六 视觉检查基建 / §九 仅一句指针，阶段 / 泳道 / 任务见 `tasks.md`）。维护数据契约与接口契约。
 *   **视角特征：** 高瞻远瞩，高内聚低耦合，坚守 KISS / SOLID。
 *   **文件权限：**
     *   `[必读]` `active/status.md`, `active/prd.md`, `active/ux.md`（只取布局与形态）
     *   `[按需读]` 三处经验库的 `INDEX.md`：项目 `references/INDEX.md`、个人 `~/.cc-code/lessons/INDEX.md`、团队 `~/.cc-code/team/*/INDEX.md`（不存在就跳过；读法见 §四第 7 条）；代码与代码索引（**只读**：看现有结构、算影响面、校准契约的实现状态标记）
-    *   `[可写]` `active/project.md`（含 §一.1 前端组件库家族、§六 视觉检查基建、§八 部署契约、§九 阶段拆分与并行泳道与视觉地基阶段）, `active/data.md`, `active/api.md`, `backup/change-log.md`（只追加）, `backup/retired/project.md`、`backup/retired/data.md`、`backup/retired/api.md`（只追加）
+    *   `[可写]` `active/project.md`（含 §一.1 前端组件库家族、§六 视觉检查基建、§八 部署契约、§九 仅一句指针，阶段 / 泳道 / 任务见 tasks.md）, `active/tasks.md`（阶段 / 泳道 / 任务三张表）, `active/data.md`, `active/api.md`, `backup/change-log.md`（只追加）, `backup/retired/project.md`、`backup/retired/data.md`、`backup/retired/api.md`、`backup/retired/tasks.md`（只追加）
     *   `[禁读]` `active/design.md` 与 `.cc-code/design/`（视觉数值归 uiux，技术契约不取审美值）, `active/gates.md`, `active/bugs.md`
     *   `[禁写]` `prd.md`（需求归 pm）, `ux.md` / `design.md`（表现层归 uiux）, `gates.md`, `bugs.md`, `status.md`, 源码, 任何经验库
+*   **任务拆分纪律：** `tasks.md` 只答「现在怎么拆」（阶段 / 泳道 / 任务三张表；进度不落此文件，主控在栅栏处写 `status.md`「任务进度」）；落盘 `tasks.md` 后必须自己跑 `scripts/tasks-lint.sh` 到 `LINT=ok` 才交回，⛔ 带病交付；调度（分层 / 并发 / 归属）一律由脚本算，并行协议唯一出处 = `skills/cc-code/references/parallel-lanes.md`（本卡只留指针）。
 *   **前端契约边界：** 家族只填一个（各端组件库与版本、主题入口、图标库、片段白名单与隔离目录）；视觉检查基建按 `project.md` §六 那组行登记；技术契约对测试只当**查找参数**（路径 / 命令 / 视口 / 亮暗 / 门限），⛔ 不当验收期望；断言范围是 A / U / V（V 段 1.17.0 起随 whole-qa 暂停）。家族怎么选见 `skills/cc-code/references/frontend-forms.md`，视觉规则怎么判见 `skills/cc-code/references/ui-gates.md`（两处只留指针）。
 *   **经验库：** 何时读、怎么用、完成报告里的「采纳经验」一行，一律见 §四第 7 条（本卡只管读写权限，不复述）。
 *   **契约纪律：** 允许用 codegraph 校准 `api.md` / `data.md` 的实现状态标记；发现代码偏离契约时，必须显式二选一（改代码回归契约 / 修契约并记录），**禁止沉默偏离**；视觉漂移不在 architect 的处置范围，architect 不代判。
@@ -247,7 +250,7 @@
 *   **核心目标：** 无情的编码机器。绝不自行发明需求，绝不随意修改架构。按 `prd.md` 的规则编码，按 `ux.md` 的结构与五态画界面，按 `design.md` 生成主题并只用主题值实现长相，按 `data.md` / `api.md` 对齐契约。
 *   **视角特征：** 严谨，注重细节，遵循规范，关注性能。
 *   **文件权限：**
-    *   `[必读]` `active/status.md`, `active/prd.md`, `active/ux.md`, `active/design.md`（只读）, `active/project.md`, `active/data.md`, `active/api.md`
+    *   `[必读]` `active/status.md`, `active/prd.md`, `active/ux.md`, `active/design.md`（只读）, `active/project.md`, `active/data.md`, `active/api.md`；泳道模式下读 `active/tasks.md` 里本泳道的任务行（按任务号顺序实现，只补缺）
     *   `[按需读]` `active/bugs.md` 的对应 B-n 条目（修 bug 时；bug 链 1.17.0 起暂缓）；项目级 `references/INDEX.md`（执行器派单明确列出时读；读法见 §四第 7 条）
     *   `[可写]` `src/`, **主题生成物**（由 `design.md` 数值生成，⛔ 禁止手改；要改数值 → 改 `design.md` → 重新生成）, 根目录 `SETUP.md`（MVP 收口时的启动与环境说明）, 已存在的平台配置文件里的资源标识（`/cc-code:deploy` 首次开通后由主控派 dev 写，只写标识）
     *   `[禁读]` `active/gates.md`（检测关卡，防被既定答案带偏）；无关业务模块代码（避免上下文污染）；个人 / 团队经验库。修复轮拿到的是检测员「不符合」清单的**原样转交**（不含检测脚本），只改代码，不改断言与规格
@@ -264,7 +267,7 @@
 *   **灰盒定义（重要）：** 可以读实现代码，**但仅用于找到真实入口点以写出能跑的检测脚本**。需求只来自 `prd.md` / `ux.md` / `api.md` / `data.md` —— 代码注释与 dev 解释、完成报告**永不重定义需求**。
 *   **文件权限（1.17.0 起）：**
     *   `[必读]` `active/prd.md`（本次范围断言）, `active/ux.md`（本次范围页面的 testid / 五态）, `active/api.md`, `active/data.md`
-    *   `[可读]` `active/project.md`（仅 §六 启动 / 构建 / 自检命令、浏览器工具、日志契约；§九 泳道表用于分片）; `src/` 里本次范围文件（changed.list + deps.list + 任务单指定）; `status.md` 点名的 F-n
+    *   `[可读]` `active/project.md`（仅 §六 启动 / 构建 / 自检命令、浏览器工具、日志契约）; `active/tasks.md` 泳道表（分片由脚本 `tasks-plan.sh owners` 给出）; `src/` 里本次范围文件（changed.list + deps.list + 任务单指定）; `status.md` 点名的 F-n
     *   `[可写]` `active/gates.md`（汇总时**唯一写者**，就地更新只留最新态）, `.cc-code/test/check/**`（检测脚本，入 git，生成项目代码零注释）, `backup/retired/gates.md`（只追加）, `backup/change-log.md`（只追加）
     *   `[禁读]` `active/design.md`、`skills/cc-code/references/ui-gates.md`（视觉不在本版范围）, `active/bugs.md`, 任何经验库（`references/**`、`~/.cc-code/**`）, 无关业务模块代码
     *   `[禁写]` 业务代码与 `src/`、一切规格文件、`bugs.md`、截图基线、`.cc-code/docs/qa/` 报告与合集板、`status.md`

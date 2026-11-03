@@ -144,7 +144,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 | --- | --- | --- |
 | `prd.md` | **pm** | ① 先派 |
 | `ux.md` / `design.md` | **uiux** | ② 再派（同一 agent 写两份 L2 文件） |
-| `project.md` / `data.md` / `api.md` | **architect** | ③ 再派 |
+| `project.md` / `data.md` / `api.md` / `tasks.md` | **architect** | ③ 再派 |
 | `gates.md` / `bugs.md` | **qa** | ④ 最后派（无内容可迁则不派） |
 | `status.md`、`backup/milestone-log.md` 行 | 主控 | 自己写 |
 | `Agent.md` / 根 `CLAUDE.md` / `AGENTS.md` | init 脚本 | 机械覆盖，不派人 |
@@ -154,7 +154,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
      │  任务说明 = 「读哪些文件 + 迁移要求 + 本轮要交回什么」（格式出处 Agent.md §五，不夹带主控的理解）
      ├─① pm        只收到：属于 prd 的内容 ──► 写 prd.md ──► 交回报告
      ├─② uiux      只收到：属于 ux / design 的内容 ──► 写 ux.md / design.md ──► 交回报告
-     ├─③ architect 只收到：属于 project / data / api 的内容 ──► 写 L3 三件 ──► 交回报告
+     ├─③ architect 只收到：属于 project / data / api / tasks 的内容 ──► 写 L3 四件 ──► 交回报告
      └─④ qa        只收到：属于 gates / bugs 的内容 ──► 写 gates.md / bugs.md ──► 交回报告
   ⛔ 严格串行 pm → uiux → architect → qa；上一个交回才派下一个；每个 agent 只写自己的文件，别人的文件一个字不碰
   ⛔ subagent 不能问主人：拿不准的点写进报告交回主控，由主控交人
@@ -286,7 +286,8 @@ for 每个规范文件 X ∈ {status prd ux design project data api gates}（由
 | `gates.md` | qa（检测员） | 范围与结论摘要 · 逐条结果矩阵（含「连续 / 回归」「根因类别」两列）· 不符合清单 · 写入纪律段（1.17.0 起是 check-fix 的本次检测明细，不再设 V 段与五分母覆盖率） | **退化成逐轮流水日志** |
 | `api.md` | architect | 写入纪律段 | 同一 path 散成 N 段补丁，Dev 得脑内拼接 |
 | `data.md` | architect | 写入纪律段 | 同一张表散成主体 + N 个扩展段 |
-| `project.md` | architect | 写入纪律段 · **§一.1 前端组件库家族** · §六 视觉基建行 · §九 视觉地基阶段 | 家族 / 主题入口 / 视觉门命令无处登记，执行器只能猜 |
+| `project.md` | architect | 写入纪律段 · **§一.1 前端组件库家族** · §六 视觉基建行 · §九 指针（阶段 / 泳道 / 任务见 `tasks.md`） | 家族 / 主题入口 / 视觉门命令无处登记，执行器只能猜 |
+| `tasks.md`（1.18.0 起，缺则补建，不计入规范 9 文件分母） | architect | 阶段表 · 泳道表 · 任务表 · 并发上限 | 执行器拿不到调度，只能单线程跑（且交人报告会明说「本次未并发」） |
 | `status.md` | 主控 | 当前坐标 · 卡点 · 下一步 · **「风格：」行**；旧版残留的「当前激活角色」行清掉，「当前执行阶段」行改名「当前流程 / 步骤」（它是主控记录的坐标，不是角色） | 坐标丢失，AI 发散；风格门无判据 |
 
 #### D4.1 存量归位（旧格式 → 新骨架，一次性）
@@ -301,6 +302,7 @@ for 每个规范文件 X ∈ {status prd ux design project data api gates}（由
 | active 文件文末有「附录 / 变更台账」章节 | 该文件的写者 | 台账行逐条迁 `backup/change-log.md`（格式见 `Agent.md` 归档规范），删除该附录章节；详情列指向旧 `docs/plans/` 的改指 `backup/change-log.md` 同 F 号行 |
 | `ux.md` 五态矩阵无 `U` 编号 | uiux | 按 `U<页章号>.<元素序>.<态>` 补编号（**首次发号即永久固定**）；报告里交回本次发号范围，由主控报主人 |
 | `ux.md` 里混有色值 / 字体 / 圆角 / 阴影 / 样式实现（旧「全局设计系统」段） | uiux | 原文整段迁入 `active/design.md` 对应小节；迁完从 `ux.md` 移除；`design.md` §0 状态按现状写（无前端写「不适用（无前端）」） |
+| `project.md` §九 有真实的阶段表 / 泳道表（非占位），而 `tasks.md` 是模板 / 空（1.18.0 起拆分来源改为 `tasks.md`） | architect | 把 §九 的阶段表、泳道表、五条铁律**原样**搬进 `tasks.md` 对应章节，任务表可留空（执行器按泳道的覆盖断言工作，行为同旧版，下次 `plan-*` 补任务行）；`project.md` §九 就地改成一句指针；§九 原文整段 append 到 `backup/retired/project.md`；搬完跑 `bash "$CLAUDE_PLUGIN_ROOT/scripts/tasks-lint.sh"`，不到 `LINT=ok` 先交回清单由主控报主人，⛔ 不自行改拆法 |
 | `gates.md` 视觉结果散在各轮流水里 | qa | 视觉层 1.17.0 起暂停：不迁、不补 V 段，遗留的视觉行原样留在原处（逐轮详情仍可迁 `docs/qa/`，原文整段搬 `backup/retired/gates.md`） |
 | `api.md` / `data.md` 混入验收断言 | architect → pm → architect | architect 先把混入的断言**原文**清单交回；主控原样转交 pm（pm 不读 L3，只看这份清单）确认 `prd.md` 确有对应断言，**没有则 pm 先补进主表**；pm 交回后，主控续接 architect 删除 `api.md` / `data.md` 里的副本（`prd.md` §1.5 是唯一源） |
 
