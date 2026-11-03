@@ -44,7 +44,7 @@ grep '^NAME=' .env | cut -d= -f2- | vercel env add NAME production   # 值走管
 | Git 集成 | 推送生产分支（危险动作，需确认）→ 自动构建 |
 | 命令行 | `vercel deploy --prod` |
 
-发布后 `vercel list --prod` / `vercel inspect <部署地址>` 取**部署 ID** 交 qa 记入 §八。
+发布后 `vercel list --prod` / `vercel inspect <部署地址>` 取**部署 ID** 交回主控记入里程碑。
 
 ## 回滚
 

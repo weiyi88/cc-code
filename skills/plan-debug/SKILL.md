@@ -1,14 +1,16 @@
 ---
 name: plan-debug
-description: 出 bug 后派 qa 复现取证并即时登记 B-n、派 dev 只读查根因，bugs.md 自动整理不等批准，不写码；只在契约错 / 需求或视觉规格错 / 找不到期望出处 / 复现不了时停下问你
+description: 【暂停】出 bug 后派 qa 复现取证并即时登记 B-n、派 dev 只读查根因，bugs.md 自动整理不等批准，不写码；只在契约错 / 需求或视觉规格错 / 找不到期望出处 / 复现不了时停下问你
 allowed-tools: Read, Write, Edit, Bash, Agent, SendMessage, ToolSearch, Skill
 disable-model-invocation: true
 ---
 
 # /cc-code:plan-debug — bug 诊断编排器（不进 plan 模式，bugs.md 自动整理）
 
+> ⚠️ **暂停（1.17.0 起）**：本命令依赖旧 qa 的全量验收 / 复现取证职责；qa 已改造为检测员（只比对本次改动），本命令待重新设计，暂勿使用。日常交付走 `/cc-code:check-fix`。
+
 > ⭐ **不进 plan 模式，没有「批准方案」这道门。** 诊断是收集事实，不是做决定；plan 模式会让 qa 写不了文件，中途一断线记录就丢。所以 qa **复现一成功就写 B-n**，诊断每推进一步就地补全，记录不等主人批准。
-> **定位：技术诊断编排器，不是需求规划器。** 与 `/cc-code:plan-feature` 的分界：那个处理「需求模糊」，本命令处理「需求明确但实现错了」—— bug 本身就是需求，期望行为要么主人说了，要么 `prd.md` 已有断言、`ux.md` 已有交互判定、`design.md` 已有设计数值、`ui-gates.md` 已有视觉规则、`.cc_code/test/visual/baseline/` 已有冻结基线。
+> **定位：技术诊断编排器，不是需求规划器。** 与 `/cc-code:plan-feature` 的分界：那个处理「需求模糊」，本命令处理「需求明确但实现错了」—— bug 本身就是需求，期望行为要么主人说了，要么 `prd.md` 已有断言、`ux.md` 已有交互判定、`design.md` 已有设计数值、`ui-gates.md` 已有视觉规则、`.cc-code/test/visual/baseline/` 已有冻结基线。
 > **主控只传话**：主控是编排者，不扮演任何角色——不读 `src/`、不跑 codegraph、不思考根因、不替主人回答、不写 `bugs.md`。复现取证与 B-n 登记归 `qa`，根因与方案归 `dev`（只读，不改任何文件）。
 > **配对**：本命令把 B-n 整理到 `待修复` 后，修复执行走 `/cc-code:agent-debug`（增量定位 B-n → dev 修 → qa 复测 → affected 精准回归）。视觉规格本身写错 → 先走 `/cc-code:plan-uiux`（模式二）改规格；页面 / 交互规格（`ux.md`）要改 → 交回 `/cc-code:plan-feature` 由 uiux 补，再回 `agent-debug`。本命令 ⛔ 不直接派 uiux、⛔ 不让 pm 写 `ux.md`。
 
@@ -24,7 +26,7 @@ disable-model-invocation: true
   ✅ ux.md 的既有 U 判定项（五态矩阵、页面结构与断点声明）
   ✅ design.md 的已锁设计数值与组件长相
   ✅ ui-gates.md 的视觉规则与阈值（规则号唯一出处）
-  ✅ .cc_code/test/visual/baseline/ 的已冻结截图基线（只在视觉地基过门或「定了」后冻结）
+  ✅ .cc-code/test/visual/baseline/ 的已冻结截图基线（只在视觉地基过门或「定了」后冻结）
 
   ⛔ 绝不许从「代码现状」反推「所以期望应该是 X」
   ⛔ 绝不许从 codegraph / 日志产出反推期望 —— 它们只答「代码 / 运行时现在是什么样」
@@ -126,7 +128,7 @@ Step5（仅 ①~④ 命中时）主控把 qa 写的那句问题原样问主人�
 
 | 项 | 内容 |
 | :--- | :--- |
-| 读 | status、prd、ux、design.md（仅期望出处相关小节）、bugs.md、project.md §六 视觉检查基建与 §七 日志契约、`.cc_code/test/visual/` 与 `baseline/`（仅视觉 bug）、与现象直接相关的运行入口 |
+| 读 | status、prd、ux、design.md（仅期望出处相关小节）、bugs.md、project.md §六 视觉检查基建与 §七 日志契约、`.cc-code/test/visual/` 与 `baseline/`（仅视觉 bug）、与现象直接相关的运行入口 |
 | 问（一次一个） | 现象是什么 / 怎么复现（不可复现 → 陪主人定位触发条件）/ 期望行为是什么（出处：主人原话 or 断言号 / U 判定项 / design.md 小节 / 规则号 / 基线文件）/ 在哪个屏宽与亮暗下出现 / 何时开始出现 |
 | 做 | 实际复现；按 `ux.md` §一 声明的端与视口、`project.md` §六 的视口集合与亮暗模式取证，记录「屏宽 × 亮暗 × 五态」；视觉 bug 附截图与基线对比（无基线标「无基线」，不猜）；按 `project.md` §七 取运行时证据（按 `requestId` / `level` / `route` 过滤，⛔ 不整文件读入）；项目无日志基建 → 「日志证据」写「无基建」 |
 | 写 | **复现成功当场**写 B-n（字段与状态含义以 `templates/bugs.md` 为准），状态 = 待诊断；命中铁律 2 ③④ 则状态 = 待裁决并写那句问题 |

@@ -113,7 +113,7 @@ PM / Architect 混在同一 agent、顺序写反、dev 把 QA 结果当需求、
 
 | 编号 | 严重程度 | 文件:行 | 问题 | 原文证据 | 处理 |
 |---|---|---|---|---|---|
-| cross-8 | 严重 | agents/prd-plan.md:22 | 这个 agent 第一段就要求读 active/project.md 的技术栈，可 Agent.md §三 的 PM 卡片明确写着 PM [禁读] project.md（第147行）。现在靠“一个 agent 兼任两角色”勉强说得通，拆成独立 pm 后若照搬，PM 就名正言顺越权，需求也会被技术方案带偏。 | `pay attention to the patterns documented in '.cc_code/active/project.md'（技术栈 / 编码宪法 / 特殊约束）` | 1.8.0 处理 |
+| cross-8 | 严重 | agents/prd-plan.md:22 | 这个 agent 第一段就要求读 active/project.md 的技术栈，可 Agent.md §三 的 PM 卡片明确写着 PM [禁读] project.md（第147行）。现在靠“一个 agent 兼任两角色”勉强说得通，拆成独立 pm 后若照搬，PM 就名正言顺越权，需求也会被技术方案带偏。 | `pay attention to the patterns documented in '.cc-code/active/project.md'（技术栈 / 编码宪法 / 特殊约束）` | 1.8.0 处理 |
 | dev-11 | 严重 | agents/dev.md:104 | 错误处理让 dev 遇到阻塞或契约冲突时自行假设并继续、不要停下问人。但 Agent.md §三 要求 dev「修不动就上报，绝不改需求迁就实现」，执行器也靠「只修不改需求/契约」和 3 轮升级兜底。这条等于授权 dev 沉默偏离 api/data 契约，且全文没有「契约错升级 Architect、需求错升级 PM」的出口。 | `Make the most reasonable assumption, implement based on it, and note the assumption` | 1.8.0 处理 |
 | qa-4 | 严重 | agents/qa.md:113 | 升级路径写「主控回退 prd-plan 重新规划」，但 prd-plan 已决定拆成 pm/architect 并删除；三个执行器也都写 3 轮不过就停下交人，agent-mvp 更明确禁止回 prd-plan。照这条走会把已删除的角色叫回来，或绕过人工决策自动重规划。 | `3 轮仍 FAIL → qa 标记「升级」，主控回退 prd-plan 重新规划或交人决策` | 1.8.0 处理 |
 | roles-1 | 严重 | templates/Agent.md:152 | 唯一权限出处把角色先后写反了：prd.md 的 PM 条目里说 plan-mvp 内部先 Architect 再 PM。这与全文 PM → Architect 的流水线、以及已定的「先 PM 后 Architect」都相反，会让规划从技术方案倒推需求。 | `独立 agent，内部 Architect→PM 串行切角色` | 1.8.0 处理 |
@@ -122,7 +122,7 @@ PM / Architect 混在同一 agent、顺序写反、dev 把 QA 结果当需求、
 | uiux-prdplan-6 | 严重 | agents/prd-plan.md:9 | 一个 agent 同时自称规划师与架构师，PM 阶段就会顺手做技术选型和取舍，需求层被实现层反向牵着走。 | `You are a Principal Technical Planner and Systems Architect` | 1.8.0 处理 |
 | cross-21 | 中 | agents/prd-plan.md:154 | 这个 agent 全文只说“the plan file”，却从不指明该写哪份 active 文件；同时它跨 PM/Architect 两段。没有落盘目标，它可能把技术细节写进 prd.md，或反过来覆盖 api.md，角色边界只靠口头约束。 | `Keep code-level detail in the plan file, not in the chat reply.` | 1.8.0 处理 |
 | dev-3 | 中 | agents/dev.md:67 | Step 3 要求 dev 为「qa 验收断言」写测试，把 QA 的 L4 结果当成需求输入。Agent.md §三 明确 dev 禁读 gates.md，需求尺子只能是 prd / ux / api / data，否则就是拿验收结果反推需求，角色污染。 | `为每条 qa 验收断言落地测试` | 1.8.0 处理 |
-| dev-8 | 中 | agents/dev.md:39 | 把 project.md 说成实现约定的「唯一准则」，而 Step 2 的必读清单只有 project / ux / api，漏掉 Agent.md §三 列为必读的 data.md（和 status.md）。dev 可能完全不知道数据契约，凭空造表或字段。 | `约定一律以 '.cc_code/active/project.md' 为唯一准则` | 1.8.0 处理 |
+| dev-8 | 中 | agents/dev.md:39 | 把 project.md 说成实现约定的「唯一准则」，而 Step 2 的必读清单只有 project / ux / api，漏掉 Agent.md §三 列为必读的 data.md（和 status.md）。dev 可能完全不知道数据契约，凭空造表或字段。 | `约定一律以 '.cc-code/active/project.md' 为唯一准则` | 1.8.0 处理 |
 | qa-12 | 中 | agents/qa.md:32 | 这里让 QA 拿 project.md 里所有标 ⛔ 的铁律当 Critical 判定，可 Agent.md §三 只允许 QA 用 project.md 的「约定形式」（技术栈 / 测试框架 / 契约风格），第 96 行也这么写。这等于把架构与日志、部署铁律的执法权塞给 QA，与 Architect 的职责重叠。 | `本阶段改动代码违反 'project.md' 任一节标 ⛔ 的铁律 → 一律记 Critical Failure` | 1.8.0 处理 |
 | roles-17 | 中 | skills/plan-debug/SKILL.md:43 | 裁决门把「动契约」和「动需求」两类 bug 一律推回 plan-feature，没有按角色升级：契约错应升 Architect，需求错应升 PM。现在等于把架构判断和需求判断都塞回规划命令。 | `① 修复需要改 api.md / data.md 契约` | 1.8.0 处理 |
 | roles-22 | 中 | agents/qa.md:113 | 3 轮 FAIL 时让主控「回退 prd-plan 重新规划」；prd-plan 即将删除，而且重新规划的合法归属是 PM（需求）或 Architect（契约），不是这个混合 agent。 | `3 轮仍 FAIL → qa 标记「升级」，主控回退 prd-plan 重新规划或交人决策` | 1.8.0 处理 |
@@ -146,7 +146,7 @@ bugs.md / ux.md / gates.md 写者写成命令名、两个写者、主控代写�
 | cross-19 | 中 | templates/bugs.md:3 | bugs.md 的写者规则在模板头、CLAUDE.md（54/68）、plan-debug（182）、agent-debug（89）、cc-code skill（85）里各抄一份。按拍板换成 QA 写时要改五六处，漏一处就出现两套说法，违反“规则只写一次”。 | `由 '/cc-code:plan-debug' 写入（诊断落盘），'/cc-code:agent-debug' 读取执行` | 1.8.0 处理 |
 | qa-7 | 中 | agents/qa.md:96 | 已拍板方向是 bugs.md 由 QA 唯一写、Dev 修、QA 验证，但 qa.md 全篇没有 bugs.md 和 B-n：真相源不含它，可写范围也不含它。agent-debug 的 QA 段却要它读 B-n、写永久回归测试并在 gates 记 B 段，QA 会把这些当越界拒掉。 | `真相源限定：prd.md / ux.md / api.md / data.md / project.md（仅取约定形式）/ 本阶段被审实现代码。` | 1.8.0 处理 |
 | roles-18 | 中 | skills/plan-uiux/SKILL.md:79 | plan-uiux 的「唯一落盘动作」包括往 ux.md 写指针行和改 status，但 ux.md 的唯一写者是 PM；一个绘制命令直接改 L2，破了单写者。 | `✅ 根目录 design.pen + ux.md 指针行 + status.md   —— 唯一落盘动作` | 1.8.0 处理 |
-| roles-19 | 中 | skills/just-do-it/SKILL.md:36 | gates.md 记录由主控追加，而且没有 .cc_code 时在项目根另建 gates.md；这让 L4 出现第二个位置和第二个写者，以后分不清哪个是真实验收结果。 | `仍FAIL→报告  ③ gates.md 追加完整记录 → 结束` | 1.8.0 处理 |
+| roles-19 | 中 | skills/just-do-it/SKILL.md:36 | gates.md 记录由主控追加，而且没有 .cc-code 时在项目根另建 gates.md；这让 L4 出现第二个位置和第二个写者，以后分不清哪个是真实验收结果。 | `仍FAIL→报告  ③ gates.md 追加完整记录 → 结束` | 1.8.0 处理 |
 | roles-30 | 中 | templates/CLAUDE.md:54 | bugs.md 写成「plan-debug 写 / agent-debug 结算删」，把命令当写者，还说「修完即删」，与「原文搬 retired、一个字不许丢」冲突。 | `未修复 bug 工作上下文（B-n 施工便签，修完即删，常态为空）` | 1.8.0 处理 |
 
 ## 7. 规则副本（6 条）
@@ -161,8 +161,8 @@ bugs.md / ux.md / gates.md 写者写成命令名、两个写者、主控代写�
 | qa-14 | 中 | agents/qa.md:115 | 「收口轮纯净自查」把 plan-feature 的残留正则原样抄了一份，违反规则只写一次；而且让单个 QA 去 grep 全部 active、把别人的文件标 Minor FAIL、要求回写者剥除，既越权又不是它的收口职责（收口在 agent-whole-qa）。 | `命中即 Minor FAIL（「active 残留过程戳记」），指明文件:行回写者剥除` | 1.8.0 处理 |
 | roles-28 | 中 | skills/cc-code/SKILL.md:37 | 运行时协议又抄了一份完整角色权限矩阵（掌、必读、可写、禁读），和唯一出处 Agent.md §三重复；任何一边改了另一边就漂，而且这份表里没有 bugs.md 和 design.pen。 | `\| 角色 \| 掌 \| 必读 \| 可写 \| 禁读 \|` | 1.8.0 处理 |
 | roles-29 | 中 | templates/CLAUDE.md:44 | 入口文件也抄了一份文件索引加维护者表，维护者列还混着命令名（PM / plan-mvp / plan-feature），和 Agent.md 的「角色唯一写者」不是同一套口径。 | `\| 层 \| 文件 \| 用途 \| 维护者 \|` | 1.8.0 处理 |
-| uiux-prdplan-31 | 中 | agents/prd-plan.md:34 | 同一个 ux.md 在真相源表里出现两行，一行写五态矩阵、一行写前端交接规格；同一对象两处描述，读者不知道该以哪行为准。 | `\| '.cc_code/active/ux.md' \| 前端交接规格 \| 涉及 UI 时必读 \|` | 1.8.0 处理 |
-| cross-22 | 低 | agents/prd-plan.md:34 | 真相源路由表里 ux.md 写了两行（第33、34行），第二行还用过时的“前端交接规格”说法。同一个文件两份描述，后续改一处留一处。 | `\| '.cc_code/active/ux.md' \| 前端交接规格 \| 涉及 UI 时必读 \|` | 1.8.0 处理 |
+| uiux-prdplan-31 | 中 | agents/prd-plan.md:34 | 同一个 ux.md 在真相源表里出现两行，一行写五态矩阵、一行写前端交接规格；同一对象两处描述，读者不知道该以哪行为准。 | `\| '.cc-code/active/ux.md' \| 前端交接规格 \| 涉及 UI 时必读 \|` | 1.8.0 处理 |
+| cross-22 | 低 | agents/prd-plan.md:34 | 真相源路由表里 ux.md 写了两行（第33、34行），第二行还用过时的“前端交接规格”说法。同一个文件两份描述，后续改一处留一处。 | `\| '.cc-code/active/ux.md' \| 前端交接规格 \| 涉及 UI 时必读 \|` | 1.8.0 处理 |
 
 ## 8. prd-plan 引用与生成链（14 条）
 

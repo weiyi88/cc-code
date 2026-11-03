@@ -1,11 +1,13 @@
 ---
 name: agent-whole-qa
-description: 上线前开浏览器把每个页面每个按钮全点一遍，FAIL 自动修；按功能模块 fan-out
+description: 【暂停】上线前开浏览器把每个页面每个按钮全点一遍，FAIL 自动修；按功能模块 fan-out
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, Workflow, TaskCreate, TaskUpdate, TaskList, mcp__codegraph__codegraph_explore
 disable-model-invocation: true
 ---
 
 # agent-whole-qa — 全量验收 + 修复闭环编排器
+
+> ⚠️ **暂停（1.17.0 起）**：本命令依赖旧 qa 的全量验收 / 复现取证职责；qa 已改造为检测员（只比对本次改动），本命令待重新设计，暂勿使用。日常交付走 `/cc-code:check-fix`。
 
 > **与 `qa` agent 的关系**：`qa` 是「单模块测一次」的原子能力；本 skill 是「全模块 × 多轮 + 修复回环」的编排层，**复用 `qa`，不重写测试逻辑**。
 > **与 `agent-mvp` 的关系**：`agent-mvp` 每阶段用 `qa` 做增量验收；本 skill 用于 **MVP 收口前的一次性全量清算**。
@@ -45,8 +47,8 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 本 skill 及其派生的 dev subagent 对以下文件【只读，绝对禁写】：
     active/prd.md      active/ux.md      active/api.md
     active/design.md   ← 视觉数值（V 段判词的尺子）
-    .cc_code/test/visual/**          ← 视觉测试与基线（qa 独占写）
-    .cc_code/test/visual/baseline/** ← 截图基线与允许值集合
+    .cc-code/test/visual/**          ← 视觉测试与基线（qa 独占写）
+    .cc-code/test/visual/baseline/** ← 截图基线与允许值集合
 修不动 → 标记 ESCALATE，进结尾交人报告（§九）
 ```
 > 这是 AI 修 bug 时最常走的偷懒路径：改断言 / 改基线让测试变绿。不用规则堵死，它一定会走。⛔ 主控不代写 `design.md`、不代为更新基线。
@@ -112,7 +114,7 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 
 ```
 ┌ ⓿ PREFLIGHT 前置检查 ─────────────────────────────────────────────┐
-│   .cc_code/ 存在 · prd.md 有模块清单与验收断言 · 应用能起来          │
+│   .cc-code/ 存在 · prd.md 有模块清单与验收断言 · 应用能起来          │
 │   视觉门：status.md「风格：」= 已锁（或「无前端」）                   │
 │   project.md §六 有视觉门命令 / 测试位置 / 基线目录 / 视口 / 亮暗     │
 │   组件陈列页存在且未上线 · 可用浏览器工具恰好一套（browserTool）      │
@@ -127,7 +129,7 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 │   视觉清点 → V[]（来源四处 + 适用组 + 基线有无）                   │
 │   按 prd.md 模块清单分组 → 模块 M[]                              │
 │   codegraph 扫冗余 → DEAD/ORPHAN/DUP[]                          │
-│   ↓ 落盘 .cc_code/docs/qa/<日期>-inventory.md                    │
+│   ↓ 落盘 .cc-code/docs/qa/<日期>-inventory.md                    │
 └───────────────────────┬────────────────────────────────────────────┘
                         ▼
 ┌ ❷ FAN-OUT 分模块并发（每模块 1 个 qa subagent，独立上下文）──────┐
@@ -193,7 +195,7 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 
 | 键 | 值 |
 | --- | --- |
-| `projectRoot` | 生成项目的 `.cc_code` 路径 |
+| `projectRoot` | 生成项目的 `.cc-code` 路径 |
 | `baseUrl` | ⓿ 启动后的应用地址 |
 | `date` | 今天的日期（脚本内取不到时间，必须由主控传） |
 | `concurrency` | 并发上限，读 `project.md` §九，缺省 3 |
@@ -201,7 +203,7 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 | `qaAgentType` / `devAgentType` | 与 Agent 工具可用名称一致（如 `qa` / `dev`；宿主带命名空间时传带前缀的） |
 | `browserTool` | 浏览器工具逻辑名，`project.md` §六 有登记就用登记值，否则从宿主可用工具前缀自动识别（如 playwright / chrome-devtools）；全流程单实例复用，规则见 `parallel-lanes.md` §九 |
 | `designSpec` | 视觉数值唯一事实源，缺省 `<projectRoot>/active/design.md` |
-| `baselineDir` | 截图基线与允许值集合目录，取 `project.md` §六 登记值（缺省 `.cc_code/test/visual/baseline/`）；脚本只传路径，⛔ 不判断基线内容 |
+| `baselineDir` | 截图基线与允许值集合目录，取 `project.md` §六 登记值（缺省 `.cc-code/test/visual/baseline/`）；脚本只传路径，⛔ 不判断基线内容 |
 | `viewports` | 视口集合，取 `project.md` §六 登记值（缺省 `[390, 1440]`；`768` 只在 `ux.md` 声明时加入） |
 | `colorModes` | 亮暗模式，取 `project.md` §六 登记值与 `ux.md` §1.1「明暗」列（缺省 `["light"]`） |
 
@@ -229,7 +231,7 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 
 | # | 检查 | 不满足时 |
 | --- | --- | --- |
-| 1 | `.cc_code/active/` 存在 | 提示先 `/cc-code:init`，中止 |
+| 1 | `.cc-code/active/` 存在 | 提示先 `/cc-code:init`，中止 |
 | 2 | `prd.md` 有「模块清单」表 | 提示先走 `/cc-code:plan-mvp`（缺口由 pm 与主人问答补齐），中止 |
 | 3 | `prd.md` 各模块有 §1.5 验收断言（编号 A1..An） | **中止** —— 没有尺子不能验收，绝不自己编断言 |
 | 3b | `ux.md` 各页有 `U` 编号五态矩阵（页章号 `.3`，页章号按 §1.2 页面清单；0.9.0 起） | UI 侧无尺子 —— 本轮 UI/五态维度标 `SKIPPED(缺U编号规格)`，其余照跑，交人报告下一步 `/cc-code:plan-feature`（由 uiux 补 `U` 编号），⛔ 运行中不问主人、⛔ 不许自己编 |
@@ -276,7 +278,7 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 （如列表行内按钮）   报告必须写明：同构组 N 个，实测 M 个
 ```
 
-**落盘**：由 qa 写 `.cc_code/docs/qa/<YYYY-MM-DD>-inventory.md`（格式见 `references/inventory.md`）
+**落盘**：由 qa 写 `.cc-code/docs/qa/<YYYY-MM-DD>-inventory.md`（格式见 `references/inventory.md`）
 落盘后声明：**本轮分母已锁定**，主控把 qa 交回的**五个基础分母**（A 断言 / U 五态 / 元素 / 接口 / V 视觉行）、**视觉组合子行**（V 行 × 视口 × 亮暗）与**基线缺失清单**告知用户。⛔ 视觉组合只记覆盖，不乘进 V 主行分母。
 
 ---
@@ -295,10 +297,10 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 你是本模块的验收执行者。只做测试取证，不改业务代码，不改需求文档。
 
 【真相源】（只读）
-  .cc_code/active/prd.md 的模块 M{n}（规则 + §1.5 验收断言）
-  .cc_code/active/ux.md 的对应页面（`<页章号>.3` 五态矩阵 + `<页章号>.4` 元素清单；页章号按 §1.2 页面清单取）
-  .cc_code/active/api.md 的对应接口段
-  .cc_code/active/project.md（仅取技术栈 / 测试基建契约 / 契约风格）
+  .cc-code/active/prd.md 的模块 M{n}（规则 + §1.5 验收断言）
+  .cc-code/active/ux.md 的对应页面（`<页章号>.3` 五态矩阵 + `<页章号>.4` 元素清单；页章号按 §1.2 页面清单取）
+  .cc-code/active/api.md 的对应接口段
+  .cc-code/active/project.md（仅取技术栈 / 测试基建契约 / 契约风格）
 
 【本轮分母】（已锁定，不可增删）
   页面：{P 列表}
@@ -369,9 +371,9 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 你是修复执行者。只修代码，不改需求。
 
 【必读】（全部只读）
-  .cc_code/active/prd.md（规则与断言）
-  .cc_code/active/ux.md / api.md / project.md / data.md
-  .cc_code/active/design.md（视觉数值 —— 只用来对齐实现，⛔ 不改）
+  .cc-code/active/prd.md（规则与断言）
+  .cc-code/active/ux.md / api.md / project.md / data.md
+  .cc-code/active/design.md（视觉数值 —— 只用来对齐实现，⛔ 不改）
 
 【待修 FAIL 清单】
   {原样粘贴 Critical Failures，含 Required / Actual / Repro / 涉及文件；视觉项带规则号 + 实测 / 允许值}
@@ -379,7 +381,7 @@ INVENTORY 阶段的产物落盘后**本轮分母不可变更**。禁止中途以
 【⛔ 绝对禁止】
   ✗ 修改 prd.md / ux.md / api.md / design.md 的任何一行
   ✗ 修改或删除测试用例让它变绿
-  ✗ 修改 .cc_code/test/visual/** 与基线目录、改阈值、改 baseline 迁就实现
+  ✗ 修改 .cc-code/test/visual/** 与基线目录、改阈值、改 baseline 迁就实现
   ✗ 顺手重构无关代码（扩大爆炸半径 = 引入新 FAIL）
   修不动 → 输出 ESCALATE + 说明卡在哪、需要什么决策
   视觉项要改的是 design.md 数值 / 家族 / 视口契约 → ESCALATE（dev 无权改尺子，结尾交人报告指路 plan-uiux 或改契约）

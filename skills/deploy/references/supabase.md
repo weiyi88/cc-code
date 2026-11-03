@@ -32,7 +32,7 @@ CI 用 `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD` 环境变量。⛔ 不�
 | Prisma | `prisma migrate status` | `prisma migrate deploy`（用直连地址） |
 | Drizzle | `drizzle-kit check` | `drizzle-kit migrate` |
 
-记下迁移后的**最新迁移版本**交 qa 记入 §八。
+记下迁移后的**最新迁移版本**交回主控记入里程碑。
 
 ## 登录（Auth）
 

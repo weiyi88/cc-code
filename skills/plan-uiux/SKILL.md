@@ -7,18 +7,18 @@ disable-model-invocation: true
 
 # /cc-code:plan-uiux — 风格定稿与改版编排器（两种模式，一个视觉门）
 
-> **定位：出「设计规格 + 风格样板板」，不是画原型、不是写项目代码。** 本命令由主控编排、`uiux` agent 执行；主控只传话，不写 `design.md`、不写 `.cc_code/design/`、不做任何设计判断。
+> **定位：出「设计规格 + 风格样板板」，不是画原型、不是写项目代码。** 本命令由主控编排、`uiux` agent 执行；主控只传话，不写 `design.md`、不写 `.cc-code/design/`、不做任何设计判断。
 > **唯一视觉门：主人说「定了」。** 没有「定了」就不锁定、不进入实现；「定了」之后按模式自动接执行命令（模式一 → `agent-mvp` 的视觉地基；模式二 → `agent-uiux`）。
-> **规则唯一出处**：视觉规则、规则号与锁定前自检组 = `skills/cc-code/references/ui-gates.md`；形态、默认栈、家族、三旋钮、灵感配额、原话翻译 = `skills/cc-code/references/frontend-forms.md`；`design.md` 章节结构 = `templates/design.md`（生成项目里的 `.cc_code/active/design.md`）。本命令只写编排纪律，⛔ 不复述规则内容。
+> **规则唯一出处**：视觉规则、规则号与锁定前自检组 = `skills/cc-code/references/ui-gates.md`；形态、默认栈、家族、三旋钮、灵感配额、原话翻译 = `skills/cc-code/references/frontend-forms.md`；`design.md` 章节结构 = `templates/design.md`（生成项目里的 `.cc-code/active/design.md`）。本命令只写编排纪律，⛔ 不复述规则内容。
 
 ## 一、定位
 
 | 项 | 说明 |
 | --- | --- |
 | 解决什么 | 把「这个项目长什么样」定成可判的规格：全项目一份 `design.md` + 一套看得见的风格样板板 |
-| 不解决什么 | 业务逻辑与页面清单（`plan-mvp` / `plan-feature` 管）、项目代码与主题生成（`agent-mvp` / `agent-uiux` 管）、验收判词（qa 管） |
+| 不解决什么 | 业务逻辑与页面清单（`plan-mvp` / `plan-feature` 管）、项目代码与主题生成（`agent-mvp` / `agent-uiux` 管）、验收判词（不在本命令范围） |
 | 前置 | 有前端；`ux.md` 已有前端形态表与页面清单（`plan-mvp` / `plan-feature` 由 uiux 落盘）；`project.md` §一.1 已登记前端组件库家族与主题入口（缺失 → 停下交回主控，先由 architect 补，⛔ 不猜家族） |
-| 产出 | `.cc_code/active/design.md`（§0 状态行 + §一~§十一 + 附录）+ `.cc_code/design/` 下的方向卡、风格样板板与样板板截图 |
+| 产出 | `.cc-code/active/design.md`（§0 状态行 + §一~§十一 + 附录）+ `.cc-code/design/` 下的方向卡、风格样板板与样板板截图 |
 | 配对 | 模式一 → `/cc-code:agent-mvp`（首阶段视觉地基）；模式二 → `/cc-code:agent-uiux` |
 | 出场 | 只在 `plan-mvp` / `plan-feature` / 本命令；⛔ 不出现在任何 `agent-*` 命令里 |
 
@@ -28,7 +28,7 @@ disable-model-invocation: true
 入口（主控只读 status 的「风格：」行与坐标，不读 ux.md / design.md 内容）
    ├─「无前端」─────────────────────────────────► 不跑本命令（design.md 已写「不适用（无前端）」）
    ├─「未锁」/「未锁（冷启动豁免）」──────────────► 模式一 定风格
-   ├─「已锁」，主人要改长相 / qa 体检出问题 ─────► 模式二 改版
+   ├─「已锁」，主人要改长相 ─────────────────────► 模式二 改版
    ├─「已定未实现」──────────────────────────────► 不重复定风格：走 /cc-code:agent-uiux
    └─ 该行缺失 ──────────────────────────────────► 先派 uiux 按 design.md §0 补齐 status 行，再按上面重判
 ```
@@ -36,7 +36,7 @@ disable-model-invocation: true
 | 模式 | 什么时候用 | 谁先动 | 结束状态 | 接下来 |
 | --- | --- | --- | --- | --- |
 | **模式一 定风格** | 项目还没有锁定的设计规格 | uiux | `design.md` = 已锁定（写日期） | `agent-mvp` 首阶段视觉地基 |
-| **模式二 改版** | 已锁定，主人要改长相，或 qa 现状体检出问题 | qa 出体检报告 | `design.md` = 改版待实现（写本次范围） | `agent-uiux` |
+| **模式二 改版** | 已锁定，主人要改长相 | uiux | `design.md` = 改版待实现（写本次范围） | `agent-uiux` |
 
 > 模式由 `status.md`「风格：」决定，⛔ 不靠主控猜、不靠对话记忆；它与 `design.md` §0 的一一对应关系单一出处 = `templates/design.md` §0.2，本命令不复述。主控 ⛔ 不读 `design.md` 数值内容。
 
@@ -58,7 +58,7 @@ disable-model-invocation: true
 ## 四、铁律（违反任一即本次风格工作无效）
 
 1. **唯一视觉门 = 「定了」**：主人没说「定了」，⛔ 不把 `design.md` §0 写成「已锁定」、⛔ 不让执行器开工。
-2. **主控只传话、只写 status**：⛔ 主控不写 `design.md`、不写 `.cc_code/design/`、不做审美判断、不替主人选方向；本命令的产物一律派 `uiux`。
+2. **主控只传话、只写 status**：⛔ 主控不写 `design.md`、不写 `.cc-code/design/`、不做审美判断、不替主人选方向；本命令的产物一律派 `uiux`。
 3. **一个项目只许一个主风格 skill**：数量、可选清单、冲突处理单一出处 = `skills/cc-code/references/frontend-forms.md` §十三；主人一次给了多个名字 → 主控原样问一句「只许一个，用哪个」。
 4. **轮次可数，不许无限改**：同方向最多 3 轮；换方向一次、重计 3 轮；再不定停下交人（细则见 §五.5）。
 5. **锁前自检全过才交主人看**：自检查什么、什么组、什么时机 = `ui-gates.md`（「锁定前 · 自检」）；⛔ 不拿主人的眼睛当自检工具。
@@ -81,7 +81,7 @@ Step 1 方向卡（有条件，见 5.1）
 Step 2 design.md 草稿（uiux 写，见 5.2）
    §0 状态 = 草稿；三旋钮先定；签名一招恰好 1 个
      ↓
-Step 3 风格样板板（uiux 写 .cc_code/design/，见 5.3）
+Step 3 风格样板板（uiux 写 .cc-code/design/，见 5.3）
      ↓
 Step 4 锁定前自检（uiux，见 5.4）
    ⛔ 全组未过 → 就地改，不交主人看
@@ -91,10 +91,10 @@ Step 5 主人看样板板 → 逐点说改 → 原样续接同一个 uiux（轮�
 Step 6 主人说「定了」→ 锁定（见 5.6）
      ↓
 Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-code:agent-mvp 自动开工
-   （首阶段视觉地基：dev 搭主题 + 全局框架 + 组件陈列页；qa 复核并首次冻结截图基线）
+   （首阶段视觉地基：只建主题入口 + 全局框架 + 组件陈列页（不上线），做完即进业务阶段，无复核无基线）
 ```
 
-> **Step 编号只是本命令内部的步骤序号，⛔ 不是检查时机名。** 三个检查时机统一叫「现状体检 / 锁定前 / 开发后」，单一出处 = `skills/cc-code/references/ui-gates.md`。
+> **Step 编号只是本命令内部的步骤序号，⛔ 不是检查时机名。** 检查时机统一叫「锁定前」，单一出处 = `skills/cc-code/references/ui-gates.md`。
 
 ### 5.1 方向卡（什么时候要、给几张）
 
@@ -110,7 +110,7 @@ Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-
 
 ### 5.2 `design.md` 草稿
 
-- 由 uiux 写 `.cc_code/active/design.md`，章节与表格结构以 `templates/design.md` 为准，本命令不复述。
+- 由 uiux 写 `.cc-code/active/design.md`，章节与表格结构以 `templates/design.md` 为准，本命令不复述。
 - 主人可在命令后点名一个主风格 skill（如 `/cc-code:plan-uiux gpt-taste`）：名字是合法加载依据，原样写进任务单、由 uiux 自己加载；写了多个 → 只许一个，主控原样问一句「用哪个」。
 - 三旋钮的取值与书写顺序以 `frontend-forms.md` §五 与 `templates/design.md` §一 为准，本命令不复述。
 - 主风格 skill 只填 1 个；签名一招必须恰好 1 个。
@@ -122,7 +122,7 @@ Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-
 | 项 | 规则 |
 | :--- | :--- |
 | 是什么 | **静态展示页**，用来让主人用眼睛判风格；⛔ 不是项目代码、⛔ 不上线、⛔ 不进构建 |
-| 放哪 | `.cc_code/design/`（uiux 写；截图同目录） |
+| 放哪 | `.cc-code/design/`（uiux 写；截图同目录） |
 | 怎么渲染 | 用家族官方静态包渲染真实组件；shadcn 家族用同一套主题变量近似并**在页上标注「近似」** |
 | 数据 | 固定样例数据，⛔ 不接后端、⛔ 不写占位假名（Lorem / John Doe / Acme） |
 | 含几块 | 五块，缺一不算完整（见下） |
@@ -144,7 +144,7 @@ Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-
 - 谁查：uiux 自己；查什么、查哪些规则组、什么算过 = `ui-gates.md` 的「锁定前 · 自检」时机。
 - 检查对象：`design.md` + 风格样板板（含截图）。
 - 结果写进 `design.md` 的锁定记录 + 本轮设计报告；⛔ 阻断项未全过不交主人看。
-- 性能与截图基线**不在**本时机（基线由 qa 在视觉地基阶段首次冻结）。
+- 性能与截图基线**不在**本时机；视觉地基阶段只建主题入口 + 全局框架 + 组件陈列页（不上线），做完即进业务阶段，无复核无基线。
 - **自检修复轮 ≤3 轮**（回路顺序与上限细则单一出处 = `agents/uiux.md` 第七节）：这是 uiux 内部回路，与 5.5 主人看图的轮次分开计。uiux 交回「超限未过」时，主控 ⛔ 不让它继续改、⛔ 不带瑕疵锁定：把「卡在哪 + 推荐解法」原样转成一句问句给主人，默认建议 = uiux 的推荐解法。
 
 ### 5.5 主人看与轮次（可数）
@@ -176,41 +176,35 @@ Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-
 ## 六、模式二 改版
 
 ```
-Step 0 现状体检（时机名即「现状体检」；qa，主控派）
-   qa 对现有页面截图 + 按 ui-gates 的「现状体检」时机机检
-   （03 / 04 只做一致性观察，不作允许值判定；不出 PASS / FAIL）
-   报告与截图 → .cc_code/docs/qa/，原样交 uiux 当目标输入
-     ↓
-Step 1 uiux 写目标 design.md
-   就地改 §二~§十一；必要时调 ux.md 的布局段（ASCII / 断点）
+Step 0 uiux 写目标 design.md
+   依据主人原话与现有 design.md / ux.md，就地改 §二~§十一；必要时调 ux.md 的布局段（ASCII / 断点）
    ⛔ 碰流转 / 五态 / 接口 → 停下交回主控，转 pm / architect
      ↓
-Step 2 改前改后对照样板板（.cc_code/design/）
+Step 1 改前改后对照样板板（.cc-code/design/）
      ↓
-Step 3 锁定前自检（同 5.4）
+Step 2 锁定前自检（同 5.4）
      ↓
-Step 4 主人看对照 → 逐点说改 → 续接同一个 uiux（轮次同 5.5）
+Step 3 主人看对照 → 逐点说改 → 续接同一个 uiux（轮次同 5.5）
      ↓
-Step 5 主人说「定了」→ uiux 把 §0 状态改「改版待实现」+ 写本次改版范围
+Step 4 主人说「定了」→ uiux 把 §0 状态改「改版待实现」+ 写本次改版范围
    主控把 status「风格：」改「已定未实现」（点名受影响页面）
      ↓
-Step 6 分流：直接调用 /cc-code:agent-uiux 自动开工（重生成主题 + 调长相与布局 + 全量回归 + 冻新基线）
+Step 5 分流：直接调用 /cc-code:agent-uiux 自动开工（重生成主题 + 调长相与布局，dev 一次完整实现）
 ```
 
-> 同上：Step 编号只是内部步骤序号，⛔ 不是检查时机名——三个时机统一叫「现状体检 / 锁定前 / 开发后」。
+> 同上：Step 编号只是内部步骤序号，⛔ 不是检查时机名——检查时机统一叫「锁定前」。
 
 | 项 | 规则 |
 | :--- | :--- |
-| 现状体检归谁 | **qa**；本命令只派 qa、只转交报告，⛔ 主控/uiux 不自己截图机检代替 |
 | 改版期间 §0 | 保持「已锁定」，直到主人「定了」才改「改版待实现」；⛔ 中途改成草稿 |
 | 改版范围 | 只改 `design.md` 的对应数值与长相；⛔ 不新开第二份设计规格、⛔ 不按端拆文件 |
 | 锁后新增例外 | 只追加附录 B 并写日期；若豁免涉及改视觉数值 → 必须回本命令走改版，⛔ 不得边做边改锁 |
 
-## 七、任务单固定格式（主控写给 uiux / qa）
+## 七、任务单固定格式（主控写给 uiux）
 
 | 只写 | 不写 |
 | :--- | :--- |
-| 读哪些文件（`ux.md` 的哪一节、`design.md`、`project.md` §一.1、体检报告路径） | 主控自己对风格、配色、布局的理解 |
+| 读哪些文件（`ux.md` 的哪一节、`design.md`、`project.md` §一.1） | 主控自己对风格、配色、布局的理解 |
 | 主人原话（逐字）＋ 主人显式点名的风格 skill 名 | 任何视觉判断、token 值、布局建议 |
 | 本轮要交回什么（模式一：方向卡 / 设计草稿 / 样板板 + 自检结果；模式二：目标 design.md + 对照样板板） | 模型或工具选择 |
 | 当前轮次（同方向第几轮 / 第几个方向） | 「再改好看一点」这类无法判的话 |
@@ -218,14 +212,13 @@ Step 6 分流：直接调用 /cc-code:agent-uiux 自动开工（重生成主题 
 
 ## 八、越权红线
 
-角色权限唯一出处 = `.cc_code/active/Agent.md` §三，此处只列本命令直接相关的几行。
+角色权限唯一出处 = `.cc-code/active/Agent.md` §三，此处只列本命令直接相关的几行。
 
 | 谁 | 可落盘 | 禁止 |
 | :--- | :--- | :--- |
-| `uiux` agent | `active/ux.md`（布局段）、`active/design.md`、`.cc_code/design/` 下的方向卡 / 样板板 / 截图 | 不写项目代码；不改 `prd.md` / `project.md`；不写 `gates.md`；不自行豁免规则 |
-| `qa` agent | `.cc_code/docs/qa/` 下的现状体检报告与截图 | 不出 PASS / FAIL；不改 `design.md`；不自定审美 |
+| `uiux` agent | `active/ux.md`（布局段）、`active/design.md`、`.cc-code/design/` 下的方向卡 / 样板板 / 截图 | 不写项目代码；不改 `prd.md` / `project.md`；不写 `gates.md`；不自行豁免规则 |
 | `pm` / `architect` | 不在本命令出场；模式二发现流转 / 接口问题由主控转派 | — |
-| 主控（编排器） | 仅 `active/status.md`（「风格：」行与坐标） | ⛔ 不写 `design.md` / `.cc_code/design/` / `gates.md`；⛔ 不做任何 git / 版本库操作；⛔ 不替主人选方向 |
+| 主控（编排器） | 仅 `active/status.md`（「风格：」行与坐标） | ⛔ 不写 `design.md` / `.cc-code/design/` / `gates.md`；⛔ 不做任何 git / 版本库操作；⛔ 不替主人选方向 |
 
 ## 九、关键约束速查
 
@@ -236,7 +229,7 @@ Step 6 分流：直接调用 /cc-code:agent-uiux 自动开工（重生成主题 
 | 两种模式 | 由 `status.md`「风格：」决定（对应 `design.md` §0）；模式一 → `agent-mvp`，模式二 → `agent-uiux` |
 | 主风格 skill | 全项目只 1 个；冲突一律以 `ui-gates.md` 为准 |
 | 轮次 | 同方向 ≤3 轮；换方向 1 次、重计 3 轮；再不定停机交人 |
-| 样板板 | 静态页、不上线、`.cc_code/design/`、五块内容齐全 |
+| 样板板 | 静态页、不上线、`.cc-code/design/`、五块内容齐全 |
 | 自检 | 锁定前由 uiux 做完，阻断项全过才交主人看；修复轮 ≤3 轮，超限交回问主人，⛔ 带瑕疵锁定 |
 | 落盘状态 | 模式一锁定 = 已锁定；模式二定了 = 改版待实现；两者都写日期 / 范围 |
 | 版本库 | 本命令 ⛔ 不跑任何 git 命令 |
@@ -250,15 +243,15 @@ plan-mvp / plan-feature                        cc-code 主线
 ──────────────────────                        ──────────────────
 uiux 落 ux.md（形态 / 页面 / 原型）                 /cc-code:plan-uiux（本命令）
         │                                       ├─ 模式一 定风格 → design.md 已锁定
-        ▼                                       │        └─► agent-mvp（视觉地基 → 开发 → 四层验收）
+        ▼                                       │        └─► agent-mvp（视觉地基 → dev 一次完整实现）
 /cc-code:plan-uiux ────────────────────────────┤
         │                                       └─ 模式二 改版 → design.md 改版待实现
-        ▼                                                └─► agent-uiux（主题重生成 → 回归 → 冻基线）
-design.md + .cc_code/design/
+        ▼                                                └─► agent-uiux（dev 一次完整实现）
+design.md + .cc-code/design/
 ```
 
 > `status.md`「风格：」= 已定未实现 时，⛔ 不再跑本命令，直接 `/cc-code:agent-uiux`。功能与长相都要改时拆两次：先 `agent-uiux`，再 `agent-feature`。
 
 ## 十一、触发后首步动作
 
-⭐ **第一个动作：`Read` `.cc_code/active/status.md`（只看「风格：」行与当前坐标），然后按第二节分流派 `uiux` 或 `qa`。** ⛔ 主控不先读 `ux.md` / `design.md` / `project.md` 内容、不先做任何设计判断。
+⭐ **第一个动作：`Read` `.cc-code/active/status.md`（只看「风格：」行与当前坐标），然后按第二节分流派 `uiux`。** ⛔ 主控不先读 `ux.md` / `design.md` / `project.md` 内容、不先做任何设计判断。

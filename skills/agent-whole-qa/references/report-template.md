@@ -1,6 +1,6 @@
 # 报告模板
 
-> 被 `agent-whole-qa` 的 ❸ 阶段引用。落盘 `.cc_code/docs/qa/<YYYY-MM-DD>-round-N.md`（温数据，完整版）；
+> 被 `agent-whole-qa` 的 ❸ 阶段引用。落盘 `.cc-code/docs/qa/<YYYY-MM-DD>-round-N.md`（温数据，完整版）；
 > `gates.md` 就地更新 §一 + §二 全矩阵（A / U / V 三段逐行）+ §三~§六（热数据保持精简）；完整证据留在本报告。
 
 ---

@@ -20,8 +20,8 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TEMPLATES="$PLUGIN_ROOT/templates"
-TARGET="$PROJECT_ROOT/.cc_code"
-STAMP="$TARGET/.cc_code_version"
+TARGET="$PROJECT_ROOT/.cc-code"
+STAMP="$TARGET/.cc-code_version"
 PLUGIN_VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
                   "$PLUGIN_ROOT/.claude-plugin/plugin.json" | head -1)"
 PLUGIN_VERSION="${PLUGIN_VERSION:-unknown}"
@@ -68,8 +68,8 @@ ensure_bugs() {
 
 # ══════════════════════════════════════════════════════════════════════════
 # 设计目录与截图基线目录（1.11.0 新增）—— 前端视觉链的落盘锚
-#   .cc_code/design/                 方向卡、风格样板板与其截图（uiux 写，入 git）
-#   .cc_code/test/visual/baseline/   截图基线（qa 独占写，入 git）
+#   .cc-code/design/                 方向卡、风格样板板与其截图（uiux 写，入 git）
+#   .cc-code/test/visual/baseline/   截图基线（qa 独占写，入 git）
 # 只建目录、绝不动内容；两处都必须入库，忽略口径见 update_gitignore()。
 # ══════════════════════════════════════════════════════════════════════════
 ensure_design_dirs() {
@@ -78,7 +78,7 @@ ensure_design_dirs() {
     [ -d "$d" ] || { mkdir -p "$d"; made=1; }
   done
   [ "$made" -eq 1 ] && \
-    log "已建设计目录 .cc_code/design/ 与截图基线目录 .cc_code/test/visual/baseline/（两者都入 git）"
+    log "已建设计目录 .cc-code/design/ 与截图基线目录 .cc-code/test/visual/baseline/（两者都入 git）"
   return 0
 }
 
@@ -95,7 +95,7 @@ has_frontend() {
     return 0
   fi
   hit="$(find "$PROJECT_ROOT" -maxdepth 3 \
-       \( -name node_modules -o -name .git -o -name .cc_code -o -name dist -o -name build -o -name .next \) -prune -o \
+       \( -name node_modules -o -name .git -o -name .cc-code -o -name dist -o -name build -o -name .next \) -prune -o \
        -type f \( -name '*.tsx' -o -name '*.jsx' -o -name '*.vue' -o -name '*.svelte' -o -name '*.wxml' \) \
        -print -quit 2>/dev/null || true)"
   [ -n "$hit" ]
@@ -109,7 +109,7 @@ refresh_handbook() {
   if [ -f "$TEMPLATES/cc-code-README.md" ]; then
     sed "s/（cc-code [0-9][0-9.]*）/（cc-code ${PLUGIN_VERSION}）/" \
       "$TEMPLATES/cc-code-README.md" > "$TARGET/README.md"
-    log "已刷新 .cc_code/README.md 使用手册（当前版本 ${PLUGIN_VERSION}）"
+    log "已刷新 .cc-code/README.md 使用手册（当前版本 ${PLUGIN_VERSION}）"
   fi
   # 设计目录与截图基线目录就位（1.11.0）
   ensure_design_dirs
@@ -124,7 +124,7 @@ refresh_handbook() {
 }
 
 # ══════════════════════════════════════════════════════════════════════════
-# 经验库骨架（1.10.0 新增）—— 项目级 .cc_code/references/ 与个人级 ~/.cc-code/lessons/
+# 经验库骨架（1.10.0 新增）—— 项目级 .cc-code/references/ 与个人级 ~/.cc-code/lessons/
 # 同一套结构：INDEX.md + archive/ + log/（采纳日志 adoption.md、活跃日日志 active-days.md）。
 #   项目库另有 log/processed.md（curator 处理日志）、log/started（curator 开工时间戳，
 #   Stop hook 保底比的就是它的修改时间）与 log/reminded（Stop hook 的「已提醒」记号，
@@ -164,7 +164,7 @@ ensure_experience_libs() {
 # 合并两类条目（幂等：已有的不重复加，其余设置一个字不动、顺序保留）：
 #   permissions.additionalDirectories  $HOME/.cc-code（展开后的绝对路径，不依赖 ~ 展开）
 #   permissions.allow                  Read/Edit(~/.cc-code/**)          个人库、团队库读写（Edit 覆盖所有写文件工具）
-#                                      Edit(/.cc_code/references/**)     项目库（整份重写 INDEX、归档移除一条）
+#                                      Edit(/.cc-code/references/**)     项目库（整份重写 INDEX、归档移除一条）
 #                                      Bash(printf *)                    curator 末尾追加；>> 目标另按上面的 Edit 规则检查
 #                                      Bash(git clone --depth 1 *)       团队库克隆（先 cd 进团队目录再执行）
 #                                      Bash(git pull --ff-only)          团队库快进拉取（先 cd 进该库再执行，精确匹配）
@@ -175,7 +175,7 @@ ensure_experience_libs() {
 # 现有文件不是合法 JSON 对象 → 不碰，只告警。
 # ══════════════════════════════════════════════════════════════════════════
 PERM_DIRS_JSON="[\"${HOME}/.cc-code\"]"
-PERM_ALLOW_JSON='["Read(~/.cc-code/**)","Edit(~/.cc-code/**)","Edit(/.cc_code/references/**)","Bash(printf *)","Bash(git clone --depth 1 *)","Bash(git pull --ff-only)"]'
+PERM_ALLOW_JSON='["Read(~/.cc-code/**)","Edit(~/.cc-code/**)","Edit(/.cc-code/references/**)","Bash(printf *)","Bash(git clone --depth 1 *)","Bash(git pull --ff-only)"]'
 
 merge_settings_json() {   # $1=现有文件 $2=输出文件；0=已写出 1=文件非法 2=无可用工具
   local src="$1" out="$2"
@@ -223,7 +223,7 @@ ensure_experience_perms() {
     "allow": [
       "Read(~/.cc-code/**)",
       "Edit(~/.cc-code/**)",
-      "Edit(/.cc_code/references/**)",
+      "Edit(/.cc-code/references/**)",
       "Bash(printf *)",
       "Bash(git clone --depth 1 *)",
       "Bash(git pull --ff-only)"
@@ -244,7 +244,7 @@ JSONEOF
       [ -e "$snap" ] && snap="$snap.$(date +%H%M%S)"
       cp "$file" "$snap"
       cp "$tmp" "$file"
-      log "已合并经验库权限进 .claude/settings.local.json（原文件快照 → ${snap#"$PROJECT_ROOT"/.cc_code/}）"
+      log "已合并经验库权限进 .claude/settings.local.json（原文件快照 → ${snap#"$PROJECT_ROOT"/.cc-code/}）"
     fi
   elif [ "$rc" -eq 2 ]; then
     warn "无 jq 也无 python3，未改 .claude/settings.local.json。请手动加入："
@@ -268,7 +268,7 @@ is_git_tracked() {
 is_referenced() {
   local base="$1"
   grep -rlF "$base" "$PROJECT_ROOT" \
-    --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.cc_code \
+    --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.cc-code \
     --exclude-dir=dist --exclude-dir=build --exclude-dir=.next \
     --exclude-dir=venv --exclude-dir=.venv --exclude-dir=__pycache__ \
     --include='package.json' --include='*.json' --include='*.yml' --include='*.yaml' \
@@ -329,10 +329,10 @@ migrate_scattered() {
     ext="${base##*.}"
     verdict="$(decide "$base" "$ext")"
     case "$verdict" in
-      REPORTS) dest="$REPORTS/$base";     rel=".cc_code/backup/$YM/reports/$base" ;;
-      DOCS)    dest="$DOCS/$base";        rel=".cc_code/docs/$base" ;;
-      IMAGES)  dest="$IMAGES/$base";      rel=".cc_code/images/$base" ;;
-      SCRIPTS) dest="$SCRIPTS_DIR/$base"; rel=".cc_code/scripts/$base" ;;
+      REPORTS) dest="$REPORTS/$base";     rel=".cc-code/backup/$YM/reports/$base" ;;
+      DOCS)    dest="$DOCS/$base";        rel=".cc-code/docs/$base" ;;
+      IMAGES)  dest="$IMAGES/$base";      rel=".cc-code/images/$base" ;;
+      SCRIPTS) dest="$SCRIPTS_DIR/$base"; rel=".cc-code/scripts/$base" ;;
       REVIEW)
         review=$((review + 1))
         review_rows+="| \`$base\` | 未匹配任何迁移规则 | **原地保留**，请人工判断 |"$'\n'
@@ -388,34 +388,34 @@ update_gitignore() {
       echo ""
       echo "# cc-code 本机专属（权限含本机路径 / hook 用时间戳），不入库"
       echo ".claude/settings.local.json"
-      echo ".cc_code/references/log/started"
-      echo ".cc_code/references/log/reminded"
+      echo ".cc-code/references/log/started"
+      echo ".cc-code/references/log/reminded"
     } >> "$GI"
     log "已追加本机专属文件到 .gitignore"
   fi
-  if ! grep -qF '.cc_code/backup/' "$GI"; then
+  if ! grep -qF '.cc-code/backup/' "$GI"; then
     {
       echo ""
       echo "# cc-code 冷归档（过程报告 / 历史快照）不入库"
-      echo ".cc_code/backup/"
+      echo ".cc-code/backup/"
       echo ""
-      echo "# ⛔ 注意：.cc_code/test/ 是测试代码（源码，必须入库），绝不可 ignore"
+      echo "# ⛔ 注意：.cc-code/test/ 是测试代码（源码，必须入库），绝不可 ignore"
       echo "#    被 ignore → codegraph 不索引 → affected 精准回归永久失效"
     } >> "$GI"
-    log "已追加 .cc_code/backup/ 到 .gitignore"
+    log "已追加 .cc-code/backup/ 到 .gitignore"
   fi
   # 1.11.0：只忽略临时产物子目录；设计目录与视觉基线必须入库。
   # ⛔ 不许用 *.png / screenshots/ 这类全局通配 ignore 截图 —— 基线会一起消失。
-  if ! grep -qF '.cc_code/docs/qa/artifacts/' "$GI"; then
+  if ! grep -qF '.cc-code/docs/qa/artifacts/' "$GI"; then
     {
       echo ""
       echo "# cc-code 临时产物（只忽略临时子目录，⛔ 不许用 *.png / screenshots/ 全局通配）"
-      echo ".cc_code/docs/qa/artifacts/"
+      echo ".cc-code/docs/qa/artifacts/"
       echo "coverage/"
       echo "test-results/"
       echo ""
-      echo "# ⛔ 必须入库：.cc_code/design/（方向卡、风格样板板与截图）"
-      echo "# ⛔ 必须入库：.cc_code/test/visual/ 与 baseline/（视觉测试与截图基线）"
+      echo "# ⛔ 必须入库：.cc-code/design/（方向卡、风格样板板与截图）"
+      echo "# ⛔ 必须入库：.cc-code/test/visual/ 与 baseline/（视觉测试与截图基线）"
       echo "#    基线被 ignore → 视觉回归与主题漂移校验永久失效"
     } >> "$GI"
     log "已追加临时产物忽略规则（设计目录与截图基线仍入库）"
@@ -460,7 +460,7 @@ ensure_codegraph() {
   mkdir -p "$TARGET/backup"
   local CG_LOG="$TARGET/backup/codegraph-init.log"
   if nohup codegraph init "$PROJECT_ROOT" >"$CG_LOG" 2>&1 & then
-    log "codegraph 代码索引已在后台建立（日志 .cc_code/backup/codegraph-init.log）"
+    log "codegraph 代码索引已在后台建立（日志 .cc-code/backup/codegraph-init.log）"
   else
     warn "codegraph 索引建立失败，增量半径 / 冗余检测 / 精准回归降级（不影响主流程）"
   fi
@@ -495,7 +495,7 @@ archive_legacy() {
   mkdir -p "$SNAP"
   SNAP_DIR="$SNAP"   # 供 refresh_spec_files 复用同一个快照目录
 
-  # active/ 全量 + .cc_code 根层散落 md（规范外冗余的主要藏身处）
+  # active/ 全量 + .cc-code 根层散落 md（规范外冗余的主要藏身处）
   [ -d "$TARGET/active" ] && cp -R "$TARGET/active" "$SNAP/active"
   shopt -s nullglob
   for f in "$TARGET"/*.md; do cp "$f" "$SNAP/"; done
@@ -584,7 +584,7 @@ audit_layout() {
     fi
   done
 
-  # ② .cc_code 根层散落 md = 位置偏离
+  # ② .cc-code 根层散落 md = 位置偏离
   shopt -s nullglob
   for f in "$TARGET"/*.md; do
     base="$(basename "$f")"
@@ -656,7 +656,7 @@ audit_layout() {
 # ══════════════════════════════════════════════════════════════════════════
 # 升级 D5 —— 冗余归位（AI 校验门通过后才调用）
 # ⛔ 零 rm：mv 进 backup/YYYY-MM/superseded/，原位清空但内容永存
-# 用法: relocate_superseded <相对 .cc_code 的路径> [更多...]
+# 用法: relocate_superseded <相对 .cc-code 的路径> [更多...]
 # ══════════════════════════════════════════════════════════════════════════
 relocate_superseded() {
   local YM SUP rel src dest moved=0
@@ -705,7 +705,7 @@ case "$SUBCMD" in
     chmod +x "$CODEX_DIR/hooks/gate.sh"
     # ③ 角色沙箱: 6 个 custom agent（生成物, 唯一源 agents/*.md）
     #    先清旧: 目标里带 AUTO-GENERATED 头、但插件源已不存在的 toml（如 1.8.0 删掉的旧综合规划角色）
-    #    ⛔ 零 rm —— mv 进 backup/YYYY-MM/superseded/（无 .cc_code 时退到 .codex/agents.stale/）
+    #    ⛔ 零 rm —— mv 进 backup/YYYY-MM/superseded/（无 .cc-code 时退到 .codex/agents.stale/）
     STALE_DIR="$TARGET/backup/$(date +%Y-%m)/superseded"
     [ -d "$TARGET" ] || STALE_DIR="$CODEX_DIR/agents.stale"
     for old in "$CODEX_DIR"/agents/*.toml; do
@@ -723,15 +723,15 @@ case "$SUBCMD" in
     log "  .codex/agents/*.toml（pm/architect/dev/qa/uiux/curator 角色沙箱）"
     log "  命令闸门 skills/*/agents/openai.yaml（16 个命令，含新命令 agent-uiux）随插件分发，本命令只落角色沙箱与 hooks"
     warn "codex 首次运行会对 gate.sh 要求信任审查 —— /hooks 里 trust 一次即生效。"
-    warn "plan 模式用法: touch .cc_code/.runtime/plan-lock 开启; 出关向主人确认后 rm。"
+    warn "plan 模式用法: touch .cc-code/.runtime/plan-lock 开启; 出关向主人确认后 rm。"
     exit 0 ;;
   --relocate)
-    [ -d "$TARGET" ] || { warn "无 .cc_code/，无处归位"; exit 1; }
+    [ -d "$TARGET" ] || { warn "无 .cc-code/，无处归位"; exit 1; }
     [ "$#" -gt 0 ]   || { warn "用法: init.sh --relocate <相对路径...>"; exit 1; }
     relocate_superseded "$@"
     exit 0 ;;
   --stamp)
-    [ -d "$TARGET" ] || { warn "无 .cc_code/，无处盖戳"; exit 1; }
+    [ -d "$TARGET" ] || { warn "无 .cc-code/，无处盖戳"; exit 1; }
     stamp_version
     exit 0 ;;
 esac
@@ -787,7 +787,7 @@ if [ -f "$TARGET/active/Agent.md" ]; then
   exit 0
 fi
 
-log "在 $PROJECT_ROOT 创建 .cc_code/ 目录树..."
+log "在 $PROJECT_ROOT 创建 .cc-code/ 目录树..."
 mkdir -p "$TARGET/active" "$TARGET/backup" "$TARGET/backup/retired" "$TARGET/docs/qa" \
          "$TARGET/images" "$TARGET/scripts" "$TARGET/references" "$TARGET/test" \
          "$TARGET/design" "$TARGET/test/visual/baseline"
@@ -820,7 +820,7 @@ YM="$(date +%Y-%m)"
 if [ -f "$LEGACY_CLAUDE" ]; then
   mkdir -p "$TARGET/backup/$YM"
   cp "$LEGACY_CLAUDE" "$TARGET/backup/$YM/CLAUDE.md.legacy"
-  warn "检测到旧 CLAUDE.md，已备份至 .cc_code/backup/$YM/CLAUDE.md.legacy"
+  warn "检测到旧 CLAUDE.md，已备份至 .cc-code/backup/$YM/CLAUDE.md.legacy"
   warn "→ 主控须按 /cc-code:init 第 2A 步对该 legacy 做原文分拣，再派各文件写者落盘。"
 fi
 cp "$TEMPLATES/CLAUDE.md" "$LEGACY_CLAUDE"
