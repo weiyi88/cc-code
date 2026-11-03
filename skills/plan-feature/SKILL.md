@@ -42,14 +42,14 @@ pm / uiux / architect 每轮只交回**一个**模糊点或**一条**冲突；�
 ⛔ 禁止把所有产出一股脑写进 `active/prd.md`。必须按内容性质路由到对应层的文件，**一层一文件一个 agent**（见「五、落盘路由表」）。
 
 ```
-⛔ active/gates.md、active/bugs.md —— qa 唯一域，本命令绝不写
+⛔ active/gates.md、active/bugs.md —— 本命令绝不写
 ⛔ src/ 与测试目录                  —— dev 唯一域，本命令绝不写
 ⛔ active/Agent.md                  —— 插件规范文件（唯一写者 = init 脚本），本命令一个字不许动
 ⛔ active/design.md 已锁定后         —— 只能经 /cc-code:plan-uiux（模式二）改；本命令只在免门档补 §十 构图
 ✅ active/status.md                 —— 主控唯一落盘动作（坐标 / 卡点 / 下一步 / 「风格：」行）
 
 每个 active 文件只有一个写者：pm → prd；uiux → ux / design；
-architect → project / data / api；qa → gates / bugs；dev → src；
+architect → project / data / api；dev → src；
 curator → references/（经验库）。任何阶段无例外：
 主控绝不自己 Write / Edit 这些文件（含「顺手补一行」「体检后补救」「落到实际文件」），
 要改一律派对应写者 agent。
@@ -123,12 +123,6 @@ Step9 落盘（同一解锁窗口内按序）：
   │     若有冲突回流产生的修订摘要 → 先续接 pm 落 prd、再续接 uiux 落 ux
   │     再续接 architect 落盘：project / data / api（含 §九 泳道）
   │
-Step9.5 ⭐ 开工前断言体检（主人还在场，问题在这里问完；编排单一出处 = `active/Agent.md` §五「开工前断言体检」，
-  │      判据单一出处 = `agents/qa.md`「开工前断言体检（plan 收尾，只读）」，本命令不复述）
-  │     派 qa（全新上下文，只读）：读本次 F-n 落盘的 prd / ux / design / api / data ＋ 主人原话
-  │     ├─ 有缺口 → 逐条原样问主人（带推荐答案；主人说「都按推荐」一次收齐）
-  │     │           → 按归属续接原写者就地改（prd → pm、ux / design → uiux、L3 → architect）→ 再派 qa 复检
-  │     └─ 通过 ↓（⛔ 没通过不许开工）
 Step10 主控更新 status.md（下一步 = 「F-n 已规划未开发」，agent-feature 只认这一态）
   │      → 直接调用 /cc-code:agent-feature 自动开工（⛔ 不再停下等主人敲命令；入口检查不过它会自己拒跑；
   │        运行中零提问，规格缺口挂起、结尾一次交人，规则见 `../cc-code/references/dev-qa-loop.md` §九）
@@ -289,7 +283,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | **L3** | `active/project.md` | architect | 架构决策 · 技术选型 · 目录 · §一.1 家族 · §六 视觉检查基建 · §九 增量泳道行（拆得出互不相干的泳道才写本 F 号的行，同批清掉已交付 F 号的旧行；拆不开不拆） | 需求、线框、视觉审美值、**增量章节** |
 | **L3** | `active/data.md` | architect | 数据契约（改写该 interface / 该表小节） | 需求、线框、**增量章节** |
 | **L3** | `active/api.md` | architect | method / path / 入参 / 出参 / 错误码（改写该 path 小节） | 需求、线框、验收断言、**增量章节** |
-| L0 | `active/status.md` | 主控 | 坐标 + 下一步（**点名 F-n + 新断言号**；pm 落盘后写「需求已落盘，技术待规划」，architect 落盘后才改「已规划未开发」，agent-feature 的增量定位只认后者）·「风格：」行仅在出现未锁 / 无前端时按现状写 | 里程碑（落 `backup/milestone-log.md`，qa PASS 后才写） |
+| L0 | `active/status.md` | 主控 | 坐标 + 下一步（**点名 F-n + 新断言号**；pm 落盘后写「需求已落盘，技术待规划」，architect 落盘后才改「已规划未开发」，agent-feature 的增量定位只认后者）·「风格：」行仅在出现未锁 / 无前端时按现状写 | 里程碑（落 `backup/milestone-log.md`，agent-feature 完成后才写） |
 | `backup/change-log.md` | — | 各落盘 agent 各追加自己那批的行 | F 号 / 日期 / 层 / 文件 / 模块 / 改了什么 / 裁决 / 详情 | 改写已有行 |
 
 > 其余文件（`Agent.md`、`gates.md`、`bugs.md`、`src/`、测试目录）本命令一概不碰，归属见 `Agent.md` §二。
@@ -328,7 +322,6 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | 首派 architect | `active/status.md`、`active/prd.md`、`active/ux.md`、`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`（三处经验索引，不存在则跳过）、代码索引与代码（⛔ 不读 `design.md`） | 每个需求点的代码现状、爆炸半径、目录对账、测试影响；契约漂移与契约冲突一次一条交回；需求写不通就交回业务语言冲突；通顺后交回待落盘摘要（差异表技术列 + 技术方案要点） |
 | 续接 architect | 同上 | 下一个问题 / 冲突；或「技术方案已通顺 + 待落盘摘要」 |
 | architect 落盘 | 同上 | 落盘 project.md、data.md、api.md（就地改写，含 §九 泳道；采纳的跨项目经验写进 project.md §五 特殊约束；追加 change-log），回报落盘清单与「采纳经验」一行 |
-| qa 断言体检（Step9.5） | `active/prd.md`、`active/ux.md`、`active/design.md`、`active/api.md`、`active/data.md`（只读本次 F-n 命中部分）＋ 主人原话（新需求原文） | 「体检通过」；或缺口清单（每条一句业务语言问题 + 推荐答案 + 归哪个文件、哪个写者改）。判据见 `agents/qa.md`「开工前断言体检」；⛔ 不写 `gates.md` |
 
 > 经验的读法、转写、「采纳经验」行格式与优先级单一出处 = `active/Agent.md` §四第 7 条，本命令不复述。architect 落盘完成后，主控后台派一次 curator 记采纳（派发方式见 `Agent.md` §五「派 curator」）。
 
@@ -374,18 +367,17 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | 规范唯一源 = 插件 | 项目 `.cc-code` 形态不作依据；落后即提醒主人自己重跑 `/cc-code:init`，⛔ 主控不代跑 init、不改任何 active 文件 |
 | 视觉门两端同源 | 按 `status.md`「风格：」行判（缺失时回退看 `design.md` §0）：本次涉及页面且 `未锁`（无豁免）→ 停，先走 `plan-uiux`；`已定未实现` → 停，先走 `agent-uiux`；`已锁` → 放行；纯后端 → 放行并标视觉不适用；老项目冷启动豁免由执行器发放、只用一次 |
 | 新页版式两档 | 只用已锁数值 / 组件 / 已知构图 → 免门档登记；引入新数值 / 组件 / 母题 → 回门档转 `plan-uiux` |
-| 单写者无例外 | prd = pm；ux / design = uiux；project/data/api = architect；gates/bugs = qa；src = dev；references = curator；主控只写 status.md（+ backup/retired/status.md、milestone-log / change-log 追加） |
+| 单写者无例外 | prd = pm；ux / design = uiux；project/data/api = architect；src = dev；references = curator；主控只写 status.md（+ backup/retired/status.md、milestone-log / change-log 追加） |
 | codegraph 只校准 L3 | 只由 architect 用；永不生成 L1/L2/L4 |
 | 契约漂移禁沉默 | 逐条二选一 |
 | ⛔ 禁批量决策清单 | 一次一个模糊点 / 一条冲突 |
 | 冲突未裁决完禁出关 | 硬门控 |
-| 断言体检不过禁开工 | Step9.5 qa 只读体检；缺口在主人在场时问完，执行命令运行中零提问（编排见 `active/Agent.md` §五「开工前断言体检」） |
 | ⛔ 禁塞单一文件 | 按层路由，一层一文件一个 agent |
 | ⛔ 禁追加增量章节 | 就地收敛改写对应小节；过程不落盘；`change-log` 每批 1 行留痕 |
 | 规划模式内只问答 | 一切写盘等 ExitPlanMode 之后 |
 | 角色权限 / 就地更新规则 | 单一出处 = `active/Agent.md` §三 / §四第 5 条，本命令不复述 |
 | 对主人说话 | 规则单一出处 = `active/Agent.md` §四第 6 条，本命令不复述 |
-| 不找 bug | bug 是 qa 职责 |
+| 不找 bug | bug 走 `plan-debug` / `agent-debug`（暂缓，主人显式调用） |
 | 不写代码 | 代码是 dev 职责 |
 
 ---
@@ -397,16 +389,15 @@ plan-feature（规划支线）                  cc-code 主线
 ──────────────────────                  ──────────────────────
 进入规划模式                               /cc-code:plan-mvp（0→1 规划）
 体检                                      /cc-code:agent-mvp（0→1 执行）
-pm 问答 + 三态 + 冲突裁决                    ├─ dev（编码）
-  ─► 主人批准【需求与原型】                    └─ qa（验收 → gates.md）
-uiux 问答 + 视觉门 + 两档判档                   → agent-whole-qa（收口全量验收）
+pm 问答 + 三态 + 冲突裁决                    └─ dev 一次完整实现
+  ─► 主人批准【需求与原型】
+uiux 问答 + 视觉门 + 两档判档
 pm 落 prd、uiux 落 ux / design 构图
 architect 侦察 + 问答
   ─► 主人批准【技术方案】
 architect 落 L3
-qa 断言体检（缺口当场问完）
 status.md 点名 F-n + 断言 ────────────►  /cc-code:agent-feature（增量执行：
-                                          增量定位 → dev → qa，精准回归；运行中零提问）
+                                          增量定位 → dev 一次完整实现；运行中零提问）
 ```
 
 > 已锁风格但还没实现（`status.md`「风格：」= 已定未实现）时，先走 `/cc-code:agent-uiux`；本次要新页且回门档 → 先走 `/cc-code:plan-uiux`（模式二）。
@@ -417,4 +408,4 @@ status.md 点名 F-n + 断言 ────────────►  /cc-code:
 
 ⭐ **第一个动作：call `EnterPlanMode` 工具。不许先做任何其他事。**
 
-进入规划模式后，按 Step0.5 → Step10 执行（Step9.5 断言体检不可跳过）。
+进入规划模式后，按 Step0.5 → Step10 执行。

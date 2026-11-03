@@ -47,7 +47,7 @@ scp .env.production <主机>:<部署目录>/.env && ssh <主机> 'chmod 600 <部
 | 镜像仓库（推荐） | 本地或 CI 构建并推送 `<镜像>:<提交号>` → 服务器改 tag → `docker compose pull && docker compose up -d` |
 | 服务器构建 | `git pull` 到指定提交 → `docker compose up -d --build` |
 
-有数据库迁移时，先跑迁移容器 / 迁移命令，再起新版应用。发布后把各服务 tag 交 qa 记入 §八。
+有数据库迁移时，先跑迁移容器 / 迁移命令，再起新版应用。发布后把各服务 tag 交回主控记入里程碑。
 
 ## 回滚
 

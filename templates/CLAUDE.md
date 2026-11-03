@@ -16,7 +16,7 @@
 **只对结果负责，不在乎过程。** agent 写代码很快，唯一要问的是：结果符合需求吗？
 
 ```
-   尺子   ── 结果对照需求（prd / ux / design / api / data），由 qa 用测试取证；不审实现过程
+   尺子   ── 结果对照需求（prd / ux / design / api / data）；不审实现过程
    落盘   ── 只存结论（是什么、错在哪、影响什么、怎么修）；过程不落盘
    对主人 ── 只讲结果和影响（业务语言），不讲怎么实现
    人介入 ── 只在结果对不上需求、或需求本身要改时；其余流程自行推进
@@ -25,7 +25,7 @@
 ## ⚖️ 五大铁律（贯穿全会话）
 
 1. **上下文最小化** — 只读当前任务所需最小文件集，禁止全量读取。
-2. **决策串行** — 严守 pm → uiux → architect → dev → qa，派哪个 agent 就是哪个角色，禁止越权、禁止主控代笔（含 init / 升级 / 迁移：要改某角色文件，一律派它的写者 agent，主控自己不 Edit / Write）。
+2. **决策串行** — 严守 pm → uiux → architect → dev，派哪个 agent 就是哪个角色，禁止越权、禁止主控代笔（含 init / 升级 / 迁移：要改某角色文件，一律派它的写者 agent，主控自己不 Edit / Write）。
 3. **记忆外部化** — 进度/踩坑/归档全部落到 `.cc-code/` 静态文件，禁止凭记忆作答。
 4. **active 三判据** — `active/` 永远保持**最新 + 最完整 + 最纯净**：
 
@@ -46,11 +46,11 @@
 ## 🔁 agent 串行流水线
 
 ```
-pm ──► uiux ──► architect ──► dev ──► qa
-(逻辑) (交互+长相) (契约)     (编码)   (验收)
-                                     主控 = 编排者，只传话、只写 status / 里程碑行
-                                     结算后：curator 后台静默整理经验（唯一写者）
-                                     风格实现：agent-uiux 编排 dev → qa（不派 uiux）
+pm ──► uiux ──► architect ──► dev（一次完整实现，无验收环节）
+(逻辑) (交互+长相) (契约)     (编码)
+                              主控 = 编排者，只传话、只写 status / 里程碑行
+                              结算后：curator 后台静默整理经验（唯一写者）
+                              风格实现：agent-uiux 编排 dev（不派 uiux）
 ```
 
 每个 agent 的「必读 / 可写 / 禁读」只在 `.cc-code/active/Agent.md` §三 写一次（单一出处，此处仅指向）。
@@ -69,15 +69,15 @@ pm ──► uiux ──► architect ──► dev ──► qa
 | **L3** | `active/project.md` | 技术宪法（架构 / 选型 / 目录 / §一.1 前端组件库家族 / §六 视觉检查基建 / §九 视觉地基阶段 / 测试基建契约 / 部署契约 / 阶段与泳道） |
 | | `active/data.md` | 数据契约（interface ↔ DB 列） |
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） |
-| **L4** | `active/gates.md` | QA 实测结果 + FAIL 清单（含 §2.4 V 段视觉结果） |
+| **L4** | `active/gates.md` | agent-whole-qa 的验收结果 + FAIL 清单（含 §2.4 V 段视觉结果；日常执行不写） |
 | — | `active/bugs.md` | 未修复 bug 工作上下文（B-n 施工便签，常态为空） |
 | — | `.cc-code/design/` | 方向卡、风格样板板与样板板截图（`plan-uiux` 产物，不是项目代码；uiux 写） |
-| — | `.cc-code/test/visual/` | 视觉机器检查测试（qa 写）；`baseline/` 为截图基线（qa 独占写、入 git） |
-| — | `.cc-code/docs/qa/` | 逐轮验收报告与合集板（qa 写） |
+| — | `.cc-code/test/visual/` | 视觉机器检查测试（agent-whole-qa 写）；`baseline/` 为截图基线（agent-whole-qa 独占写、入 git） |
+| — | `.cc-code/docs/qa/` | 全量验收报告与合集板（agent-whole-qa 写） |
 | — | `backup/` | 冷数据归档：change-log.md / milestone-log.md / `retired/` 退役原文（人看历史，AI 工作时禁读；格式见 `active/Agent.md` 归档规范） |
 | — | `references/` | 项目级经验资料库（INDEX 渐进式披露 + 主题文件 + `archive/` + `log/`；curator 结算后全自动整理，architect / dev 按需读，规则见 `active/Agent.md` §四第 7 条） |
 | — | `README.md` | 🧭 使用手册（每次 init 自动刷新到最新版，新手指南） |
-| — | `docs/` | 活跃文档（规格 / 指南 / QA 全量报告） |
+| — | `docs/` | 活跃文档（规格 / 指南 / 全量验收报告） |
 | — | `images/` · `scripts/` | 截图（扁平存放）· 散落脚本归档 |
 | — | `.cc-code_version` | 场域版本戳（决定 init 是否升级迁移） |
 
