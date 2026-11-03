@@ -1,5 +1,7 @@
 # 🐛 未修复 bug 工作上下文 (bugs.md)
 
+> ⚠️ **暂缓：bug 链待重设计，当前无写者。** 日常交付问题走 `/cc-code:check-fix`。
+
 > **施工便签** · 写者与流程见 `Agent.md` §三 qa 卡片（本文件不复述）。`/cc-code:plan-debug` 自动整理（复现成功即写，不等批准），`/cc-code:agent-debug` 只接 状态 = 待修复 的条目，修复通过后条目原文搬进 `backup/retired/bugs.md`。
 > **本文件只装「正在处理的 bug 的工作上下文」**：现象 / 复现 / 期望出处 / 日志证据 / 需加探针 / 根因 / 爆炸半径 / 方案（修法）。其中 现象 / 根因 / 爆炸半径 / 方案（修法）/ 状态 与 `plan-debug` 的四段告知一一对应——四段告知本体不落盘，只有结论落进这些字段。
 > ⛔ 不装：验收结果（→ `gates.md`）、需求与交互断言（→ `prd.md` / `ux.md`）、视觉数值与规则（→ `design.md` / 插件 `ui-gates.md`，本文件只引用编号）、已修复的 bug（→ `backup/retired/bugs.md`）。

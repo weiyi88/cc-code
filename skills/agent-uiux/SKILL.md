@@ -96,13 +96,15 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
  ① 主控追加 backup/milestone-log.md 一行
     ▼
  ② 主控更新 status.md：「风格：」已定未实现 → 已锁；下一步清空本改版指向
+      「开发」行写成「完成 · 改版 · <日期>」（「检测」行不动——由脚本 verify
+      与 /cc-code:check-fix 决定，代码一变自然过期）
       ⛔ 本命令不改 design.md §0（uiux 唯一写者，且 uiux 不出场）
       主控在下一步留一句「design.md §0 待 uiux 下次出场补写已锁定」，补写前执行器以 status.md 为准
     ▼
  ③ 后台派 curator（阶段完成即派；规则见 active/Agent.md §四第 7 条、§五）
     ▼
  ④ 报告：按 dev-qa-loop.md §九 三段出（结果 = 改了什么、看哪张截图；待你补答 = 挂起清单；
-      下一步命令 + 完整 prompt），下一步同步写进 status.md
+      下一步命令 + 完整 prompt，下一步含交付前人手动 /cc-code:check-fix），下一步同步写进 status.md
 ```
 
 ## 编排器行为准则

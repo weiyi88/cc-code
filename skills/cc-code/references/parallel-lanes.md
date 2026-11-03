@@ -1,6 +1,6 @@
 # 并行泳道协议（执行器共用，单一出处）
 
-> **受众**：`agent-mvp` / `agent-feature` / `agent-uiux` / `agent-whole-qa` 的主控（编排者，不扮演任何角色）。`agent-mvp` / `agent-feature` / `agent-uiux` 只用本文件的 dev 并发部分（§一~§四、§六、§八）；`agent-whole-qa`（手动调用、暂缓）另用 §七 与 §九。四个执行器正文只放指针，⛔ 不复述本文件。
+> **受众**：`agent-mvp` / `agent-feature` / `agent-uiux` / `agent-whole-qa`（暂停）的主控（编排者，不扮演任何角色），以及 `check-fix` 的主控。`agent-mvp` / `agent-feature` / `agent-uiux` 只用本文件的 dev 并发部分（§一~§四、§六、§八）；`agent-whole-qa`（暂停）另用 §七 与 §九；`check-fix`（交付前闸门）只用三处——读 `project.md` §九 泳道表做分片（只读）、修复轮用本文件 §一~§四（并发 dev + 栅栏归属核对）、浏览器单实例用 §九。各命令正文只放指针，⛔ 不复述本文件。
 > **一句话**：卡片串行，卡内泳道并行。只有 dev 并发：派活顺序、唯一写者全部不变；变的只是「同一个 dev 同时派几个人」。
 > **泳道从哪来**：只来自生成项目 `active/project.md` §九（architect 规划时写）。执行器只读，⛔ 绝不自己拆、绝不现场补泳道。
 

@@ -23,8 +23,11 @@ disable-model-invocation: true
 | 检查 | 不过时 |
 | --- | --- |
 | 有 `.cc-code/active/` | 指路 `/cc-code:init` |
+| 检测闸（项目有 `.cc-code/` 时）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" verify` 退出码 0（检测＝符合且指纹一致） | 1 未检测 / 2 不符合 / 3 过期 → 拒绝，一句话指路 `/cc-code:check-fix`，⛔ 不代跑；4（非 cc-code 项目）→ 不适用，放行 |
 | `status.md` 无未结挂起 | 列出未结挂起，请主人先处理 |
 | 工作区干净（无未提交改动） | 列出文件，问主人是否提交；⛔ 不擅自提交 |
+
+> 检测闸只拦发布：`/cc-code:deploy rollback` 分支不受此限。
 
 ## 运行逻辑
 

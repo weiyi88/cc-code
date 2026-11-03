@@ -32,7 +32,7 @@
 ```
    最新   ── 同一对象只有一处描述且是当前态 ⛔禁新开「增量 F-n」章节, 就地改写
    最完整 ── 每个待验维度都有稳定编号: A(prd §1.5) 管逻辑/链路/接口,
-             U(ux §2.3) 管 UI/五态, V(gates §2.4 V 段) 管视觉(页面 × 适用规则组)
+             U(ux §2.3) 管 UI/五态；视觉 V 编号随视觉层暂停，gates.md 已无 V 段
    最纯净 ── 只答「现在是什么」; 过程不落盘(change-log 留痕), 逐轮验收→.cc-code/docs/qa/
              过期内容 → backup/retired/<源文件名>.md（原文整段搬走, 一字不丢）
 ```
@@ -51,6 +51,7 @@ pm ──► uiux ──► architect ──► dev（一次完整实现，无�
                               主控 = 编排者，只传话、只写 status / 里程碑行
                               结算后：curator 后台静默整理经验（唯一写者）
                               风格实现：agent-uiux 编排 dev（不派 uiux）
+   出口:  check-fix（人手动）──► pr / deploy（人手动，二者只认「检测＝符合」）
 ```
 
 每个 agent 的「必读 / 可写 / 禁读」只在 `.cc-code/active/Agent.md` §三 写一次（单一出处，此处仅指向）。
@@ -62,18 +63,19 @@ pm ──► uiux ──► architect ──► dev（一次完整实现，无�
 | 层 | 文件 | 用途 |
 | :-- | :--- | :--- |
 | **L0** | `active/Agent.md` | 最高宪法：agent 分工 + 权限卡片 + 谁写哪个文件 |
-| | `active/status.md` | 当前坐标 + 卡点 + 下一步（含「风格：」坐标行；里程碑不落此文件） |
+| | `active/status.md` | 当前坐标 + 卡点 + 下一步（含「风格：」「开发」「检测」坐标行，检测行由脚本写入；里程碑不落此文件） |
 | **L1** | `active/prd.md` | 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（端与形态结论、推荐栈与家族） |
 | **L2** | `active/ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 组件清单 / 五态矩阵 / 断点布局 / 跨页流转 |
 | | `active/design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 图标图像 / 组件长相 / 各端主题映射 |
 | **L3** | `active/project.md` | 技术宪法（架构 / 选型 / 目录 / §一.1 前端组件库家族 / §六 视觉检查基建 / §九 视觉地基阶段 / 测试基建契约 / 部署契约 / 阶段与泳道） |
 | | `active/data.md` | 数据契约（interface ↔ DB 列） |
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） |
-| **L4** | `active/gates.md` | agent-whole-qa 的验收结果 + FAIL 清单（含 §2.4 V 段视觉结果；日常执行不写） |
-| — | `active/bugs.md` | 未修复 bug 工作上下文（B-n 施工便签，常态为空） |
+| **L4** | `active/gates.md` | check-fix 的本次检测明细（范围 + 结论 + 不符合清单；检测员写，就地更新只留最新态） |
+| — | `active/bugs.md` | 未修复 bug 工作上下文（B-n 施工便签）——**暂缓：bug 链待重设计，当前无写者** |
 | — | `.cc-code/design/` | 方向卡、风格样板板与样板板截图（`plan-uiux` 产物，不是项目代码；uiux 写） |
-| — | `.cc-code/test/visual/` | 视觉机器检查测试（agent-whole-qa 写）；`baseline/` 为截图基线（agent-whole-qa 独占写、入 git） |
-| — | `.cc-code/docs/qa/` | 全量验收报告与合集板（agent-whole-qa 写） |
+| — | `.cc-code/test/visual/` | 视觉机器检查测试——**暂停（随 agent-whole-qa）**；`baseline/` 截图基线同暂停 |
+| — | `.cc-code/test/check/` | check-fix 检测脚本（检测员写、入 git） |
+| — | `.cc-code/docs/qa/` | 全量验收报告与合集板——**暂停（随 agent-whole-qa）**；其中 `artifacts/check/` 归 `scripts/check-scope.sh` |
 | — | `backup/` | 冷数据归档：change-log.md / milestone-log.md / `retired/` 退役原文（人看历史，AI 工作时禁读；格式见 `active/Agent.md` 归档规范） |
 | — | `references/` | 项目级经验资料库（INDEX 渐进式披露 + 主题文件 + `archive/` + `log/`；curator 结算后全自动整理，architect / dev 按需读，规则见 `active/Agent.md` §四第 7 条） |
 | — | `README.md` | 🧭 使用手册（每次 init 自动刷新到最新版，新手指南） |
@@ -81,7 +83,7 @@ pm ──► uiux ──► architect ──► dev（一次完整实现，无�
 | — | `images/` · `scripts/` | 截图（扁平存放）· 散落脚本归档 |
 | — | `.cc-code_version` | 场域版本戳（决定 init 是否升级迁移） |
 
-> 🧭 **命令怎么选**：需求模糊 → `plan-feature`；需求明确但实现错了 → `plan-debug` → `agent-debug`；定风格 / 改版 → `plan-uiux` → `agent-uiux`；交付审查平台 → `pr`；上线 → `deploy`。各命令的流程与门只在命令正文，完整用法见 `.cc-code/README.md`。
+> 🧭 **命令怎么选**：需求模糊 → `plan-feature`；需求明确但实现错了 → `plan-debug` → `agent-debug`（暂停，待重设计）；定风格 / 改版 → `plan-uiux` → `agent-uiux`；交付前 → `check-fix`（人手动，先过它）；交付审查平台 → `pr`；上线 → `deploy`（pr / deploy 只认「检测＝符合」）。各命令的流程与门只在命令正文，完整用法见 `.cc-code/README.md`。
 
 ### 信息流铁律
 

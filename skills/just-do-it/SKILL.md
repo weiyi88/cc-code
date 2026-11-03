@@ -9,14 +9,14 @@ disable-model-invocation: true
 
 > **纯执行器**：主人一句话说清的小活（微小改动 / 单个页面 / 小工具），不规划、不定位，dev 一次写完，记一笔就结束。
 > **主控只编排**：不扮演任何角色，不写代码、不写需求文件（角色权限唯一出处 = `.cc-code/active/Agent.md` §三）。
-> **零责任声明**：不做断言对账、不做全量回归、不更新 status/milestone——快，是拿深度换的。
+> **零责任声明**：不做断言对账、不做全量回归——快，是拿深度换的。
 > **与 agent-feature 的分界**：需求一句话说不清、要动契约/动架构、要追溯既有断言 → 拒绝执行，指路 `/cc-code:plan-feature`。
 
 ## 前置检查（启动时一次性）
 
 1. 确认 `dev` 可用。
 2. 需求可一句话说清（说不清 → 拒跑指路规划，⛔ 不现场推需求）。
-3. ⛔ 不需要 `.cc-code/`、不读 prd/ux/project、不读 status.md——需求唯一来源 = 主人原话。
+3. ⛔ 不需要 `.cc-code/`、不读 prd/ux/project——需求唯一来源 = 主人原话；有 `.cc-code/` 时只在结算时写 `status.md` 的「开发」行，不读其内容。
 4. 改动命中由 `design.md` 生成的主题文件 → 必须让 dev 改生成器 / 按项目约定重新生成，⛔ 不手改生成物。
 
 ## 运行逻辑
@@ -45,7 +45,7 @@ disable-model-invocation: true
 
 ## ② 记一笔（唯一善后，五件套由 dev 产出，主控原样呈给主人）
 
-**落点**：项目有 `.cc-code/` → 主控把五件套原样呈进对话报告，**不再写 `gates.md`**（既有 just-do-it 记录不再更新）；同时主控追加 `backup/milestone-log.md` 一行并后台派 curator。项目没有 `.cc-code/` → ⛔ 不落盘、⛔ 不在项目根另起任何记录文件，对话即记录。
+**落点**：项目有 `.cc-code/` → 主控把五件套原样呈进对话报告，**不再写 `gates.md`**（既有 just-do-it 记录不再更新）；同时主控追加 `backup/milestone-log.md` 一行并后台派 curator。主控顺手把 `status.md` 当前坐标区「开发」行写成「完成 · 小改动 · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期）。报告末尾提示下一步：交付前人手动 `/cc-code:check-fix`（通过后才许 pr / deploy）。项目没有 `.cc-code/` → ⛔ 不落盘、⛔ 不在项目根另起任何记录文件，对话即记录。
 
 **结算后台派 curator（仅项目有 `.cc-code/` 时）**：dev 完成，主控即后台派一次（规则见 `.cc-code/active/Agent.md` §四第 7 条、§五；结果并入报告的方式见 `active/Agent.md` §五「派 curator」）。没有 `.cc-code/` 不派。
 
@@ -61,7 +61,7 @@ disable-model-invocation: true
 
 ## 铁律
 
-- **不碰**：status.md / prd.md / ux.md / design.md / 契约文档 / 截图基线；主控只追加 `backup/milestone-log.md` 一行，其余一个文件都不写。
+- **不碰**：prd.md / ux.md / design.md / 契约文档 / 截图基线；`status.md` 只在项目有 `.cc-code/` 时写「开发」行一处；主控只追加 `backup/milestone-log.md` 一行，其余一个文件都不写。
 - **主题生成物禁手改**：命中生成的主题文件 → 让 dev 改生成器或按项目约定重新生成，⛔ 手改成生成物。
 - **不负责**：不改回滚方案、不做回归承诺、不测无关面——记录在案即免责。
 - **subagent 不能问用户**：dev 要问人的事交回主控，由主控交人。

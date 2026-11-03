@@ -1,6 +1,6 @@
 # 开发 → 测试循环协议（执行器共用，单一出处）
 
-> **受众**：§一~§八 回环协议目前只服务暂缓的 `agent-debug`；§九 运行中零提问的挂起与交人报告被所有执行命令（`agent-mvp` / `agent-feature` / `agent-uiux` / `agent-debug`）与 `agent-whole-qa` 使用。各执行命令正文只放指针，⛔ 不复述本文件。
+> **受众**：§一~§八 回环协议目前只服务暂停的 `agent-debug`；§九 运行中零提问的挂起与交人报告被所有执行命令（`agent-mvp` / `agent-feature` / `agent-uiux` / `agent-debug`）、`agent-whole-qa` 与 `check-fix`（交付前闸门，人手动）使用。`check-fix` 自己的 ≤3 轮修复回环规则在其 SKILL.md（唯一出处），不复用本文件 §一~§八。各执行命令正文只放指针，⛔ 不复述本文件。
 > **一句话**：回环 = qa 判、dev 改，按失败项各自计轮，最多 3 轮，仍不过出升级包（现仅 agent-debug 使用）；运行中谁都不问主人，问题挂起、结尾一次交（§九）。
 > **只管单线循环**：泳道内的栅栏、越界退回、汇合回归以 `parallel-lanes.md` 为准；本文件不重复其规则。
 

@@ -113,6 +113,7 @@
 > `agent-whole-qa` 据此计算「改了 X 该跑哪些测试」。视觉判词与阈值的唯一出处 = 插件 `skills/cc-code/references/ui-gates.md`，本节只登记「本项目用什么」。
 
 > ⭐ **执行器（agent-mvp / agent-feature / agent-uiux / agent-debug / agent-whole-qa）与 dev 只认本表的行，⛔ 不自带命令、不翻项目配置去猜。** 某行是 `[待填写]` 且本轮用得到 → 交回主控交人，不猜。
+> ⭐ `/cc-code:check-fix` 的取证同样只认本表的行：启动 / 构建 / 自检命令就绪即取证用，⛔ 检测员不自带命令。
 
 | 项 | 值 | 说明 |
 | :--- | :--- | :--- |
@@ -171,7 +172,7 @@
 
 ## 七、 日志契约 (Logging)
 
-> ⭐ 本节是 **plan-debug 取运行事实、验收取证（agent-whole-qa）的前提契约**。architect 在 MVP 前必须填实；
+> ⭐ 本节是 **plan-debug（暂停）取运行事实、`/cc-code:check-fix` 取证的前提契约**。architect 在 MVP 前必须填实；
 > 未填实时 `agent-mvp` / `agent-feature` 把「搭日志基建 + 回填本节」作为 Dev 首个任务。
 > active 回答「应该怎样」，日志回答「实际怎样」——日志只当事实，⛔ 不当期望的尺子。
 

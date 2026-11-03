@@ -10,10 +10,10 @@
 ## 资产分布
 
 ```
-skills/      17 个目录  → /cc-code:<name> 显式调用 或 自然语言自动触发
-agents/       6 个 .md → pm / architect / dev / qa / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 双文件写者，只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者；qa 自 1.16.0 起退出日常链，仅 agent-whole-qa（手动）与暂缓 debug 链使用）
+skills/      18 个目录  → /cc-code:<name> 显式调用 或 自然语言自动触发
+agents/       6 个 .md → pm / architect / dev / qa / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 双文件写者，只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者；qa 自 1.17.0 起改造为检测员——只比对本次改动，check-fix 使用；agent-whole-qa 与 debug 链暂停，待重新设计）
 hooks/        hooks.json + curator-reminder.sh（唯一的 Stop hook：经验整理保底提醒，只比时间戳，不调 AI、不联网；日常执行已不写验收记录，hook 仅在验收记录变化时触发）
-scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）
+scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）+ check-scope.sh（check-fix 的范围 / 指纹 / 依赖面 / 检测状态，零 LLM）
 templates/   10 个 .md 骨架（L0~L4 九件 + bugs.md debug 施工便签）+ references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
 assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→ init.sh --codex 落用户项目
 ```
@@ -28,6 +28,33 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 > 1.14.0 起 **执行命令运行中零提问**：plan-mvp / plan-feature 收尾加「开工前断言体检」（编排 = `templates/Agent.md` §五，判据 = `agents/qa.md`），缺口趁主人在场问完才开工；agent-* 运行中的规格缺口一律挂起（不问、不发明，其余照跑），结尾一份交人报告附下一步命令与可直接粘贴的完整 prompt（单一出处 = `skills/cc-code/references/dev-qa-loop.md` §九；能自己定 / 必须挂起的分界只在 `agents/dev.md`）。
 > 1.15.0 起 **零注释铁律**：生成项目的源码与测试代码一律不写注释（唯一出处 = `templates/project.md` §二第 6 条），dev 交付前自查一行只指向该条（`agents/dev.md` Step 4），qa 不新增审查职责。
 > 1.16.0 起 **执行去验收**：plan 断言之后 dev 一次完整实现，取消除 `agent-whole-qa` 外全部 qa 参与（规划、执行、出口命令）、自检、自修与 dev↔qa 回环——plan-mvp / plan-feature 的「开工前断言体检」（1.14.0 引入）与 plan-uiux 模式二的现状体检整步删除，日常链收敛为 pm → uiux → architect → dev；执行命令不写测试、不跑检查、无轮次、无回归，规格缺口仍按 `dev-qa-loop` §九挂起、结尾一次交人。agent-whole-qa、bug 链（plan-debug / agent-debug / bugs.md）、gates.md、qa agent（`agents/qa.md`）、curator 失败教训通道、截图基线暂缓，原样保留，待另行安排；deploy / pr 出口已去 qa。
+> 1.17.0 起 **交付前闸门 check-fix**：新增 `/cc-code:check-fix`（人手动触发，出口侧与 `pr` / `deploy` 同组、排在其前）——主链收敛为 plan（人批准）→ agent-*（dev 一次完整实现）→ check-fix（人手动）→ pr / deploy（只认「检测＝符合」）。开发状态与检测状态在 `status.md` 分开记，出口命令只认检测状态；检测指纹绑定当前代码，改动后由 `check-scope.sh verify` 判「过期」。范围 / 指纹 / 依赖面由 `scripts/check-scope.sh` 机械产出（零 LLM）。qa 改造为**检测员**（agent 不变）：只比对本次改动、写脚本跑脚本取证。`agent-whole-qa`、bug 链（plan-debug / agent-debug / bugs.md）由「暂缓」改标「暂停」，原样保留待重新设计；Codex 端本版未同步（流程图见下节）。
+
+## 交付前闸门 check-fix（1.17.0）
+
+> 流程细则唯一出处 = `skills/check-fix/SKILL.md`，此处只放一张逻辑图。
+
+```
+ 人手动 /cc-code:check-fix
+        │
+ ① 脚本定范围（零 LLM）──► 改动清单 + 依赖面 + 检测指纹
+        │
+ ② 主控按泳道分片 ──► 每片一个检测员并发
+        │
+ ③ 硬证据：构建 / 类型 / 静态检查（失败即记「不符合」）
+        │
+ ④ 检测员取证：断言翻成脚本 → 跑脚本 → 结论只认脚本结果
+        │
+ ⑤ 汇总判定
+   ┌────────────┴────────────┐
+ 通过                        不符合（或挂起）
+   │                          │
+ 写「检测：符合」            当场修（最多 3 轮）──► 复跑检测 ──► 回判定
+   │                          │（3 轮仍不过）
+   ▼                          ▼
+ pr / deploy 只认这一态     写「不符合」交人
+ （改动后再动代码即「过期」，须重新检测）
+```
 
 ## Codex 适配生成链（1.1.0）
 

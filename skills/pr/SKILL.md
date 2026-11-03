@@ -22,6 +22,7 @@ disable-model-invocation: true
 | 检查 | 不过时 |
 | --- | --- |
 | 有 `.cc-code/active/` | 指路 `/cc-code:init` |
+| 检测闸（项目有 `.cc-code/` 时）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" verify` 退出码 0（检测＝符合且指纹一致） | 1 未检测 / 2 不符合 / 3 过期 → 拒绝，一句话指路 `/cc-code:check-fix`，⛔ 不代跑；4（非 cc-code 项目）→ 不适用，放行 |
 | 有可提交的改动（未提交改动，或当前分支有未推送的提交） | 告诉主人「没有可交付的改动」 |
 | 有远端仓库 | 告诉主人先配置远端 |
 | 改动里没有密钥与环境文件 | 列出文件，停；⛔ 不替主人删、不读值 |

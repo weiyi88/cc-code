@@ -1,4 +1,4 @@
-# 🧭 .cc-code 使用手册（cc-code 1.16.0）
+# 🧭 .cc-code 使用手册（cc-code 1.17.0）
 
 > 本文件由 `/cc-code:init` 生成并随插件版本刷新，是**给「不熟悉 cc-code 的人」的上手说明书**。
 > 项目业务状态永远在 `active/`；本手册只讲「这套系统怎么用」。
@@ -52,10 +52,11 @@ pm ──► uiux ──► architect ──► dev
 | **L3 实现** | `active/project.md` | 技术宪法（架构 / 选型 / `§一.1` 组件库家族 / `§六` 测试与视觉基建 / `§八` 部署 / `§九` 阶段与泳道） |
 | | `active/data.md` | 数据契约（interface ↔ DB 列） |
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） |
-| **L4 验收** | `active/gates.md` | QA 实测结果 + FAIL 清单 + `§2.4` 视觉段（A + U + V；dev 禁读）——暂缓，仅 agent-whole-qa（手动调用）产出，日常不写入 |
-| — | `active/bugs.md` | 未修复 bug 工作上下文（B-n 施工便签，修完搬走） |
+| **L4 检测** | `active/gates.md` | 本次检测明细（check-fix 的检测员写，dev 禁读；只装最近一次检测结果） |
+| — | `active/bugs.md` | 未修复 bug 工作上下文（B-n 施工便签，修完搬走）——暂缓：bug 链待重设计，当前无写者 |
 | — | `.cc-code/design/` | 方向卡、风格样板板与截图（uiux 写，**不是项目代码**，入 git） |
 | — | `.cc-code/test/visual/` | 视觉机器检查测试与截图基线（agent-whole-qa 产出，暂缓；入 git） |
+| — | `.cc-code/test/check/` | check-fix 的检测脚本（检测员写，入 git） |
 | — | `references/` | 项目级经验库（curator 全自动整理；INDEX 索引，architect / dev 按需读）。个人库 `~/.cc-code/lessons/`、团队库 `~/.cc-code/team/` 在项目外；主题文件写法范本见插件 `templates/references-example-async-queue.md` |
 | — | `docs/qa/` | QA 全量报告 + 合集板 + 证据产物（agent-whole-qa 产出，暂缓；日常为空） |
 | — | `backup/` | 冷数据归档：change-log.md / milestone-log.md / `retired/` 退役原文（人看历史，AI 工作时禁读） |
@@ -64,8 +65,7 @@ pm ──► uiux ──► architect ──► dev
 > 谁写哪个文件、各 agent 的读写范围，单一出处 = `active/Agent.md` §二 / §三，此处不抄副本。`Agent.md` 与根目录 `CLAUDE.md` / `AGENTS.md` 是插件规范文件，唯一写者 = init 脚本（升级时机械覆盖，旧版先快照），项目内不手改。
 > 旧项目根目录的 `design.pen` 原地保留：**不读、不写、不转换**，不再是视觉事实源；视觉事实源是 `active/design.md`。
 
-**信息流单向**：`L1 → L2（ux.md 交互布局 + design.md 设计规格）→ L3 → 代码`；L4 回验仅由 agent-whole-qa（手动调用，暂缓）产出，日常流水线止于代码。L4 只拿 L1/L2 当尺子，绝不拿代码当尺子。
-**V 刻度的来源**：视觉判词（V 行）的尺子 = `design.md` 的数值 + 插件规则库 `ui-gates.md` 的阈值；V 编号发号处 = `gates.md` §2.4 V 段（页章号 + 组码）。
+**信息流单向**：`L1 → L2（ux.md 交互布局 + design.md 设计规格）→ L3 → 代码`；L4 检测由 `/cc-code:check-fix` 产出（只比对本次改动，dev 一次完整实现、不自检不预检）。L4 只拿 L1/L2 当尺子，绝不拿代码当尺子。
 
 ### active 为什么不会越用越胖（1.7.0）
 
@@ -132,7 +132,7 @@ pm ──► uiux ──► architect ──► dev
 
 ---
 
-## 三、Skill 一览（17 个）
+## 三、Skill 一览（18 个）
 
 ### 框架核心（管流程）
 
@@ -146,11 +146,12 @@ pm ──► uiux ──► architect ──► dev
 | `agent-mvp` | `/cc-code:agent-mvp` | 按定好的方案写码：首阶段视觉地基（主题 + 全局框架 + 组件陈列页，做完即进业务阶段），之后页面只引用主题数值；dev 一次完整实现，缺口挂起、结尾一次交人 |
 | `agent-uiux` | `/cc-code:agent-uiux` | 把「风格已定未实现」落进代码：dev 重新生成主题、调长相与布局，一次完整实现 |
 | `agent-feature` | `/cc-code:agent-feature` | 只写 status 点名的 F-n 断言涉及的代码，dev 一次完整实现，缺口挂起、结尾一次交人 |
-| `agent-whole-qa` | `/cc-code:agent-whole-qa` | 上线前开浏览器把每个页面每个按钮全点一遍（含视觉第四层），FAIL 自动修。**手动调用，不在日常链（暂缓）** |
-| `plan-debug` | `/cc-code:plan-debug` | 出 bug 后先由 QA 复现取证并当场记进 bugs.md，再由工程师只读查到根因，记录自动整理、不等你批准；只在需要你拍板时才停下问你 |
-| `agent-debug` | `/cc-code:agent-debug` | 按修复方案改代码，跑相关测试全绿才算修好（视觉 bug 同样走这里）。**暂缓** |
+| `agent-whole-qa` | `/cc-code:agent-whole-qa` | 上线前开浏览器把每个页面每个按钮全点一遍（含视觉第四层），FAIL 自动修。**暂停** |
+| `plan-debug` | `/cc-code:plan-debug` | 出 bug 后先由 QA 复现取证并当场记进 bugs.md，再由工程师只读查到根因，记录自动整理、不等你批准；只在需要你拍板时才停下问你。**暂停** |
+| `agent-debug` | `/cc-code:agent-debug` | 按修复方案改代码，跑相关测试全绿才算修好（视觉 bug 同样走这里）。**暂停** |
 | `short` | `/cc-code:short` | 简单问题只回一句话（≤50 字），绝不啰嗦 |
 | `just-do-it` | `/cc-code:just-do-it` | 小改动一句话就干：dev 一次写完，记一笔就完事；命中前端文件只做静态扫描、只记录 |
+| `check-fix` | `/cc-code:check-fix` | 交付前闸门——只比对本次改动是否符合需求：脚本圈范围 → 检测员写脚本真跑真点取证 → 有问题当场修（最多 3 轮）→ 结论「符合」才许 pr / deploy。**人手动触发** |
 | `deploy` | `/cc-code:deploy` | 按部署契约把各组件发上线，上线冒烟验过才算数（含 390 / 1440 截图与性能），出事一键回滚 |
 | `pr` | `/cc-code:pr` | 项目走外部审查平台时用：增量完成后点一下，自动规范提交、推送功能分支、带描述建合并请求；被打回照常走 debug / feature |
 
@@ -171,7 +172,9 @@ pm ──► uiux ──► architect ──► dev
 
 > **1.15.0 起生成项目的代码零注释**：写出来的代码自己说明自己，不再带注释、被注释掉的代码和 `TODO` 标记，只留达成需求的最短实现。工具读取的指令（shebang、lint / 类型检查 / 编译器指令）不算注释。
 
-> **1.16.0 起执行去验收**：plan 断言落盘之后 dev 一次完整实现——没有 qa、没有自检、没有自修、没有轮次；规格缺口一律挂起、结尾一次交你。`agent-whole-qa`、bug 链（`plan-debug` / `agent-debug` / `bugs.md`）、`gates.md`、qa agent 暂缓，原样保留，待另行安排。
+> **1.16.0 起执行去验收**：plan 断言落盘之后 dev 一次完整实现——没有 qa、没有自检、没有自修、没有轮次；规格缺口一律挂起、结尾一次交你。`agent-whole-qa`、bug 链（`plan-debug` / `agent-debug` / `bugs.md`）暂缓，原样保留，待另行安排；`gates.md` 与 qa agent 自 1.17.0 起改作 check-fix 的检测明细与检测员（见下一条）。
+
+> **1.17.0 起交付前先过 check-fix**：`/cc-code:check-fix` 是交付前闸门——脚本圈出本次改动范围 → 检测员把断言翻成脚本、真跑真点取证 → 有问题当场修（最多 3 轮）→ 结论「符合」才许 `pr` / `deploy`。检测状态记在 `status.md` 的「检测」行；`pr` / `deploy` 开工前会先验证这一行，没过就指路 `check-fix`。`agent-whole-qa`、`plan-debug`、`agent-debug` 自本版起标**暂停**。
 
 ### 路线 A：全新项目（0 → MVP）
 
@@ -184,7 +187,8 @@ pm ──► uiux ──► architect ──► dev
                               → design.md 草稿 → 风格样板板 → 你说「定了」→ 锁定 → 自动接 ④
 （自动）agent-mvp         ← ④ 纯执行：首阶段视觉地基（主题 + 全局框架 + 组件陈列页，不上线；做完即进业务阶段），
                               之后业务页面只引用主题数值；dev 一次完整实现（运行中不问你，缺口挂起、结尾一次交你）
-/cc-code:agent-whole-qa  ← ⑤（可选，手动调用，暂缓）全量验收（功能 + 五态 + 元素 + 接口 + 视觉）
+/cc-code:agent-whole-qa  ← ⑤（可选，手动调用，暂停）全量验收（功能 + 五态 + 元素 + 接口 + 视觉）
+/cc-code:check-fix       ← ⑥（手动）交付前检测：脚本圈范围 → 检测员取证 → 当场修（≤3 轮）→ 符合才许 pr / deploy
 ```
 
 ### 路线 B：MVP 已交付，加新功能
@@ -194,9 +198,10 @@ pm ──► uiux ──► architect ──► dev
                           （只用已锁数值免门但要登记；引入新数值/组件/母题 → 先回 plan-uiux）
 （自动）agent-feature   ← ② 自动接：增量纯执行：按 status 点名的 F-n 断言清单定位 → dev 一次完整实现
                           （运行中不问你，缺口挂起、结尾一次交你）
+/cc-code:check-fix     ← ③ 手动：交付前检测（脚本圈范围 → 检测员取证 → 当场修 ≤3 轮）；符合才许 pr / deploy
 ```
 
-### 路线 C：修 bug（需求明确，只是实现错了）
+### 路线 C：修 bug（需求明确，只是实现错了）——暂停
 
 ```
 /cc-code:plan-debug        ← ① 诊断（qa 复现取证并当场写 B-n 到 active/bugs.md
@@ -213,6 +218,7 @@ pm ──► uiux ──► architect ──► dev
                            → 改前改后对照样板板 → 你说「定了」→ status 标「已定未实现」
 （自动）agent-uiux      ← ② 「定了」后自动接：dev 重生成主题 + 调长相与布局，一次完整实现
                           （碰流转 / 五态 / 接口就停下交你；功能与长相都改 → 先做本命令，再走 agent-feature）
+/cc-code:check-fix     ← ③ 手动：交付前检测；符合才许 pr / deploy
 ```
 
 **何时走哪条线（决策表）**：
@@ -247,6 +253,7 @@ AI：（pm 推断：网页营销页 + 工作台；默认 React + Next.js + shadc
 AI：（方向卡 3 张 → 你挑一张 → design.md 草稿 → 风格样板板）
 你：定了
 AI：锁定 design.md → 自动接 agent-mvp（首阶段搭视觉地基）
+    （上线 / 交付前，你再手动跑一次 /cc-code:check-fix，符合才许 pr / deploy）
 ```
 
 ### 示例 2：功能迭代
@@ -258,6 +265,8 @@ AI：就地收敛落盘（prd.md 改写模块小节 + 断言进 §1.5 主表 / a
     过程不落盘　过期内容搬 backup/retired/　change-log 追加 1 行　status.md 点名 F-n
 AI：（自动接 agent-feature）增量定位 → Dev 一次完整实现
     → 结尾报告：结果 + 挂起清单（无）；有挂起时附 /cc-code:plan-feature 和可直接粘贴的完整 prompt
+你：/cc-code:check-fix
+AI：脚本圈范围 → 检测员取证 → 结论「符合」写入 status.md 检测行 → 之后才许 pr / deploy
 ```
 
 ### 示例 3：去 AI 味 / 改长相（需求不变）
@@ -273,7 +282,7 @@ AI：status.md 点「已定未实现」→ 自动接 agent-uiux
     dev 重新生成主题、调组件长相与布局，一次完整实现
 ```
 
-### 示例 4：修 bug
+### 示例 4：修 bug（暂停，待重设计）
 
 ```
 你：/cc-code:plan-debug 登录连点两次，第二次 401
@@ -299,7 +308,7 @@ AI：Dev 一次完整实现（缺口挂起、结尾一次交人）
 
 ## 六、references 经验库怎么用
 
-经验由 **curator** 在每次阶段/增量完成结算后后台静默整理，你零操作；它是所有经验库的唯一写者。经验目前只记采纳经验；失败教训沉淀等验收机制定下后接入。
+经验由 **curator** 在每次阶段/增量完成或检测收口后后台静默整理，你零操作；它是所有经验库的唯一写者。经验目前只记采纳经验；失败教训的来源 = `/cc-code:check-fix` 产出的 `gates.md`（本次检测明细，靠「连续/回归」「根因类别」两列定位失败行）。
 
 ```
 阶段/增量完成结算 → 主控后台派 curator
@@ -333,8 +342,8 @@ AI：Dev 一次完整实现（缺口挂起、结尾一次交人）
 | **前端风格谁定？我想换风格怎么办？** | 风格由 `plan-uiux` 定，**只有你说「定了」才锁定**。想换：新项目说方向或重跑 `plan-uiux`；已上线界面走 `plan-uiux` 模式二改版 → `agent-uiux` 落地。锁定后改数值只能经 `plan-uiux` |
 | **老项目没有 `design.md` 怎么办？** | 首次执行可走**一次性的冷启动豁免**（执行器按三条件发放，只放行存量未改页面）；建议先跑 `plan-uiux` 补锁，豁免不重复发 |
 | **页面看着不齐 / 像 AI 做的，怎么让 AI 重做？** | 用人的话说清哪里不对（太廉价 / 太花 / 太挤 / 像模板）→ `plan-uiux` 模式二按翻译表**只改主题数值**并出对照样板板 → 你说「定了」→ `agent-uiux` 落地；不逐页重画 |
-| 验收标准在哪？ | `prd.md` §1.5 断言 A1..An + `ux.md` §2.3 五态 U 编号 + `design.md` 的视觉数值（编号永久稳定、永不复用；作废条目搬进 `backup/retired/`，active 里不留） |
-| 实测结果在哪？ | `gates.md`（A + U + V 追溯矩阵；QA 写，Dev 禁读 —— 防拿答案做题）。暂缓：日常不写入，仅 agent-whole-qa（手动调用）使用 |
+| 验收标准在哪？ | 尺子只来自规格：`prd.md` §1.5 断言 A1..An + `ux.md` 各页五态与 testid + `api.md` / `data.md`（编号永久稳定、永不复用；作废条目搬进 `backup/retired/`，active 里不留） |
+| 检测结果在哪？ | `gates.md`（本次检测明细；check-fix 的检测员写，Dev 禁读 —— 防拿答案做题）。检测状态看 `status.md` 的「检测」行，机器真值以 `check-scope.sh verify` 为准 |
 
 ---
 

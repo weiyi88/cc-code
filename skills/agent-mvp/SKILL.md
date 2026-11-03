@@ -96,7 +96,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ## 阶段结算
 
 - 每阶段完成，**主控**在 `backup/milestone-log.md` 追加一行（格式见 `active/Agent.md` 归档规范），⛔ 不写进 `status.md`。
-- 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」。本阶段走了冷启动豁免 → 下一步写「补 `design.md` 并锁定（走 `plan-uiux`）」，⛔ 不再二次豁免。
+- 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」，并把「开发」行写成「完成 · <阶段> · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期）。本阶段走了冷启动豁免 → 下一步写「补 `design.md` 并锁定（走 `plan-uiux`）」，⛔ 不再二次豁免。
 - 执行 `/cc-code:cc-code` 校准，确认进入下一阶段。
 - **后台派 `curator`**（每阶段完成即派；规则见 `active/Agent.md` §四第 7 条、§五）；结果并入报告的方式见 `active/Agent.md` §五「派 curator」。
 
@@ -107,7 +107,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 1. 执行 `/cc-code:cc-code` 校准，确认所有阶段完成（挂起清单里的项列为未收口项）。
 2. 派 `dev` 产出 `SETUP.md`（启动与环境说明，内容取自 `project.md` §六 / §八，⛔ 不另立事实）；部署清单以 `project.md` §八 为准，上线走 `/cc-code:deploy`。
 3. `backup/milestone-log.md` 追加一行记 MVP 里程碑；`status.md` 只刷新坐标 / 卡点 / 下一步。
-4. 报告：按 `dev-qa-loop.md` §九 三段出（结果 = 可部署 MVP / 未收口项；待你补答 = 挂起清单；下一步命令 + 完整 prompt），下一步同步写进 `status.md`。下一步可提示：需要全量验收时手动 `/cc-code:agent-whole-qa`；上线走 `/cc-code:deploy`。
+4. 报告：按 `dev-qa-loop.md` §九 三段出（结果 = 可部署 MVP / 未收口项；待你补答 = 挂起清单；下一步命令 + 完整 prompt），下一步同步写进 `status.md`。下一步可提示：交付前人手动 `/cc-code:check-fix`（通过后才许 pr / deploy）；上线走 `/cc-code:deploy`。
 
 ## 编排器行为准则
 

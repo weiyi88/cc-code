@@ -9,7 +9,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 > **纯执行器**：只执行增量需求，**不规划**。需求与契约由 `/cc-code:plan-feature` 商讨定稿落盘，本命令读定稿文档直接开发，**运行中零提问**：撞上需求 / 契约缺口的部分挂起，其余照跑，结尾一次交人（唯一出处 = `../cc-code/references/dev-qa-loop.md` §九）。
 > **主控是编排者，不扮演任何角色**：派哪个 agent 就是哪个角色，角色权限唯一出处 = `active/Agent.md` §三；主控的写权限见 `active/Agent.md` §一，⛔ 不写 L1~L3 文件。
 > **增量铁律**：只做 status「下一步」点名的 F-n 断言，绝不重推存量需求、绝不扩范围；重复开工的防护 = 结算时主控清空 status 的 F-n 指向。
-> **与 agent-mvp 的分工**：mvp 是「盖整栋楼」；feature 是「在楼里加一个房间」（无全量清算）。agent-whole-qa 仅主人显式手动调用，不属于日常流水线。
+> **与 agent-mvp 的分工**：mvp 是「盖整栋楼」；feature 是「在楼里加一个房间」（无全量清算）。交付闸门 = `/cc-code:check-fix`（人手动，不在本命令流水线内）。
 > **视觉门**：与 `agent-mvp` 完全同一套（判据唯一出处 = `skills/agent-mvp/SKILL.md` 前置检查第 6 条），本命令不另立判据、不另设豁免。⛔ 本命令不派 uiux。
 > **风格延用铁律**：新页只沿用已锁定的 `design.md` 数值 / 已锁组件 / 已知构图范式；⛔ 不现场发明新数值、新组件、新视觉母题——那属 `plan-uiux`（两档规则唯一出处 = `/cc-code:plan-feature` 命令正文）。
 > **并行泳道（1.6.0）**：`project.md` §九 9.2 有本 F 号的泳道行 → 按 `../cc-code/references/parallel-lanes.md`（本 skill 目录的同级，插件内单一出处） 同一角色多人并发；没有 → 单线程照旧。
@@ -77,10 +77,10 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ## 增量结算（Dev 段完成即结束，⛔ 无全量清算）
 
 - **主控**在 `backup/milestone-log.md` 追加一行（格式见 `active/Agent.md` 归档规范），⛔ 不写进 `status.md`。
-- 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」（下一步清空 F-n 指向，或指向遗留待办）。
+- 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」，并把「开发」行写成「完成 · F-n · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期；下一步清空 F-n 指向，或指向遗留待办）。
 - **后台派 `curator`**（阶段 / 增量完成即派，每次结算都派；规则见 `active/Agent.md` §四第 7 条，派发与结果并入方式见 §五「派 curator」）。
-- 报告：按 `dev-qa-loop.md` §九 三段出（结果 = 已实现的断言清单；待你补答 = 挂起清单；下一步命令 + 完整 prompt），下一步同步写进 `status.md`。
-- **不跑 agent-whole-qa、不做全量回归** —— 全量清算只属于 MVP 收口（`/cc-code:agent-mvp`）或主人显式调用 `/cc-code:agent-whole-qa`。
+- 报告：按 `dev-qa-loop.md` §九 三段出（结果 = 已实现的断言清单；待你补答 = 挂起清单；下一步命令 + 完整 prompt，下一步含交付前人手动 `/cc-code:check-fix`），下一步同步写进 `status.md`。
+- **不跑全量验收、不做全量回归** —— 交付闸门 = `/cc-code:check-fix`（人手动，只比对本次改动，通过后才许 pr / deploy）。
 
 > ⭐ **写 active 前必过「就地更新 + 搬运归档」**（规则单一出处 = `active/Agent.md` §四第 5 条），各写者只动自己负责的文件。
 

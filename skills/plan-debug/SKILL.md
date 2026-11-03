@@ -1,11 +1,13 @@
 ---
 name: plan-debug
-description: 出 bug 后派 qa 复现取证并即时登记 B-n、派 dev 只读查根因，bugs.md 自动整理不等批准，不写码；只在契约错 / 需求或视觉规格错 / 找不到期望出处 / 复现不了时停下问你
+description: 【暂停】出 bug 后派 qa 复现取证并即时登记 B-n、派 dev 只读查根因，bugs.md 自动整理不等批准，不写码；只在契约错 / 需求或视觉规格错 / 找不到期望出处 / 复现不了时停下问你
 allowed-tools: Read, Write, Edit, Bash, Agent, SendMessage, ToolSearch, Skill
 disable-model-invocation: true
 ---
 
 # /cc-code:plan-debug — bug 诊断编排器（不进 plan 模式，bugs.md 自动整理）
+
+> ⚠️ **暂停（1.17.0 起）**：本命令依赖旧 qa 的全量验收 / 复现取证职责；qa 已改造为检测员（只比对本次改动），本命令待重新设计，暂勿使用。日常交付走 `/cc-code:check-fix`。
 
 > ⭐ **不进 plan 模式，没有「批准方案」这道门。** 诊断是收集事实，不是做决定；plan 模式会让 qa 写不了文件，中途一断线记录就丢。所以 qa **复现一成功就写 B-n**，诊断每推进一步就地补全，记录不等主人批准。
 > **定位：技术诊断编排器，不是需求规划器。** 与 `/cc-code:plan-feature` 的分界：那个处理「需求模糊」，本命令处理「需求明确但实现错了」—— bug 本身就是需求，期望行为要么主人说了，要么 `prd.md` 已有断言、`ux.md` 已有交互判定、`design.md` 已有设计数值、`ui-gates.md` 已有视觉规则、`.cc-code/test/visual/baseline/` 已有冻结基线。

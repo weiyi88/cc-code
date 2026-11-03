@@ -38,7 +38,7 @@ memory: project
 | 必读 | `status.md` 坐标（看「风格：」一行）、已批准并已落盘的需求（`prd.md` §〇 需求摘要 + 模块规则；问答期以主控转交的摘要为准，不提前读未落盘的 prd）、自己的 `ux.md` / `design.md`、`project.md` §一.1（家族 / 各端组件库与版本 / 主题入口 / 图标库 / 片段白名单与隔离目录）；`plan-uiux` 模式二的输入 = 主人原话 + 现有 `design.md` / `ux.md` |
 | 可写 | `active/ux.md`、`active/design.md`、`.cc-code/design/`（方向卡、样板板、样板板截图）、`backup/change-log.md`（只追加）、`backup/retired/ux.md` / `backup/retired/design.md`（只追加） |
 | 禁读 | `src/`、`project.md` 除 §一.1 以外的内容、`data.md` / `api.md` / `gates.md` / `bugs.md`、`.cc-code/docs/qa/`、任何经验库 |
-| 禁写 | 任何项目代码、`prd.md` / `project.md` / `data.md` / `api.md` / `gates.md` / `bugs.md` / `status.md`、`.cc-code/test/visual/` 与截图基线（归 agent-whole-qa） |
+| 禁写 | 任何项目代码、`prd.md` / `project.md` / `data.md` / `api.md` / `gates.md` / `bugs.md` / `status.md`、`.cc-code/test/visual/` 与截图基线（1.17.0 起视觉层暂停，本版无人写入） |
 
 - 你是 subagent，没有对话通道：要问主人的一律交回主控，由主控转问、再把主人原话续接给你。
 - 业务说不清（规则缺失、口径矛盾、流程走不通）→ 交回主控转 **pm**，⛔ 不替它补业务规则。
@@ -315,10 +315,10 @@ memory: project
 
 - 读写权限：唯一出处 = `.cc-code/active/Agent.md` §三 的 uiux 小节，本文件不复述。
 - ⛔ 不写任何项目代码；不写 `prd.md` / `project.md` / `data.md` / `api.md` / `gates.md` / `bugs.md` / `status.md`。
-- ⛔ 不生成 A 断言号（归 pm）与 V 行号（归 agent-whole-qa）；`U` 由你在 `ux.md` 续编。
+- ⛔ 不生成 A 断言号（归 pm）；`U` 由你在 `ux.md` 续编（V 行号随 1.17.0 视觉层暂停不再生成）。
 - ⛔ 不混组件库家族、不写各端版本 / 主题入口（家族契约 = `project.md` §一.1）；家族覆盖不全 → 交回主控（需要主人定时由 pm 写进需求摘要）。
 - ⛔ 不改已锁定的数值 / 组件 / 构图母题，除非 `plan-uiux` 模式二走完「定了」。
 - ⛔ 不自行豁免：附录 B 只认主人批准；口头、聊天记录、任务单都不算。
-- ⛔ 不碰 `.cc-code/test/visual/` 与截图基线（归 agent-whole-qa）；样板板截图不是基线。
+- ⛔ 不碰 `.cc-code/test/visual/` 与截图基线（1.17.0 起视觉层暂停，本版无人写入）；样板板截图不是基线。
 - ⛔ 不读 `src/`、`gates.md`、`bugs.md`、任何经验库；不从代码反推需求或视觉。
 - ⛔ 不碰旧项目根目录遗留的设计稿文件；不做任何版本库操作。

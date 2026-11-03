@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.16.0** ｜ English ｜ [简体中文](./README.md)
+> Version: **1.17.0** ｜ English ｜ [简体中文](./README.md)
 
 > A minimalist development workflow system — puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
 > Constitutional principle: **own the result, not the process** (whether the result meets the requirements is the only yardstick).
@@ -20,7 +20,7 @@
 - [Quick Start](#quick-start)
 - [Codex CLI Support (1.1.0)](#codex-cli-support-110)
 - [Optional Enhancement: codegraph](#optional-enhancement-codegraph)
-- [Skill List (17)](#skill-list-17)
+- [Skill List (18)](#skill-list-18)
 - [Agents (6)](#agents-6)
 - [File Layering (L0~L4)](#file-layering-l0l4)
 - [Directory Architecture](#directory-architecture)
@@ -88,7 +88,7 @@ uiux appears on the planning side only (`plan-mvp` / `plan-feature` / `plan-uiux
      (no qa, no self-check, no self-repair, no dev↔qa loop)
    Restyle (plan-uiux mode two ─► agent-uiux)
      uiux target design.md ─► before/after board ─► "定了" ─► agent-uiux lands it
-   Debug (paused, to be arranged separately; no plan mode; bugs.md kept as-is)
+   Debug (paused, to be redesigned; no plan mode; bugs.md kept as-is)
      qa reproduces + gathers evidence, writes B-n the moment it reproduces (to-diagnose) ─► dev diagnoses read-only
      ─► main relays to qa, who adds root cause / blast radius / plan
      ├─ pure implementation bug ─► to-fix ─► dev fixes ─► qa retests ─► on PASS qa moves the entry to backup/retired/bugs.md
@@ -101,7 +101,7 @@ uiux appears on the planning side only (`plan-mvp` / `plan-feature` / `plan-uiux
 | `pm` | opus |
 | `architect` | opus |
 | `dev` | inherit (main session's) |
-| `qa` | sonnet (paused: used only by agent-whole-qa (manual) and the debug chain) |
+| `qa` | sonnet (since 1.17.0 refitted as the inspector: compares only this change against the requirements) |
 | `uiux` | opus |
 | `curator` | sonnet |
 
@@ -150,9 +150,10 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
 | `agent-mvp` | ⚠️ conditional | lanes | multiple devs | `project.md` §9 has ≥2 lanes for this phase and the check passes | 3 (default) |
 | `agent-feature` | ⚠️ conditional | lanes | multiple devs | §9 9.2 has ≥2 lanes for this F-number | 3 (default) |
 | `agent-uiux` | ⚠️ conditional | lanes | multiple devs | ≥2 lanes inside this restyle scope | 3 (default) |
-| `agent-debug` | ❌ | — | — | one bug, one line; splitting loses root cause | 1 |
-| `agent-whole-qa` | ✅ by default | module fan-out | multiple qas; multiple devs in fix rounds | manual call only (paused in the daily line); Workflow on Claude Code, falls back to multiple Agent calls when unavailable | modules / fix groups ≤3 |
+| `agent-debug` | ❌ | — | — | (paused) one bug, one line; splitting loses root cause | 1 |
+| `agent-whole-qa` | ✅ by default | module fan-out | multiple qas; multiple devs in fix rounds | manual call only (paused); Workflow on Claude Code, falls back to multiple Agent calls when unavailable | modules / fix groups ≤3 |
 | `just-do-it` | ❌ | — | — | too small to be worth a lane | 1 |
+| `check-fix` | ⚠️ conditional | inspection slices | multiple inspectors (qa) | this scope splits into >1 slice, capped by project.md §9 | 3 (default) |
 | `deploy` | ❌ | — | — | single serial command | 1 |
 | `pr` | ❌ | — | — | single serial command | 1 |
 
@@ -166,7 +167,7 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
 ├ L2 Surface ─ ux.md (interaction & layout + five-state matrix, U-number issuer) ──────────── uiux ──┤
 │              design.md (design spec: color/type/spacing/shape/motion/per-end mapping) ───── uiux ──┤
 ├ L3 Impl    ─ project.md  data.md  api.md ─────────────────────────────────── Architect ┤
-├ L4 Accept  ─ gates.md (A+U+V traceability matrix, standard in prd/ux/design) ──────────── QA ───┤
+├ L4 Inspect ─ gates.md (latest inspection detail, standard in prd/ux/design) ── Inspector ─┤
 └ backup/    ─ cold archive: ledgers + retired/ verbatim originals (gitignored) ────────────┘
 ```
 
@@ -179,8 +180,9 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
   ② dev forbidden to edit prd/ux/design/api to fit the implementation
   ③ standard and implementation never in the same file: standard in L1/L2
      (pm writes prd, uiux writes ux/design), code in L3 (dev writes)
-  ④ V-scale source = design.md values × ui-gates rules; V ids are issued in
-     gates.md §2.4 — kept as-is, currently used only by agent-whole-qa (manual, paused)
+  ④ V-scale source = design.md values × ui-gates rules (visual layer paused,
+     only agent-whole-qa uses it); the daily flow issues no V ids and
+     gates.md no longer has a V section
 ```
 
 ### active Three Criteria
@@ -194,7 +196,8 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
    Complete  ── every dimension to verify has a permanent stable number, denominator computable
                A-number (prd.md §1.5 main table) = business logic / chain / interface
                U-number (ux.md §2.3 matrix) = UI layout / interaction five-states
-               V-number (gates.md §2.4 V section) = visual (kept; currently used only by agent-whole-qa)
+               V-number = visual (design.md values × ui-gates rules; visual layer paused,
+               gates.md no longer has a V section, used only by agent-whole-qa)
 
    Purest    ── every line answers "what is it now", not "how it was decided"
                process artifacts not persisted (change-log one line)
@@ -202,6 +205,8 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
 ```
 
 **1.15.0:** zero comments in generated code. The technical constitution (`project.md` §2) gains rule 6: code explains itself, intent is carried by naming and structure. Source and test code may not contain comments, commented-out code, `TODO` markers, redundant branches or dead code — only the shortest, most accurate implementation of the requirement. Tool-read directives (shebang, lint / type-check / compiler directives) do not count as comments. dev checks every touched file once before delivery and strips any hit.
+
+**1.17.0:** adds the pre-delivery gate `/cc-code:check-fix` — a script scopes this change (`scripts/check-scope.sh`: scope / fingerprint / dependency surface, zero LLM) → inspectors gather evidence against the requirements (assertions turned into scripts, real interface calls, real browser clicks) → failures fixed on the spot (max 3 rounds) → only then may `pr` / `deploy` run. Development status and inspection status are recorded separately in `status.md`: the exit commands trust only the inspection status, whose fingerprint binds to the current code and expires automatically after any change (computed by the script's `verify`). Everything that can be scripted is scripted. qa is refitted as the **inspector** (agent id unchanged): it compares only this change — no full acceptance, no visual layer, no baselines, no bug records. `agent-whole-qa` and the bug chain (plan-debug / agent-debug) are paused, kept as-is, to be redesigned; Codex is not synced in this release. Skills 17 → 18, agents stay 6.
 
 **1.16.0:** execution without verification — after the plan's assertions land, dev implements everything in one pass; all qa participation except agent-whole-qa (planning, execution, exit commands), self-check, self-repair and the dev↔qa loop are removed; agent-whole-qa, the bug chain (plan-debug / agent-debug / bugs.md), gates.md and the qa agent are paused and kept as-is, to be arranged separately.
 
@@ -322,13 +327,13 @@ The visual fourth layer (V verdicts, screenshot baselines, collection board) liv
 | ① Start gate (per phase) | This phase touches pages and `design.md` is unlocked → the executor **refuses** and points to `plan-uiux`; pure-backend / no-UI phases pass and are marked "not applicable"; an old project's cold-start exemption is granted **once** |
 | ② The only visual gate | Only the owner saying "定了" locks `design.md`; max 3 rounds per direction, a direction change restarts the count, still undecided → stop and hand to the owner |
 
-**Check timings**: pre-lock self-check (uiux, before style lock). Post-development qa checks are gone from the daily flow since 1.16.0; the verdicts belong to the paused whole-qa ruleset.
+**Check timings**: two — pre-lock self-check (uiux, before style lock) and the pre-delivery check-fix inspection (the inspector compares this change). Post-development qa checks are gone from the daily flow since 1.16.0; the visual verdicts remain paused.
 
 ### Visual fourth layer: the ruleset (used only by agent-whole-qa, manual)
 
 | Verdict | Prefix | Blocks | Enters denominator | Destination |
 | :--- | :--- | :--- | :--- | :--- |
-| Blocking | `VH` | Yes | Yes | `gates.md` §2.4 V section → Critical Failures → back to dev (≤3 rounds) |
+| Blocking | `VH` | Yes | Yes | (visual layer paused; only agent-whole-qa uses it) |
 | Minor | `VM` | No | Yes (with its group row) | Row + Minor Failures |
 | Human judgement | `VS` | No | No | **Collection board** (`.cc-code/docs/qa/`), the owner looks |
 
@@ -369,7 +374,7 @@ The visual fourth layer (V verdicts, screenshot baselines, collection board) liv
 /plugin install cc-code
 ```
 
-After install you get the `/cc-code:*` command family, 17 skills, 6 companion agents, and one Stop hook.
+After install you get the `/cc-code:*` command family, 18 skills, 6 companion agents, and one Stop hook.
 
 ## Full Lifecycle
 
@@ -393,8 +398,13 @@ Session open (2 steps)  Read Agent.md (permission table) → status.md (set coor
                        zero mid-run confirmation; lanes in a phase → same role runs in parallel;
                        first phase is the visual foundation: theme + global shell + component gallery; later pages reference the theme only)
        ↓
-/cc-code:agent-whole-qa      Full acceptance (manual call only, paused in the daily line; assertions + five states + elements
+/cc-code:agent-whole-qa      Full acceptance (manual call only, paused; assertions + five states + elements
                        + interfaces + visual fourth layer, FAIL≤3-round loop; fixes grouped by file, in parallel)
+       ↓
+/cc-code:check-fix   Pre-delivery gate (manual): a script scopes this change (scope / fingerprint /
+                       dependency surface, zero LLM) → inspectors gather evidence against the requirements
+                       (assertions turned into scripts, real interface calls, real browser clicks)
+                       → failures fixed on the spot (max 3 rounds) → only then pr / deploy
        ↓
 /cc-code:pr            Deliver to the review platform (conventional commit → push feature branch → open a merge
                        request with the description, then stop; for projects on an external pipeline, which reviews and merges)
@@ -411,7 +421,7 @@ Session open (2 steps)  Read Agent.md (permission table) → status.md (set coor
                            + status.md names F-n and new assertion ids
        ↓
 /cc-code:agent-feature  Incremental pure execution (increment = the F-n assertion list status.md names; dev implements
-                       it in one pass; parallel if lanes)
+                       it in one pass; parallel if lanes) → also runs /cc-code:check-fix before pr / deploy
 
 ────────── A launched UI needs a new look (requirements unchanged) ──────────
 
@@ -421,7 +431,7 @@ Session open (2 steps)  Read Agent.md (permission table) → status.md (set coor
 /cc-code:agent-uiux    Land it: dev regenerates the theme + adjusts look/layout in one pass;
                        stops and hands to the owner if flow/states/interfaces are touched
 
-────────── Anytime, bug fixing takes this branch (paused, to be arranged separately) ──────────
+────────── Anytime, bug fixing takes this branch (paused, to be redesigned) ──────────
 
 /cc-code:plan-debug        No plan mode → qa interrogates + reproduces, writes B-n into active/bugs.md the moment
                            it reproduces (to-diagnose) → dev traces the chain read-only (links/radius/test surface)
@@ -438,7 +448,7 @@ Session open (2 steps)  Read Agent.md (permission table) → status.md (set coor
 /cc-code:init                Run again after plugin upgrade: field migration + handbook refresh
 ```
 
-**The daily line is three pairs**: plan-mvp ⇄ agent-mvp, plan-feature ⇄ agent-feature, plan-uiux ⇄ agent-uiux — plan (conversation to final docs) → execution (dev implements everything in one pass; no qa, no self-check, no self-repair). `plan-uiux` mode one hands off to `agent-mvp`'s visual foundation; mode two restyle hands off to `agent-uiux`. Since 1.13.0 these pairs **chain automatically** after approval: the plan command invokes the execution command, no extra typing. Since 1.16.0 planning ends with no assertion check: the docs land, the orchestrator updates `status.md`, and execution starts. Since 1.14.0 execution commands **ask nothing while running**: spec gaps found while running are parked and handed over once at the end. The debug chain (plan-debug ⇄ agent-debug) and `agent-whole-qa` are paused and kept as-is, to be arranged separately.
+**The daily line is three pairs**: plan-mvp ⇄ agent-mvp, plan-feature ⇄ agent-feature, plan-uiux ⇄ agent-uiux — plan (conversation to final docs) → execution (dev implements everything in one pass; no qa, no self-check, no self-repair). `plan-uiux` mode one hands off to `agent-mvp`'s visual foundation; mode two restyle hands off to `agent-uiux`. Since 1.13.0 these pairs **chain automatically** after approval: the plan command invokes the execution command, no extra typing. Since 1.16.0 planning ends with no assertion check: the docs land, the orchestrator updates `status.md`, and execution starts. Since 1.14.0 execution commands **ask nothing while running**: spec gaps found while running are parked and handed over once at the end. Since 1.17.0 the exit (`pr` / `deploy`) is preceded by the manual `/cc-code:check-fix` gate (it only compares this change against the requirements and fixes failures on the spot); the exit commands trust only a passing inspection. The debug chain (plan-debug ⇄ agent-debug) and `agent-whole-qa` are paused and kept as-is, to be redesigned.
 The `cc-code` skill manages the runtime protocol (role routing + layering) in the background; `init` is the entry. Only one Stop hook (safety net for experience sediment); all other state is written by AI in-conversation.
 
 ## Quick Start
@@ -497,7 +507,8 @@ $cc-code:plan-mvp fires
 
 - Claude's `allowed-tools` allowlist has no Codex equivalent; role sandboxes (`sandbox_mode`) carry the main permission boundary.
 - Claude tool names like `EnterPlanMode` mentioned in skill bodies are ignored by Codex — write safety is backstopped by the guard above; flow safety relies on following the sequence.
-- The 17 skill descriptions may be auto-shortened by Codex's context budget (slightly weaker implicit triggering; explicit `$` invocation is unaffected). The new `pr` command's explicit gate is produced by the generation chain, and `verify-codex.sh` checks gate coverage for every command.
+- The 18 skill descriptions may be auto-shortened by Codex's context budget (slightly weaker implicit triggering; explicit `$` invocation is unaffected). The new `pr` command's explicit gate is produced by the generation chain, and `verify-codex.sh` checks gate coverage for every command.
+- `check-fix` (added in 1.17.0) and the inspector refit are not synced to Codex in this release.
 
 ## Optional Enhancement: codegraph
 
@@ -533,13 +544,13 @@ Anomaly        reports one line (corrupt index / rebuild suggestion); zero outpu
 
 ### Prerequisites for `affected` precise regression
 
-The test-infrastructure contract is registered in `active/project.md` §6 (kept; since 1.16.0 execution commands no longer refuse to run when it is absent — precise regression simply degrades). Three iron rules:
+The test-infrastructure contract is registered in `active/project.md` §6 (kept; since 1.16.0 execution commands no longer refuse to run when it is absent — precise regression simply degrades; check-fix evidence gathering uses these commands too). Three iron rules:
 
 1. **Test code must be in git** — codegraph respects `.gitignore`; ignored tests aren't indexed → `affected` permanently fails. What should be ignored is test **artifacts** (`coverage/` / `test-results/` / `.cc-code/docs/qa/artifacts/`), not test **code**. `init`'s new `.cc-code/test/` is not ignored by default; neither may be the visual tests `.cc-code/test/visual/`, the baselines `baseline/`, or the design directory `.cc-code/design/` — ⛔ never use a global `*.png` / `screenshots/` wildcard to ignore screenshots.
 2. **Tests must import the source under test** — static `import` ✅ dynamic `await import()` ✅ pure HTTP-interface scripts ⛔ (no import edge to trace).
 3. **Non-standard names must register a glob** — defaults match `*.spec.*` / `*.test.*` / `__tests__/`; others need `--filter`.
 
-## Skill List (17)
+## Skill List (18)
 
 **Framework Core (manages flow)**
 
@@ -555,7 +566,8 @@ The test-infrastructure contract is registered in `active/project.md` §6 (kept;
 | `agent-feature` | `/cc-code:agent-feature` | Only write code the feature touches — fast and safe; no tests run, no checks |
 | `plan-debug` | `/cc-code:plan-debug` | (Paused) Trace the bug through the call chain to the root cause (including visual spec errors); bugs.md is maintained automatically, no approval wait, no code changes |
 | `agent-debug` | `/cc-code:agent-debug` | (Paused) Fix per the plan, run affected tests, all green = fixed; visual bugs follow the same chain and require the regression test to exist and pass |
-| `agent-whole-qa` | `/cc-code:agent-whole-qa` | (Manual call only, paused in the daily line) Before launch, drive a browser to click every page and button (including the visual fourth layer); FAILs auto-fixed |
+| `agent-whole-qa` | `/cc-code:agent-whole-qa` | (Manual call only, paused) Before launch, drive a browser to click every page and button (including the visual fourth layer); FAILs auto-fixed |
+| `check-fix` | `/cc-code:check-fix` | Pre-delivery gate (manual): a script scopes this change (scope / fingerprint / dependency surface) → inspectors gather evidence against the requirements → failures fixed on the spot (max 3 rounds) → only then `pr` / `deploy` |
 | `short` | `/cc-code:short` | One-sentence answers (≤50 chars) for simple questions, nothing more |
 | `just-do-it` | `/cc-code:just-do-it` | Tiny change, one sentence, done: dev writes, one log entry; frontend files get a static scan only (record only) |
 | `deploy` | `/cc-code:deploy` | Ship every component per the deployment contract; the orchestrator smoke-tests production (390 / 1440 screenshots and performance sampling); one-command rollback |
@@ -570,16 +582,16 @@ The test-infrastructure contract is registered in `active/project.md` §6 (kept;
 
 ## Agents (6)
 
-Six agents map one-to-one to cc-code roles (**role = agent**; the main thread only orchestrates), **independent of any specific project**; all project conventions defer to `.cc-code/active/project.md` (test / build commands come only from its test-infra contract, kept; execution commands no longer refuse to run when it is absent):
+Six agents map one-to-one to cc-code roles (**role = agent**; the main thread only orchestrates), **independent of any specific project**; all project conventions defer to `.cc-code/active/project.md` (test / build commands come only from its test-infra contract, kept; execution commands no longer refuse to run when it is absent; check-fix evidence gathering uses these commands too):
 
 | agent | Model | cc-code Role | Responsibility |
 | --- | --- | --- | --- |
 | `pm` | opus | PM | Asks requirement questions one by one; infers which ends exist and each end's form and writes the default stack and family into `prd.md` §0 (no questionnaire); lands `prd.md` only once approved. Serves plan-mvp / plan-feature; never reads `ux.md` / `design.md` |
 | `architect` | opus | Architect | codegraph recon + tech Q&A, lands project/data/api plus project.md §1.1 (component family), §6 (test & visual infrastructure), §8 (deploy contract), §9 (phases + lanes; first phase is the visual foundation); never reads `design.md` |
 | `dev` | inherit | Dev | Implements prd/ux/design/api/data in one full pass — no qa, no self-check, no self-repair; **generates** each end's theme files from `design.md` (artifacts, never hand-edited), builds the visual foundation, references theme values only |
-| `qa` | sonnet | QA (paused) | Not dispatched in the daily flow. Kept for `agent-whole-qa` (manual call) and the paused debug chain: layered tests, **visual fourth layer** (V section, visual tests, screenshot baselines, collection board), gates/bugs writes |
+| `qa` | sonnet | Inspector (refitted from QA since 1.17.0) | Compares only this change in check-fix: turns in-scope assertions into scripts, runs them and gathers evidence (real interface calls, real browser clicks); verdicts come only from script results; no full acceptance, no visual layer, no baselines, no bug records |
 | `uiux` | opus | UIUX (L2 two-file author) | Writes `ux.md` (form table / page list / ASCII prototypes / testids / five states / breakpoints / flow) and `design.md` (style and look); produces direction cards, style board and screenshots in `plan-uiux`; **no project code**, appears only in plan-mvp / plan-feature / plan-uiux |
-| `curator` | sonnet | Curator (experience libraries, silent in background) | The only writer of every experience library: adoption bookkeeping, dedups, sleeps / archives, rebuilds INDEX; returns one line only; never touches active files, source or the visual section |
+| `curator` | sonnet | Curator (experience libraries, silent in background) | The only writer of every experience library: runs the three failure gates after executor settlements and check-fix closes (failure marks come from the inspector-maintained gates.md, A/U rows only), classifies, appends, dedups, sleeps / archives, rebuilds INDEX; returns one line only; never touches active files, source or the visual section |
 
 > Agents define "how to do"; cc-code defines "what to do + where"; `.cc-code/active/` is the only coupling interface.
 
@@ -591,7 +603,7 @@ Six agents map one-to-one to cc-code roles (**role = agent**; the main thread on
 ├ L2 Surface ─ ux.md (interaction & layout + five-state matrix, U-number issuer) ──────────── uiux ──┤
 │              design.md (design spec: color/type/spacing/shape/motion/per-end mapping) ───── uiux ──┤
 ├ L3 Impl    ─ project.md  data.md  api.md ─────────────────────────────────── Architect ┤
-├ L4 Accept  ─ gates.md (A+U+V traceability matrix, standard in prd/ux/design) ──────────── QA ───┤
+├ L4 Inspect ─ gates.md (latest inspection detail, standard in prd/ux/design) ── Inspector ─┤
 └ backup/    ─ cold archive: ledgers + retired/ verbatim originals (gitignored) ────────────┘
 ```
 
@@ -604,8 +616,9 @@ Six agents map one-to-one to cc-code roles (**role = agent**; the main thread on
   ② dev forbidden to edit prd/ux/design/api to fit the implementation
   ③ standard and implementation never in the same file: standard in L1/L2
      (pm writes prd, uiux writes ux/design), code in L3 (dev writes)
-  ④ V-scale source = design.md values × ui-gates rules; V ids are issued in
-     gates.md §2.4 — kept as-is, currently used only by agent-whole-qa (manual, paused)
+  ④ V-scale source = design.md values × ui-gates rules (visual layer paused,
+     only agent-whole-qa uses it); the daily flow issues no V ids and
+     gates.md no longer has a V section
 ```
 
 ## Directory Architecture
@@ -615,9 +628,9 @@ Six agents map one-to-one to cc-code roles (**role = agent**; the main thread on
 ```
 cc-code/
 ├── .claude-plugin/   marketplace.json + plugin.json
-├── skills/           17 skill directories
+├── skills/           18 skill directories
 ├── agents/           6 agents (pm / architect / dev / qa / uiux / curator)
-├── scripts/          init.sh (three-track scaffold + scattered-file migration + upgrade archive/audit/relocate, zero rm) / sync-codex.sh / verify-codex.sh
+├── scripts/          init.sh (three-track scaffold + scattered-file migration + upgrade archive/audit/relocate, zero rm) / sync-codex.sh / verify-codex.sh / check-scope.sh (check-fix scope / fingerprint / dependency surface, zero LLM)
 ├── templates/        md skeletons (L0~L4 nine items (incl. design.md) + bugs.md debug sticky note + experience INDEX / topic skeletons)
 ├── docs/             ARCHITECTURE.md
 └── hooks/            the only Stop hook (safety-net reminder for experience sediment: timestamps only, no AI, no network)
@@ -639,7 +652,7 @@ project-root/
     │   ├── project.md     L3 tech constitution (Architect; §1.1 component family / §6 visual infra / §9 visual foundation)
     │   ├── data.md        L3 data contract interface ↔ DB columns (Architect)
     │   ├── api.md         L3 interface contract method/path/in/out/error codes (Architect)
-    │   ├── gates.md       L4 A+U+V acceptance traceability matrix (incl. §2.4 visual section) + unclosed FAILs (kept as-is, paused)
+    │   ├── gates.md       L4 latest inspection detail (written by the check-fix inspector, dev may not read; keeps the consecutive/regression and root-cause columns)
     │   └── bugs.md        🐛 Open-bug working context B-n (kept as-is, paused; on fix PASS the entry moves verbatim to backup/retired/bugs.md)
     ├── design/          🎨 Direction cards / style boards / board screenshots (uiux writes, not project code, **in git**)
     ├── docs/qa/         🔵 Full acceptance reports + collection board + evidence artifacts (agent-whole-qa / qa produce)
@@ -671,13 +684,14 @@ Each role's must-read / writable / forbidden permissions live only in `templates
 
 ## Experience Sediment (fully automatic)
 
-Experience libraries are maintained by the **curator** agent, automatically and silently: the owner does nothing, confirms nothing, rules on nothing, and sees only one result line in the final report (nothing written when nothing changed). Since 1.16.0 failure-lesson accumulation is **paused** (the daily flow has no acceptance to fail in): curator is dispatched when a stage or increment completes and only does adoption bookkeeping — logging adoptions, active days and library upkeep.
+Experience libraries are maintained by the **curator** agent, automatically and silently: the owner does nothing, confirms nothing, rules on nothing, and sees only one result line in the final report (nothing written when nothing changed). Failure-lesson accumulation resumed with check-fix (since 1.17.0): the source is the inspector-maintained `gates.md` (its consecutive/regression and root-cause columns, A/U assertion rows only; visual V rows never enter); a check-fix close dispatches curator in the background, same rule as an executor settlement.
 
 ### Who files it · when
 
 | Role | Part in experience maintenance |
 | --- | --- |
-| **curator** | The **only writer** of every library: adoption bookkeeping, dedup, sleep / archive, rebuild INDEX |
+| **curator** | The **only writer** of every library: runs the three failure gates after settlements and check-fix closes, dedup, sleep / archive, rebuild INDEX |
+| **qa (inspector)** | In the check-fix fix loop, marks consecutive / regression and the root-cause category on A/U assertion rows in `gates.md` (the two columns curator relies on); never files lessons itself |
 | **Orchestrator** | Only dispatches and forwards reports verbatim; never writes a library |
 | **architect / dev** | Read experience as reference questions; the completion report must carry one "adopted experience" line |
 | **pm / uiux** | Read no experience library |
@@ -702,9 +716,9 @@ Experience libraries are maintained by the **curator** agent, automatically and 
 
 agent-whole-qa is not wired in this release.
 
-### Three gates for failure lessons: paused since 1.16.0
+### Three gates for failure lessons
 
-Failure lessons were filed from marks on the acceptance matrix (trigger: consecutive / regression; root cause: implementation defect / design omission; evidence: root cause + source change + repro). With daily acceptance gone, the gates have nothing to read; the rules are kept as-is in `agents/curator.md` and re-arm when failure lessons return.
+Failure lessons are filed from marks the inspector leaves on `gates.md` assertion rows during the check-fix fix loop (trigger: consecutive / regression; root cause: implementation defect / design omission; evidence: root cause + source change + repro). A/U rows only — visual V rows never enter the gates. The full rules live in `agents/curator.md`.
 
 ### How to classify: three levels
 
@@ -804,6 +818,7 @@ cc-code has exactly **one** Stop hook, with a single job: the safety net for exp
 - **Very fast**: compares two file timestamps only - no AI, no network.
 - **No false alarms**: curator's very first step writes the start timestamp.
 - **Only a reminder**: never errors, never blocks the main session.
+- **Since 1.17.0**: the safety net is live again via check-fix — the inspector updates gates.md at close, and a modification newer than the start timestamp triggers the reminder.
 
 > Design history: early versions had a Stop Hook for `errors.md` cold slicing. From 0.5.0 `errors.md` was abolished (pitfalls go into commit messages / git blame, natural trace), the Hook lost its only job and was removed - fitting "one thing does only its own logic": no logic, don't keep it. From 1.10.0 experience sediment runs as a background agent, and "was curator really dispatched after settlement" is a **mechanically decidable** question (two timestamps), so this single hook returns, doing the safety net only.
 
