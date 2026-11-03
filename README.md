@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.17.0** ｜ [English](./README.en.md) ｜ 简体中文
+> Version: **1.18.0** ｜ [English](./README.en.md) ｜ 简体中文
 
 > 极简开发工作流系统 —— 把 LLM 装进「认知沙盒」，让它成为精确、稳定、可溯源的自动化软件工业母机。
 > 宪法原则：**只对结果负责，不在乎过程**（结果是否符合需求是唯一尺子）。
@@ -76,12 +76,14 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
             └─ 主人批准【需求与原型】→ pm 落盘 prd；uiux 落盘 ux.md（页面清单 / ASCII 原型 / testid / 五态 / 断点 / 流转）
      ② 派 architect（全新上下文）─ 逐点问技术 ◄──► 主人
             ├─ 发现需求冲突 → 业务语言转述 → 主人裁决 → pm / uiux 交修订摘要（plan 模式不写盘）→ 回 architect
-            └─ 主人批准【技术批准】→ architect 落盘 project / data / api / §九
+            └─ 主人批准【技术批准】→ architect 落盘 project / data / api / tasks.md（阶段 / 泳道 / 任务；project.md §九 只留指针）
    定风格（plan-uiux，有前端）
      派 uiux ─ 方向卡（营销/品牌类且主人没给方向时才给）→ design.md 草稿 → 风格样板板
             └─ 主人说「定了」（唯一视觉门）→ design.md 锁定 → 进 agent-mvp 的视觉地基
    执行（agent-*）
-     派 dev 一次完整实现（规格缺口挂起，结尾一次交人）
+     主控跑 tasks-plan.sh 取调度（照抄，不自己推理）→ 泳道 ≥2 用 Workflow 逐层并发派 dev
+     （一条泳道一个 dev subagent；Workflow 不可用回退单条消息并发 Agent）；
+     无泳道、单泳道或同层无并发时逐条串行派 dev，每条泳道一次完整实现（规格缺口挂起，结尾一次交人）
    改版（plan-uiux 模式二 ─► agent-uiux）
      uiux 依据主人原话与现有 design.md / ux.md 出目标 design.md ─► 改前改后对照样板板 ─►「定了」─► agent-uiux 落地
    debug（暂停，待重新设计；不进 plan 模式，bugs.md 自动整理，不等批准）
@@ -112,42 +114,50 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
 | **风格「定了」**（plan-uiux，唯一视觉门） | 看风格样板板，说「定了」才锁定；同方向最多 3 轮 | 代码实现 |
 | **方向卡**（有条件） | 仅营销 / 品牌类且你没给方向时，从推荐 1 + 对照 2 里挑；不说话就用推荐 | 具体色值 |
 
-### 并行泳道（1.6.0）：角色串行 ≠ 单线程
+### 并行泳道与脚本化调度（1.6.0 起，1.18.0 重做）：角色串行 ≠ 单线程
 
-串行锁的是**角色顺序**和**派活顺序**，不是「同一角色只能派一个人」（编排方式见下节）。规划时把一个阶段拆成互不相干的泳道，执行时同一角色多人同时干：
+串行锁的是**角色顺序**和**派活顺序**，不是「同一角色只能派一个人」。1.18.0 起「怎么拆、做什么」记在新文件 `active/tasks.md`（阶段 / 泳道 / 任务三张表，architect 单一写者；`project.md` §九 只留指针）；「分层、能否并发、哪些泳道已完成、改动文件归哪条泳道」全部由两个零 LLM 脚本算，主控**照抄输出，不自己推理**：
 
 ```
- 规划（架构师）：拆阶段 → 拆泳道 → 给每条泳道划「只准写哪些文件」
-                 几条泳道都要改的文件 → 单列「地基」泳道，排最前
+ 规划（architect）：tasks.md 拆阶段 → 拆泳道 → 给每条泳道划「只准写哪些文件」
+                    几条泳道都要改的文件 → 单列「地基」泳道，排最前
+                    落盘前必过 tasks-lint.sh 体检（⛔ 带病交付）
         ▼
- 执行（主控）：  地基（单线程）
-                   ▼
-                 Dev 甲 ┃ Dev 乙 ┃ Dev 丙     同时写
-                 ━━━━━━ 栅栏：全部写完 ━━━━━━
-                   └─ 全部写完 ─► 阶段结算（无验收环节）
+ 执行（主控）：   tasks-plan.sh plan <选择器> 照抄调度
+        ▼
+ 地基（单线程）
+        ▼
+ Workflow 第 1 层：Dev 甲 ┃ Dev 乙 ┃ Dev 丙     一泳道一个 dev subagent
+        ▼
+ ━━━━━━ 栅栏：全部写完 ━━━━━━ 归属核对 + status.md 写「任务进度」一行
+        ▼
+ Workflow 第 2 层 …（直到该阶段 / 增量全部泳道完成）
+        ▼
+ 阶段结算（无验收环节）
 ```
 
-| 不变的 | 怎么守住 |
-| --- | --- |
-| dev 一次写完即结算 | 无验收环节，不存在 dev↔QA 回环 |
-| 执行器不规划 | 泳道只来自 `project.md` §九，不合规就退回单线程 |
-| 每个文件一个写者 | 泳道内子 agent 只回报告；落盘写者按 `parallel-lanes.md` |
-| 一次只派一张卡 | 并行只发生在一个阶段 / 一个增量内部 |
+| 要点 | 口径 |
+| :--- | :--- |
+| 谁来算调度 | `scripts/tasks-lint.sh` 体检 + `scripts/tasks-plan.sh` 出分层 / 并发 / 已完成 / 文件归属（均零 LLM） |
+| 怎么并发 | 泳道 ≥2 用 Workflow 一层一层并发（`lanes.workflow.js`）；Workflow 不可用回退单条消息并发 Agent；⛔ 不做「一任务一 subagent」 |
+| 不合规怎么办 | 规划期拦截（architect 修到 LINT=ok 才许交付）；执行期**响亮降级**——单线程跑完，报告首行明说「本次未并发」，⛔ 不静默、⛔ 主控不修表 |
+| 进度与续跑 | 进度只记 `status.md`「任务进度」一行；续跑粒度 = 泳道（已完成的整条跳过，dev 先核对已有实现只补缺），可跨会话 |
+| 单线程合法 | 拆不出两条以上互不相干的泳道就不拆；无泳道自动单线程，老项目零影响 |
 
-没写泳道的老项目自动单线程，零影响。细则：`skills/cc-code/references/parallel-lanes.md`。
+细则：`skills/cc-code/references/parallel-lanes.md`（单一出处）。
 
 #### 全命令并行对照
 
 | 命令 | 会并行吗 | 并行单位 | 谁在并行 | 触发条件 | 同时最多 |
 | --- | --- | --- | --- | --- | --- |
 | `plan-*` | ❌ | — | — | 一问一答，人全程在场 | 1 |
-| `agent-mvp` | ⚠️ 有条件 | 泳道 | 多个 dev | `project.md` §九 本阶段 ≥2 条泳道且体检通过 | 3（缺省） |
-| `agent-feature` | ⚠️ 有条件 | 泳道 | 多个 dev | §九 9.2 本 F 号 ≥2 条泳道 | 3（缺省） |
-| `agent-uiux` | ⚠️ 有条件 | 泳道 | 多个 dev | §九 本次改版范围 ≥2 条泳道 | 3（缺省） |
+| `agent-mvp` | ⚠️ 有条件 | 泳道 | 多个 dev | `tasks-plan.sh plan <阶段>` 报 `PARALLEL=yes`（≥2 条 todo 泳道且体检通过） | 3（缺省） |
+| `agent-feature` | ⚠️ 有条件 | 泳道 | 多个 dev | `tasks-plan.sh plan <F 号>` 报 `PARALLEL=yes`（≥2 条 todo 泳道） | 3（缺省） |
+| `agent-uiux` | ⚠️ 有条件 | 泳道 | 多个 dev | `tasks-plan.sh plan 改版` 报 `PARALLEL=yes`（改版泳道行 ≥2 条） | 3（缺省） |
 | `agent-debug` | ❌ | — | — | （暂停）一条 bug 一条线，拆开丢根因 | 1 |
 | `agent-whole-qa` | ✅ 默认（手动调用，暂停） | 功能模块 fan-out | 多个 qa；修复轮多个 dev | 主人显式手动调用；Claude Code 端走 Workflow，工具不可用则回退 Agent 多开 | 模块数 / 修复组 ≤3 |
 | `just-do-it` | ❌ | — | — | 改动太小，开泳道不划算 | 1 |
-| `check-fix` | ⚠️ 有条件 | 检测片 | 多个检测员（qa） | 本次范围分片 >1，按 project.md §九 并发上限 | 3（缺省） |
+| `check-fix` | ⚠️ 有条件 | 检测片 | 多个检测员（qa） | 本次范围分片 >1，分片由 `tasks-plan.sh owners` 按泳道归属给出，并发上限 = tasks.md 并发上限 | 3（缺省） |
 | `deploy` | ❌ | — | — | 单命令串行 | 1 |
 | `pr` | ❌ | — | — | 单命令串行 | 1 |
 
@@ -160,7 +170,7 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
 ├ L1 意图 ─ prd.md(分模块逻辑+规则+断言 A1..An+需求摘要) ──────── PM ───┤
 ├ L2 表现 ─ ux.md(交互与布局+五态矩阵, U 编号发号处) ─────────── uiux ──┤
 │           design.md(设计规格: 色彩/字体/间距/形状/动效/各端映射) ─ uiux ┤
-├ L3 实现 ─ project.md  data.md  api.md ─────────────────── Architect ┤
+├ L3 实现 ─ project.md  data.md  api.md  tasks.md(阶段/泳道/任务) ─ Architect ┤
 ├ L4 检测 ─ gates.md(本次检测明细, 标准在 prd/ux/design) ──── 检测员 ─┤
 └ backup/ ─ 冷归档：流水表 + retired/ 退役原文（默认不入库）────────────┘
 ```
@@ -201,6 +211,8 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
 ```
 
 **1.15.0：** 生成项目的代码零注释。技术宪法（`project.md` §二）新增第 6 条铁律：代码自己说明自己，意图靠命名与结构表达，源码与测试代码都不许写注释、留被注释掉的代码、`TODO` 标记、冗余分支和死代码，只写达成需求的最短、最准确的实现；工具读取的指令（shebang、lint / 类型检查 / 编译器指令）不算注释。dev 交付前逐文件自查一遍，命中即删净。
+
+**1.18.0：** 任务清单 + 脚本化调度 + Workflow 泳道并发。阶段 / 泳道 / 任务的拆分从 `project.md` §九 搬到新文件 `active/tasks.md`（L3，architect 单一写者，三张表 + 并发上限与五条铁律；§九 就地改成一句指针）；调度全部交给两个零 LLM 脚本——`scripts/tasks-lint.sh` 体检、`scripts/tasks-plan.sh` 出分层 / 并发 / 已完成 / 文件归属，主控照抄输出、不再自己推理；泳道 ≥2 用 Workflow 一层一层并发（一条泳道一个 dev subagent，⛔ 不一任务一 subagent），Workflow 不可用回退单条消息并发 Agent；泳道表不合规规划期拦截（architect 修到 LINT=ok 才许交付）、执行期「响亮降级」（单线程跑完，报告首行明说「本次未并发」，不再静默单线程）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 泳道、可跨会话；check-fix 的分片改由 `tasks-plan.sh owners` 给出；旧项目升级由 init 补建 tasks.md 并派 architect 把 §九 迁入；Codex 端本版未同步。新增脚本 2 个与 `skills/cc-code/references/lanes.workflow.js`，skill 18、agent 6 不变。
 
 **1.17.0：** 新增交付前闸门 `/cc-code:check-fix`——脚本圈定本次改动范围（`scripts/check-scope.sh`：范围 / 指纹 / 依赖面，零 LLM）→ 检测员运行取证比对需求（断言翻成脚本、接口真请求、浏览器真点击）→ 不符合当场修（最多 3 轮）→ 符合才许 `pr` / `deploy`。开发状态与检测状态在 `status.md` 分开记：出口命令只认检测状态，检测指纹绑定当前代码，改动后自动过期（由脚本的 `verify` 算出）。能用脚本的全用脚本。qa 改造为**检测员**（agent 不变）：只比对本次改动，不做全量验收、不做视觉层、不写基线、不记 bug。`agent-whole-qa`、bug 链（plan-debug / agent-debug）暂停，原样保留待重新设计；Codex 端本版未同步。skill 17 → 18，agent 6 不变。
 
@@ -280,7 +292,7 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
 pm ──► uiux ──► architect ──► dev
 (推断端与形态) (ux.md + design.md) (家族/视觉基建契约) (生成主题/实现页面)
    │             │                      │                      │
- §〇 需求摘要   L2 双文件            project.md §一.1/§六/§九    主题文件=生成物
+ §〇 需求摘要   L2 双文件          project.md §一.1/§六 + tasks.md    主题文件=生成物
               （只在规划侧）          （不读 design.md）        （禁手改）
 ```
 
@@ -288,7 +300,7 @@ pm ──► uiux ──► architect ──► dev
 | :--- | :--- | :--- |
 | pm | 从产品雏形推断有哪几端、每端什么形态，把默认技术栈与家族写进 `prd.md` §〇 | 发问卷、写视觉数值、读 `ux.md` / `design.md` |
 | uiux | 写 `ux.md`（布局与交互）与 `design.md`（风格与长相），`plan-uiux` 里出方向卡与样板板 | 写项目代码、出现在任何 `agent-*` 里、碰 `status.md` / `gates.md` |
-| architect | 写 `project.md` §一.1 家族 / §六 视觉基建 / §九 视觉地基阶段 | 读 `design.md`（视觉数值不归它） |
+| architect | 写 `project.md` §一.1 家族 / §六 视觉基建 / `tasks.md` 阶段表（首阶段视觉地基；§九 只留指针） | 读 `design.md`（视觉数值不归它） |
 | dev | 按 `design.md` **生成**各端主题文件、实现页面、搭视觉地基，一次完整实现 | 手改主题生成物、在主题入口外写死色值、混第二家族 |
 
 ### 十种形态 · 默认栈 · 单家族
@@ -330,7 +342,7 @@ pm ──► uiux ──► architect ──► dev
 
 | 事项 | 口径 |
 | :--- | :--- |
-| 视觉地基 | `project.md` §九 **首个阶段固定**：主题入口 + 全局框架 + 组件陈列页（项目里**不上线**的路由）；业务页面排在它之后，做完即进业务阶段（无复核、无基线） |
+| 视觉地基 | `tasks.md` 阶段表**首个阶段固定**（`project.md` §九 只留指针）：主题入口 + 全局框架 + 组件陈列页（项目里**不上线**的路由）；业务页面排在它之后，做完即进业务阶段（无复核、无基线） |
 | 目录归属 | `.cc-code/design/`（uiux 写：方向卡、样板板与截图，入 git）；`.cc-code/test/visual/`、`baseline/` 与 `.cc-code/docs/qa/` 为暂缓的验收产物目录（仅 agent-whole-qa 使用） |
 | 忽略口径 | 只忽略临时产物（`docs/qa/artifacts/`、`coverage/`、`test-results/`）；⛔ 绝不用 `*.png` / `screenshots/` 全局通配 ignore 截图，⛔ 设计目录必须入库 |
 
@@ -363,7 +375,7 @@ pm ──► uiux ──► architect ──► dev
 ## 完整生命周期
 
 ```
-/cc-code:init          搭场域（9 个规范骨架 + bugs.md debug 便签 + 迁移散落物 + 盖版本戳
+/cc-code:init          搭场域（9 个规范骨架 + tasks.md 任务清单 + bugs.md debug 便签 + 迁移散落物 + 盖版本戳
                        + 设计目录与截图基线目录 + 刷新 .cc-code/README.md 使用手册）
                        旧版场域自动走升级迁移（零删除）
        ↓
@@ -373,13 +385,13 @@ pm ──► uiux ──► architect ──► dev
                        pm 推断端与形态、默认栈与家族（不发问卷）
                        → uiux 写页面原型 →【批准一：需求与原型】
                        → architect 问技术方案 →【批准二：技术方案】
-                       → 落盘五件（prd/ux/project/data/api；design.md 留给 plan-uiux）
+                       → 落盘六件（prd/ux/project/data/api + tasks.md 任务清单；design.md 留给 plan-uiux）
        ↓
 /cc-code:plan-uiux   （有前端必走）模式一 定风格：方向卡（有条件）→ design.md 草稿
                        → 风格样板板 → 你说「定了」（唯一视觉门）→ 锁定
        ↓
 /cc-code:agent-mvp  纯执行（读定稿文档，dev 一次完整实现，中途零确认；
-                       阶段内有泳道则同角色多人并发；
+                       泳道 ≥2 时 Workflow 逐层并发——调度由 tasks-plan.sh 算、主控照抄，一泳道一个 dev；
                        首阶段视觉地基：主题 + 全局框架 + 组件陈列页，之后页面只引用主题）
        ↓
 /cc-code:agent-whole-qa      全量验收（断言 + 五态 + 元素 + 接口 + 视觉第四层，FAIL≤3轮回环；
@@ -404,7 +416,7 @@ pm ──► uiux ──► architect ──► dev
                            +就地收敛落盘（落盘即定稿）
                            +status.md 点名 F-n 与新断言号
        ↓
-/cc-code:agent-feature  增量纯执行（增量范围 = status.md 点名的 F-n 断言清单 → dev 一次完整实现；有泳道则并发）
+/cc-code:agent-feature  增量纯执行（增量范围 = status.md 点名的 F-n 断言清单 → dev 一次完整实现；泳道 ≥2 则 Workflow 逐层并发）
                            → 收工同样过 /cc-code:check-fix 才许 pr / deploy
 
 ────────── 已上线界面要改长相（需求不变）走这条支线 ──────────
@@ -413,7 +425,7 @@ pm ──► uiux ──► architect ──► dev
                        → 改前改后对照样板板 → 你说「定了」→ status「已定未实现」
        ↓
 /cc-code:agent-uiux    落地：dev 重生成主题 + 调长相与布局，一次完整实现；
-                       碰流转/五态/接口就停下交人
+                       泳道 ≥2 则 Workflow 逐层并发；碰流转/五态/接口就停下交人
 
 ────────── 任意时刻修 bug 走这条支线（需求明确但实现错了）──────────
 
@@ -430,7 +442,7 @@ pm ──► uiux ──► architect ──► dev
 /cc-code:init                插件升级后再跑一次：场域迁移 + 手册刷新到最新
 ```
 
-**主线是 8 个 skill 四对配对串起来**：plan-mvp ⇄ agent-mvp、plan-feature ⇄ agent-feature、plan-uiux ⇄ agent-uiux、plan-debug ⇄ agent-debug（暂停）—— 规划（商讨落盘定稿）→ 执行（dev 一次完整推进）。`plan-uiux` 模式一定完风格接 `agent-mvp` 的视觉地基，模式二改版接 `agent-uiux`。1.13.0 起这四对在规划批准后**自动接上**：执行命令由 plan 直接调起，不用再敲。1.14.0 起执行命令**运行中零提问**：运行中的规格缺口只挂起、结尾一次交人。1.17.0 起出口前由人手动跑交付前闸门 `/cc-code:check-fix`（只比对本次改动是否符合需求、有问题当场修），`pr` / `deploy` 只认「检测＝符合」。
+**主线是 8 个 skill 四对配对串起来**：plan-mvp ⇄ agent-mvp、plan-feature ⇄ agent-feature、plan-uiux ⇄ agent-uiux、plan-debug ⇄ agent-debug（暂停）—— 规划（商讨落盘定稿）→ 执行（dev 一次完整推进）。`plan-uiux` 模式一定完风格接 `agent-mvp` 的视觉地基，模式二改版接 `agent-uiux`。1.13.0 起这四对在规划批准后**自动接上**：执行命令由 plan 直接调起，不用再敲。1.14.0 起执行命令**运行中零提问**：运行中的规格缺口只挂起、结尾一次交人。1.17.0 起出口前由人手动跑交付前闸门 `/cc-code:check-fix`（只比对本次改动是否符合需求、有问题当场修），`pr` / `deploy` 只认「检测＝符合」。1.18.0 起阶段 / 泳道 / 任务拆分记在 `active/tasks.md`，执行调度由脚本算（主控照抄输出）、泳道并发用 Workflow。
 `cc-code` skill 在背后管运行时协议（角色路由 + 分层），`init` 是入场。仅一个 Stop hook 做经验整理保底，其余状态由 AI 顺手写。
 
 ## 快速开始
@@ -444,7 +456,7 @@ pm ──► uiux ──► architect ──► dev
 - **新项目**：直接搭场域 + 盖版本戳，切 PM 等需求。
 - **旧项目（无 `.cc-code/`）**：备份旧 `CLAUDE.md` → `.cc-code/backup/YYYY-MM/CLAUDE.md.legacy`，主控只分拣，按文件派 pm / uiux / architect / qa 按映射表分拆回填 `active/` 各文件（`prd`→pm、`ux`/`design`→uiux、`project/data/api`→architect、`gates/bugs`→qa），`Agent.md` 与根目录 `CLAUDE.md` 由 init 脚本按插件模板覆盖。
 - **前端项目**：`init` 建好 `.cc-code/design/`（方向卡与样板板）与 `.cc-code/test/visual/baseline/`（截图基线）两个目录，两者都入 git；升级轨会做一次机械前端探测，无前端时 `design.md` 只建骨架并标「不适用（无前端）」，不派 uiux。
-- **旧版场域（已有 `.cc-code/` 但版本戳缺失或更旧）**：自动走升级迁移 —— **归档 → 清点 → 迁移 → 校验 → 归位 → 盖戳**，`init.sh` 中 `rm` 出现 0 次，旧物只 `cp` 快照与 `mv` 归位，内容永远可回溯。校验门未过则停手，戳不盖，下次 `init` 仍判为待升级。
+- **旧版场域（已有 `.cc-code/` 但版本戳缺失或更旧）**：自动走升级迁移 —— **归档 → 清点 → 迁移 → 校验 → 归位 → 盖戳**，`init.sh` 中 `rm` 出现 0 次，旧物只 `cp` 快照与 `mv` 归位，内容永远可回溯。校验门未过则停手，戳不盖，下次 `init` 仍判为待升级。1.18.0 起缺 `tasks.md` 则补建；`project.md` §九 有实质内容时派 architect 把阶段 / 泳道表迁入 tasks.md，§九 就地改成指针。
 
 > 根目录 `CLAUDE.md` 是纯入口引导（会话开启协议 + 三铁律 + 文件索引），不含业务状态。Claude Code 原生自动加载它，从而被引导进 `.cc-code/` 状态机。
 
@@ -490,7 +502,7 @@ $cc-code:plan-mvp 触发
 - Claude 侧 `allowed-tools` 工具白名单在 Codex 无等价物，由角色沙箱（`sandbox_mode`）承接主要权限边界。
 - skill 正文提及的 `EnterPlanMode` 等 Claude 工具名，Codex 读到时会忽略 —— 写盘安全由上表护栏兜底，流程安全靠人按序操作。
 - 18 个 skill 描述可能被 Codex 的上下文预算自动压短（隐式触发灵敏度略降，`$` 显式调用不受影响）。新增命令 `pr` 的显式闸门随生成链产出，`verify-codex.sh` 会核对每个命令的闸门覆盖。
-- 1.17.0 新增的 `check-fix` 命令与检测员改造，Codex 端本版未同步。
+- 1.17.0 新增的 `check-fix` 命令与检测员改造、1.18.0 的任务清单（tasks.md）/ 脚本化调度 / Workflow 泳道并发，Codex 端均未同步。
 
 ## 可选增强：codegraph
 
@@ -544,9 +556,9 @@ $cc-code:plan-mvp 触发
 | `plan-mvp` | `/cc-code:plan-mvp` | 做新项目：pm 逐条问清需求并推断端与形态（不发问卷），uiux 画页面原型；【需求与原型批准】后 architect 问技术方案，【技术批准】后落盘 |
 | `plan-feature` | `/cc-code:plan-feature` | 加新功能前先扫现有代码与已锁的视觉规格查冲突，列出改哪建哪；新页版式两档（免门登记 / 回门转 `plan-uiux`） |
 | `plan-uiux` | `/cc-code:plan-uiux` | 定前端风格：方向卡（有条件）→ `design.md` 草稿 → 风格样板板，你说「定了」才锁；已上线界面要改版也走这里（模式二） |
-| `agent-mvp` | `/cc-code:agent-mvp` | 按定好的方案写码：首阶段视觉地基（主题 + 全局框架 + 组件陈列页），之后页面只引用主题数值；dev 一次完整实现，规格缺口结尾一次交人 |
-| `agent-uiux` | `/cc-code:agent-uiux` | 把「风格已定未实现」落进代码：dev 重新生成主题、调长相与布局，一次完整实现 |
-| `agent-feature` | `/cc-code:agent-feature` | 只写新功能涉及的代码，增量范围 = status 点名的 F-n 断言清单，一次写完即结算 |
+| `agent-mvp` | `/cc-code:agent-mvp` | 按定好的方案写码：首阶段视觉地基（主题 + 全局框架 + 组件陈列页），之后页面只引用主题数值；dev 一次完整实现，规格缺口结尾一次交人；泳道 ≥2 时 Workflow 逐层并发（调度由 tasks-plan.sh 算，主控照抄） |
+| `agent-uiux` | `/cc-code:agent-uiux` | 把「风格已定未实现」落进代码：dev 重新生成主题、调长相与布局，一次完整实现；泳道 ≥2 时 Workflow 逐层并发 |
+| `agent-feature` | `/cc-code:agent-feature` | 只写新功能涉及的代码，增量范围 = status 点名的 F-n 断言清单，一次写完即结算；泳道 ≥2 时 Workflow 逐层并发 |
 | `plan-debug` | `/cc-code:plan-debug` | （暂停，待重新设计）出 bug 后顺着代码调用链查到根因（含视觉规格错），bugs.md 自动整理、不等批准，不写码 |
 | `agent-debug` | `/cc-code:agent-debug` | （暂停，待重新设计）按修复方案改代码，跑相关测试全绿才算修好；视觉 bug 同链，回归测试必须存在且通过 |
 | `agent-whole-qa` | `/cc-code:agent-whole-qa` | 上线前开浏览器把每个页面每个按钮全点一遍（含视觉第四层），FAIL 自动修（暂停，主人显式手动调用） |
@@ -572,8 +584,8 @@ $cc-code:plan-mvp 触发
 | agent | 模型 | cc-code 角色 | 职责 |
 | --- | --- | --- | --- |
 | `pm` | opus | PM | 逐点问需求至通顺；推断有哪几端、每端什么形态，把默认技术栈与组件库家族写进 `prd.md` §〇（不发问卷）；批准后只落盘 `prd.md`。服务 plan-mvp / plan-feature；不读 `ux.md` / `design.md` |
-| `architect` | opus | Architect | codegraph 侦察 + 逐点问技术，批准后落盘 project/data/api 与 project.md §一.1（组件库家族）、§六（测试与视觉基建）、§八（部署契约）、§九（阶段+泳道，首阶段视觉地基）；不读 `design.md` |
-| `dev` | inherit | Dev | 按 prd/ux/design/api/data 实现代码，一次完整实现；按 `design.md` **生成**各端主题文件（生成物禁手改）、搭视觉地基、只引用主题数值；规格缺口挂起、结尾一次交人 |
+| `architect` | opus | Architect | codegraph 侦察 + 逐点问技术，批准后落盘 project/data/api 与 project.md §一.1（组件库家族）、§六（测试与视觉基建）、§八（部署契约）、tasks.md（阶段 / 泳道 / 任务三张表，唯一写者；project.md §九 只留指针，首阶段视觉地基记在 tasks.md 阶段表）；不读 `design.md` |
+| `dev` | inherit | Dev | 按 prd/ux/design/api/data 实现代码，一次完整实现；按 `design.md` **生成**各端主题文件（生成物禁手改）、搭视觉地基、只引用主题数值；规格缺口挂起、结尾一次交人；泳道模式拿指针式任务单（选择器 + 泳道 + 覆盖断言 + 只准写），按 tasks.md 任务号顺序实现，一泳道一个 dev subagent |
 | `qa` | sonnet | QA（检测员） | 1.17.0 起改造为检测员：check-fix 中只比对本次改动——把范围内断言翻成脚本、跑脚本取证（接口真请求、浏览器真点击），结论只认脚本结果；不做全量验收、不做视觉层、不写基线、不记 bug；dev 修复只拿「不符合」清单原样 |
 | `uiux` | opus | UIUX（L2 双文件作者） | 写 `ux.md`（形态表 / 页面清单 / ASCII 原型 / testid / 五态 / 断点 / 流转）与 `design.md`（风格与长相）；`plan-uiux` 里出方向卡、风格样板板与截图；**不写项目代码**，只在 plan-mvp / plan-feature / plan-uiux 出场 |
 | `curator` | sonnet | Curator（经验整理，后台静默） | 所有经验库的唯一写者：执行器结算后与 check-fix 收口后过三道筛（失败标记来自检测员维护的 gates.md，只适用 A / U 断言行）、分级、追加、去重、休眠 / 归档、重建 INDEX；只回一行结果；不碰 active、源码与视觉段 |
@@ -587,7 +599,7 @@ $cc-code:plan-mvp 触发
 ├ L1 意图 ─ prd.md(分模块逻辑+规则+断言 A1..An+需求摘要) ──────── PM ───┤
 ├ L2 表现 ─ ux.md(交互与布局+五态矩阵, U 编号发号处) ─────────── uiux ──┤
 │           design.md(设计规格: 色彩/字体/间距/形状/动效/各端映射) ─ uiux ┤
-├ L3 实现 ─ project.md  data.md  api.md ─────────────────── Architect ┤
+├ L3 实现 ─ project.md  data.md  api.md  tasks.md(阶段/泳道/任务) ─ Architect ┤
 ├ L4 检测 ─ gates.md(本次检测明细, 标准在 prd/ux/design) ──── 检测员 ─┤
 └ backup/ ─ 冷归档：流水表 + retired/ 退役原文（默认不入库）────────────┘
 ```
@@ -616,10 +628,10 @@ $cc-code:plan-mvp 触发
 ```
 cc-code/
 ├── .claude-plugin/   marketplace.json + plugin.json
-├── skills/           18 个 skill 目录
+├── skills/           18 个 skill 目录（cc-code/references/ 含 parallel-lanes.md 与 lanes.workflow.js 泳道 Workflow 脚本）
 ├── agents/           6 个 agent（pm / architect / dev / qa / uiux / curator）
-├── scripts/          init.sh（三轨脚手架 + 散落物迁移 + 升级归档/清点/归位，零 rm）/ sync-codex.sh / verify-codex.sh / check-scope.sh（check-fix 的范围 / 指纹 / 依赖面，零 LLM）
-├── templates/        md 骨架（L0~L4 九件（含 design.md）+ bugs.md debug 施工便签 + 经验库 INDEX / 主题文件骨架）
+├── scripts/          init.sh（三轨脚手架 + 散落物迁移 + 升级归档/清点/归位，零 rm）/ sync-codex.sh / verify-codex.sh / check-scope.sh（check-fix 的范围 / 指纹 / 依赖面，零 LLM）/ tasks-lint.sh + tasks-plan.sh（任务清单体检与调度：分层 / 并发 / 已完成 / 文件归属，零 LLM）
+├── templates/        md 骨架（L0~L4 十件（含 design.md / tasks.md）+ bugs.md debug 施工便签 + 经验库 INDEX / 主题文件骨架）
 ├── docs/             ARCHITECTURE.md
 └── hooks/            唯一的 Stop hook（经验整理保底提醒：只比时间戳，不调 AI、不联网）
 ```
@@ -633,11 +645,12 @@ cc-code/
     ├── README.md          🧭 使用手册（每次 init 刷新：项目逻辑 / Skill / 使用方案 / 示例）
     ├── active/          🔴 热数据（每次对话必读，按 L0~L4 分层）
     │   ├── Agent.md       L0 角色路由表 / 最高宪法
-    │   ├── status.md      L0 当前坐标 + 卡点 + 下一步 + 「风格：」行（主控写；里程碑在 backup/milestone-log.md）
+    │   ├── status.md      L0 当前坐标 + 卡点 + 下一步 + 「风格：」行 + 「任务进度：」行（主控写；里程碑在 backup/milestone-log.md）
     │   ├── prd.md         L1 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（PM）
     │   ├── ux.md          L2 交互与布局 + 五态矩阵（uiux）
     │   ├── design.md      L2 设计规格（颜色/字体/间距/形状/动效/组件长相/各端映射；uiux）
-    │   ├── project.md     L3 技术宪法（Architect；§一.1 组件库家族 / §六 视觉基建 / §九 视觉地基）
+    │   ├── project.md     L3 技术宪法（Architect；§一.1 组件库家族 / §六 视觉基建 / §九 阶段泳道指针 → tasks.md）
+    │   ├── tasks.md       L3 任务清单：阶段 / 泳道 / 任务三张表（Architect 唯一写者；进度不在此，记 status.md「任务进度」）
     │   ├── data.md        L3 数据契约 interface ↔ DB 列（Architect）
     │   ├── api.md         L3 接口契约 method/path/入参/出参/错误码（Architect）
     │   ├── gates.md       L4 本次检测明细（check-fix 检测员写，Dev 禁读；保留「连续 / 回归」「根因类别」两列）

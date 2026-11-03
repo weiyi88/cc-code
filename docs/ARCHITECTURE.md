@@ -13,8 +13,9 @@
 skills/      18 个目录  → /cc-code:<name> 显式调用 或 自然语言自动触发
 agents/       6 个 .md → pm / architect / dev / qa / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 双文件写者，只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者；qa 自 1.17.0 起改造为检测员——只比对本次改动，check-fix 使用；agent-whole-qa 与 debug 链暂停，待重新设计）
 hooks/        hooks.json + curator-reminder.sh（唯一的 Stop hook：经验整理保底提醒，只比时间戳，不调 AI、不联网；日常执行已不写验收记录，hook 仅在验收记录变化时触发）
-scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）+ check-scope.sh（check-fix 的范围 / 指纹 / 依赖面 / 检测状态，零 LLM）
-templates/   10 个 .md 骨架（L0~L4 九件 + bugs.md debug 施工便签）+ references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
+scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）+ check-scope.sh（check-fix 的范围 / 指纹 / 依赖面 / 检测状态，零 LLM）+ tasks-lint.sh（tasks.md 体检，零 LLM）+ tasks-plan.sh（plan / owners 调度：分层 / 并发 / 已完成 / 泳道文件归属，零 LLM）
+templates/   11 个 .md 骨架（L0~L4 十件（含 design.md / tasks.md）+ bugs.md debug 施工便签）+ references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
+skills/cc-code/references/  共用参考（parallel-lanes.md 泳道协议唯一出处 + lanes.workflow.js 泳道 Workflow 脚本（1.18.0，一次调用一层）等，执行器正文一行指针引用）
 assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→ init.sh --codex 落用户项目
 ```
 
@@ -29,6 +30,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 > 1.15.0 起 **零注释铁律**：生成项目的源码与测试代码一律不写注释（唯一出处 = `templates/project.md` §二第 6 条），dev 交付前自查一行只指向该条（`agents/dev.md` Step 4），qa 不新增审查职责。
 > 1.16.0 起 **执行去验收**：plan 断言之后 dev 一次完整实现，取消除 `agent-whole-qa` 外全部 qa 参与（规划、执行、出口命令）、自检、自修与 dev↔qa 回环——plan-mvp / plan-feature 的「开工前断言体检」（1.14.0 引入）与 plan-uiux 模式二的现状体检整步删除，日常链收敛为 pm → uiux → architect → dev；执行命令不写测试、不跑检查、无轮次、无回归，规格缺口仍按 `dev-qa-loop` §九挂起、结尾一次交人。agent-whole-qa、bug 链（plan-debug / agent-debug / bugs.md）、gates.md、qa agent（`agents/qa.md`）、curator 失败教训通道、截图基线暂缓，原样保留，待另行安排；deploy / pr 出口已去 qa。
 > 1.17.0 起 **交付前闸门 check-fix**：新增 `/cc-code:check-fix`（人手动触发，出口侧与 `pr` / `deploy` 同组、排在其前）——主链收敛为 plan（人批准）→ agent-*（dev 一次完整实现）→ check-fix（人手动）→ pr / deploy（只认「检测＝符合」）。开发状态与检测状态在 `status.md` 分开记，出口命令只认检测状态；检测指纹绑定当前代码，改动后由 `check-scope.sh verify` 判「过期」。范围 / 指纹 / 依赖面由 `scripts/check-scope.sh` 机械产出（零 LLM）。qa 改造为**检测员**（agent 不变）：只比对本次改动、写脚本跑脚本取证。`agent-whole-qa`、bug 链（plan-debug / agent-debug / bugs.md）由「暂缓」改标「暂停」，原样保留待重新设计；Codex 端本版未同步（流程图见下节）。
+> 1.18.0 起 **任务清单 + 脚本化调度 + Workflow 泳道并发**：新增 `templates/tasks.md`（L3，architect 唯一写者，阶段 / 泳道 / 任务三张表 + 并发上限与五条铁律），`project.md` §九 就地改成一句指针（原文迁 backup/retired/）；新增零 LLM 脚本 `scripts/tasks-lint.sh`（体检，architect 落盘前必过）与 `tasks-plan.sh`（`plan` 出分层 / 并发 / 已完成，`owners` 按「只准写」归属 check-fix 分片），主控照抄输出不推理；新增 `skills/cc-code/references/lanes.workflow.js`（泳道 Workflow 脚本，一次调用一层，一条泳道一个 dev subagent；Workflow 不可用回退单条消息并发 Agent）；泳道表不合规规划期拦截、执行期**响亮降级**（单线程跑完，报告首行明说「本次未并发」）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 泳道、可跨会话；旧项目升级缺 tasks.md 由 init 补建、§九 有实质内容则派 architect 迁入；Codex 端本版未同步（调度图见「并行泳道」节）。
 
 ## 交付前闸门 check-fix（1.17.0）
 
@@ -39,7 +41,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
         │
  ① 脚本定范围（零 LLM）──► 改动清单 + 依赖面 + 检测指纹
         │
- ② 主控按泳道分片 ──► 每片一个检测员并发
+ ② 分片由 tasks-plan.sh owners 按泳道「只准写」归属给出 ──► 每片一个检测员并发
         │
  ③ 硬证据：构建 / 类型 / 静态检查（失败即记「不符合」）
         │
@@ -92,7 +94,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
  pm ──► uiux ──► architect ──► dev
 (推断端与形态) (ux.md + design.md) (家族与视觉基建契约) (生成主题/实现页面)
    │           │                     │                     │
- prd.md    L2 双文件             project.md §一.1/§六/§九   主题文件是生成物
+ prd.md    L2 双文件           project.md §一.1/§六 + tasks.md   主题文件是生成物
           （只在规划侧）          （不读 design.md）        （禁手改）
 ```
 
@@ -125,7 +127,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 
 ### 视觉地基与基线
 
-- `project.md` §九 首个阶段固定为**视觉地基**：主题入口 + 全局框架 + 组件陈列页（不上线路由）；业务页面泳道在视觉门过之前不开工。
+- `tasks.md` 阶段表首个阶段固定为**视觉地基**（1.18.0 起阶段表在 tasks.md，`project.md` §九 只留指针）：主题入口 + 全局框架 + 组件陈列页（不上线路由）；业务页面泳道在视觉门过之前不开工。
 - 视觉测试 `.cc-code/test/visual/`、截图基线 `.cc-code/test/visual/baseline/`、允许值集合：保留为 **agent-whole-qa（手动调用，暂缓）的资产**，日常执行不写、不冻结基线；`init.sh` 只建目录并写忽略注释，⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。
 - 运行时视觉检查（浏览器层）1.16.0 起日常不跑；该条款仅 agent-whole-qa（暂缓）使用。
 
@@ -195,24 +197,55 @@ codegraph MCP server **只暴露 `codegraph_explore` 一个工具**。
 `codegraph_search` / `codegraph_node` / `codegraph_callers` **不是 MCP 工具**，
 写进 `allowed-tools` 是死声明：不报错、不生效、只误导后续读者。
 
-## 并行泳道（1.6.0）
+## 并行泳道与调度（1.6.0 起，1.18.0 脚本化）
 
 > 串行锁的是角色顺序与派活顺序，不是「同一角色只能派一个人」。dashboard 的「进行中只放 1 张卡」是**卡片级**串行，泳道只在一张卡内部。
 
 | 部件 | 唯一出处 | 写者 / 读者 |
 | :--- | :--- | :--- |
-| 泳道表格式 + 四条拆分铁律 | `templates/project.md` §九 表头 | Architect 写（plan-mvp / plan-feature）· 执行器只读 |
-| 栅栏 / 体检 / 退回 / 汇合回归 / 写回纪律 | `skills/cc-code/references/parallel-lanes.md` | 三个执行器主控 |
+| 阶段 / 泳道 / 任务三张表 + 五条铁律 | `templates/tasks.md`（生成项目 `active/tasks.md`，L3） | Architect 唯一写者（plan-mvp / plan-feature / agent-uiux 改版前补行）· 执行器只读；`project.md` §九 只留一句指针 |
+| 泳道体检 | `scripts/tasks-lint.sh`（零 LLM） | architect 落盘前必过（LINT=ok 才许交付）；主控执行期复跑，invalid 只响亮降级、⛔ 不修表 |
+| 调度（分层 / 并发 / 已完成 / 泳道文件归属） | `scripts/tasks-plan.sh plan / owners`（零 LLM） | 执行器主控 `plan` 照抄取调度；check-fix 主控 `owners` 取检测分片 |
+| 栅栏 / 响亮降级 / 写回纪律 / Workflow 编排 | `skills/cc-code/references/parallel-lanes.md` | 三个执行器主控 |
+| 泳道 Workflow 脚本（一次调用一层） | `skills/cc-code/references/lanes.workflow.js` | 执行器主控传 args · Workflow 引擎执行；不可用回退单条消息并发 Agent |
 | dev 泳道纪律（只准写 / 自检范围 / 文件清单列全） | `agents/dev.md`「泳道模式」 | dev subagent |
-| whole-qa fan-out 的 Workflow 脚本 | `skills/agent-whole-qa/references/whole-qa.workflow.js` | agent-whole-qa 主控传 args · Workflow 引擎执行（手动调用，暂缓） |
+| whole-qa fan-out 的 Workflow 脚本 | `skills/agent-whole-qa/references/whole-qa.workflow.js` | agent-whole-qa 主控传 args · Workflow 引擎执行（手动调用，暂停） |
 
 ```
- §九 没写泳道 ──────────► 单线程（1.5.x 行为，老项目零影响）
- 体检通过              ──► 地基 → 同层泳道 Dev 并发 → 栅栏（核对各泳道文件归属）
-                           → 阶段结算（1.16.0 起无 QA 并发、无汇合回归）
+ tasks.md 没写泳道（STATE=none） ──► 单线程（合法答案，报一行「本阶段单线程」；老项目零影响）
+ LINT=ok 且 PARALLEL=yes ──────────► 地基 → 逐层 Workflow 泳道 Dev 并发 → 栅栏（归属核对）
+                                       → 阶段结算（1.16.0 起无 QA 并发、无汇合回归）
+ LINT 不过（STATE=invalid） ────────► 响亮降级：单线程跑完，报告首行写明原因，不静默
 ```
 
-> 选型：栅栏同步（不选各泳道各跑各的，后者会让进度坐标与写者出现多头）；同一工作区 + 只准写边界（不选每泳道一个 git worktree，免合并步骤；冲突多了再升级）。`agent-debug` / `just-do-it` 不并行。泳道只服务 `agent-mvp` / `agent-feature` / `agent-uiux`，1.16.0 起只 dev 并发 + 栅栏归属核对；`agent-whole-qa` 按功能模块 fan-out、不读 §九（手动调用，暂缓）。
+执行器主控的调度分支（照抄 `tasks-plan.sh plan` 输出，不自己推理）：
+
+```
+ architect 落盘 tasks.md（先过 tasks-lint.sh 体检）
+        │
+ 主控读 status.md「任务进度」取已完成任务号
+        │
+        ▼
+ tasks-plan.sh plan <选择器> --done <已完成任务号>
+        │
+ ┌─ STATE 分支 ──────────────────────────────────────────────┐
+ │  ALLDONE=yes ──► 该阶段 / 增量整体跳过                      │
+ │  PARALLEL=yes ─► 按 LAYER 逐层调 Workflow（一次调用一层）    │
+ │  PARALLEL=no ──► 普通派一次 dev（单泳道或仅剩一条待办）       │
+ │  none ──► 单线程 dev（开工前报一行「本阶段单线程（无泳道）」）  │
+ │  invalid ─► 响亮降级：单线程跑完，交人报告首行写明未并发原因    │
+ └───────────────────────────────────────────────────────────┘
+        │（并发路径）
+ 层内：一条泳道一个 dev subagent（Workflow 不可用 → 单条消息并发 Agent）
+        │
+        ▼
+ 栅栏：该层全部写完 ──► 泳道归属核对 ──► status.md「任务进度」写已完成任务号
+        │
+        ▼
+ 下一层 … 全部层完成 ──► 阶段 / 增量结算（curator 后台整理）
+```
+
+> 选型：栅栏同步（不选各泳道各跑各的，后者会让进度坐标与写者出现多头）；同一工作区 + 只准写边界（不选每泳道一个 git worktree，免合并步骤；冲突多了再升级）。`agent-debug` / `just-do-it` 不并行。泳道只服务 `agent-mvp` / `agent-feature` / `agent-uiux`，1.16.0 起只 dev 并发 + 栅栏归属核对，1.18.0 起一泳道一个 dev subagent、⛔ 不一任务一 subagent；`agent-whole-qa` 按功能模块 fan-out、不读 tasks.md（手动调用，暂停）。进度不写进 tasks.md，只记 status.md「任务进度」一行，续跑粒度 = 泳道。
 
 ## 散落物迁移（init.sh 的判定链）
 

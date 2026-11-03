@@ -60,7 +60,25 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 启动校准 → 开工定位 → ①Dev 一次完整实现（重生成主题 + 调长相/布局）→ 校准 → 结算
 ```
 
-> 有泳道时按 `project.md` §九 与 `parallel-lanes.md` 并发，dev 并发；细则见并行协议，本节不复述。
+> 有泳道时按下方「调度」表并发；细则唯一出处 = `../cc-code/references/parallel-lanes.md`，本节不复述。
+
+## 调度（开工前，主控照抄脚本输出，⛔ 不自己推理）
+
+```
+ 读 status.md「任务进度」取已完成任务号
+    → 跑 tasks-plan.sh plan 改版 --done <已完成任务号>
+    → 按 STATE / PARALLEL 分支（照抄输出）
+```
+
+| 输出 | 动作 |
+| :--- | :--- |
+| `ok` + `ALLDONE=yes` | 本次改版任务已全部完成 → 跳过 |
+| `ok` + `PARALLEL=yes` | 按 `LAYER` 逐层调 Workflow（`$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/lanes.workflow.js`，一次调用一层）；层间做栅栏归属核对并更新 `status.md`「任务进度」；Workflow 不可用 → 回退同层单条消息并发派多个 Agent（任务单与口径完全相同） |
+| `ok` + `PARALLEL=no` | 按 `LAYER` 顺序，每条 `todo` 泳道各派一次 dev，串行（泳道模式任务单；只剩一条 `todo` 就派一次） |
+| `none`（含 `tasks.md` 没有改版行） | 单线程派 dev，开工前报一行「本次改版单线程（无泳道）」 |
+| `invalid` | **响亮降级**：单线程跑完，交人报告第一行写明「本次未并发：\<ERROR 的人话\>；修表走 /cc-code:plan-feature」，并在 `status.md` 卡点写一行；⛔ 不修表、⛔ 不静默 |
+
+> 改版泳道行的补写见 `active/tasks.md` §二（主控开工前派 architect 就地补写；`tasks.md` 无改版行 = 默认单线程，⛔ 执行器不自行拆泳道）。栅栏归属核对、Workflow 编排与回退细则唯一出处 = `../cc-code/references/parallel-lanes.md`。
 
 ## 阶段执行规范
 
@@ -71,7 +89,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 | 范围 | `design.md` 全文件（视觉唯一依据）；`project.md` §一.1（家族 / 主题入口 / 图标库）与 §六（视觉门命令 / 视口 / 亮暗）；`ux.md` 只读本次改版范围内的页章（仅在 `design.md` 要求调整布局时）；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
 | 做 | ① 按 `design.md` **重新生成各端主题文件**（生成物，⛔ 禁手改）② 按 `design.md` 调组件长相与页面布局（栅格 / 间距 / 构图 / 图标图像 / 动效按已锁数值）③ 只改本次改版范围；⛔ 不新造数值、不引第二家族 / 第二图标库、不在主题入口外写色值字面量 |
 | 挂起 | 碰到跨页流转 / 五态 / testid / 接口契约 / 数据契约 / 需要新增页面 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；`design.md` 自相矛盾或与 `ux.md` 布局相抵 → 同样挂起（规格归 uiux）。主控按 `../cc-code/references/dev-qa-loop.md` §九 记进挂起清单，⛔ 运行中不问主人 |
-| 输出 | 主题再生成清单 + 改动页清单 + 完成报告（「采纳经验」一行，格式见 `Agent.md` §四第 7 条） |
+| 输出 | 主题再生成清单 + 改动页清单 + 完成报告（「完成任务号」+ 「采纳经验」一行，格式见 `Agent.md` §四第 7 条） |
 | ✅ 完成后 | 执行 `/cc-code:cc-code` 校准（静默） |
 
 ## 改动边界（可改 / 不可改）
@@ -96,6 +114,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
  ① 主控追加 backup/milestone-log.md 一行
     ▼
  ② 主控更新 status.md：「风格：」已定未实现 → 已锁；下一步清空本改版指向
+      「任务进度」写「无」（本次改版任务全部交付）
       「开发」行写成「完成 · 改版 · <日期>」（「检测」行不动——由脚本 verify
       与 /cc-code:check-fix 决定，代码一变自然过期）
       ⛔ 本命令不改 design.md §0（uiux 唯一写者，且 uiux 不出场）

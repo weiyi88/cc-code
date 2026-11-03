@@ -49,7 +49,7 @@ pm / uiux / architect 每轮只交回**一个**模糊点或**一条**冲突；�
 ✅ active/status.md                 —— 主控唯一落盘动作（坐标 / 卡点 / 下一步 / 「风格：」行）
 
 每个 active 文件只有一个写者：pm → prd；uiux → ux / design；
-architect → project / data / api；dev → src；
+architect → project / tasks / data / api；dev → src；
 curator → references/（经验库）。任何阶段无例外：
 主控绝不自己 Write / Edit 这些文件（含「顺手补一行」「体检后补救」「落到实际文件」），
 要改一律派对应写者 agent。
@@ -121,7 +121,9 @@ Step8 ⭐ 退出规划模式，摘要原样交主人批准【批准二：技术�
   │     不批 → 回 Step7；批准 ↓
 Step9 落盘（同一解锁窗口内按序）：
   │     若有冲突回流产生的修订摘要 → 先续接 pm 落 prd、再续接 uiux 落 ux
-  │     再续接 architect 落盘：project / data / api（含 §九 泳道）
+  │     再续接 architect 落盘：project / tasks / data / api
+  │     （tasks.md 写本 F 号的泳道行 + 任务行；落盘后 architect 自己跑
+  │       tasks-lint.sh，到 LINT=ok 才交回，小结附 LINT 行）
   │
 Step10 主控更新 status.md（下一步 = 「F-n 已规划未开发」，agent-feature 只认这一态）
   │      → 直接调用 /cc-code:agent-feature 自动开工（⛔ 不再停下等主人敲命令；入口检查不过它会自己拒跑；
@@ -280,7 +282,8 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | **L1** | `active/prd.md` | pm | 模块规则（改写对应模块小节）· 验收断言 A 序列续编进 §1.5 主表 · 业务状态机 | 页面结构、ASCII 原型、色值字体、字段类型、接口参数、**增量章节** |
 | **L2** | `active/ux.md` | **uiux** | 页面结构（新页追加在页章末尾）· ASCII 布局原型 · 可交互元素 testid · 交互五态矩阵 U 序列续编 · 断点布局 · 跨页流转（只留**目标态**） | 业务规则、字段类型、**色值 / 字体 / 圆角 / 阴影 / 样式实现**、**增量章节** |
 | **L2** | `active/design.md` | **uiux** | 仅**免门档**：§十 页面构图就地补，并登记进本次改动范围 | ⛔ 锁后任何视觉数值 / 组件 / 母题（→ 回 `plan-uiux` 模式二）；**增量章节** |
-| **L3** | `active/project.md` | architect | 架构决策 · 技术选型 · 目录 · §一.1 家族 · §六 视觉检查基建 · §九 增量泳道行（拆得出互不相干的泳道才写本 F 号的行，同批清掉已交付 F 号的旧行；拆不开不拆） | 需求、线框、视觉审美值、**增量章节** |
+| **L3** | `active/project.md` | architect | 架构决策 · 技术选型 · 目录 · §一.1 家族 · §六 视觉检查基建 | 需求、线框、视觉审美值、**增量章节** |
+| **L3** | `active/tasks.md` | architect | 本 F 号的泳道行 + 任务行（F 号行同批清掉已交付的旧行，任务行搬 `backup/retired/tasks.md`；拆得出互不相干的泳道才写本 F 号的行，拆不开不拆——单泳道也要有任务行） | 需求、线框、视觉审美值、任务进度（进度归 `status.md`）、**增量章节** |
 | **L3** | `active/data.md` | architect | 数据契约（改写该 interface / 该表小节） | 需求、线框、**增量章节** |
 | **L3** | `active/api.md` | architect | method / path / 入参 / 出参 / 错误码（改写该 path 小节） | 需求、线框、验收断言、**增量章节** |
 | L0 | `active/status.md` | 主控 | 坐标 + 下一步（**点名 F-n + 新断言号**；pm 落盘后写「需求已落盘，技术待规划」，architect 落盘后才改「已规划未开发」，agent-feature 的增量定位只认后者）·「风格：」行仅在出现未锁 / 无前端时按现状写 | 里程碑（落 `backup/milestone-log.md`，agent-feature 完成后才写） |
@@ -321,7 +324,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | uiux 落盘 | 同上 | 落盘 ux.md（就地改写、新页追加在页章末尾；U 序列续编）；免门档同步补 design.md §十 构图；追加 change-log，回报落盘清单与档位（免门档 / 不适用） |
 | 首派 architect | `active/status.md`、`active/prd.md`、`active/ux.md`、`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`（三处经验索引，不存在则跳过）、代码索引与代码（⛔ 不读 `design.md`） | 每个需求点的代码现状、爆炸半径、目录对账、测试影响；契约漂移与契约冲突一次一条交回；需求写不通就交回业务语言冲突；通顺后交回待落盘摘要（差异表技术列 + 技术方案要点） |
 | 续接 architect | 同上 | 下一个问题 / 冲突；或「技术方案已通顺 + 待落盘摘要」 |
-| architect 落盘 | 同上 | 落盘 project.md、data.md、api.md（就地改写，含 §九 泳道；采纳的跨项目经验写进 project.md §五 特殊约束；追加 change-log），回报落盘清单与「采纳经验」一行 |
+| architect 落盘 | 同上 | 落盘 project.md、tasks.md、data.md、api.md（就地改写；tasks.md 写本 F 号泳道行 + 任务行、同批清掉已交付 F 号旧行，任务行搬 backup/retired/tasks.md；采纳的跨项目经验写进 project.md §五 特殊约束；追加 change-log；落盘后自己跑 tasks-lint.sh 到 LINT=ok 才交回），回报落盘清单、LINT 行与「采纳经验」一行 |
 
 > 经验的读法、转写、「采纳经验」行格式与优先级单一出处 = `active/Agent.md` §四第 7 条，本命令不复述。architect 落盘完成后，主控后台派一次 curator 记采纳（派发方式见 `Agent.md` §五「派 curator」）。
 
@@ -367,7 +370,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | 规范唯一源 = 插件 | 项目 `.cc-code` 形态不作依据；落后即提醒主人自己重跑 `/cc-code:init`，⛔ 主控不代跑 init、不改任何 active 文件 |
 | 视觉门两端同源 | 按 `status.md`「风格：」行判（缺失时回退看 `design.md` §0）：本次涉及页面且 `未锁`（无豁免）→ 停，先走 `plan-uiux`；`已定未实现` → 停，先走 `agent-uiux`；`已锁` → 放行；纯后端 → 放行并标视觉不适用；老项目冷启动豁免由执行器发放、只用一次 |
 | 新页版式两档 | 只用已锁数值 / 组件 / 已知构图 → 免门档登记；引入新数值 / 组件 / 母题 → 回门档转 `plan-uiux` |
-| 单写者无例外 | prd = pm；ux / design = uiux；project/data/api = architect；src = dev；references = curator；主控只写 status.md（+ backup/retired/status.md、milestone-log / change-log 追加） |
+| 单写者无例外 | prd = pm；ux / design = uiux；project / tasks / data / api = architect；src = dev；references = curator；主控只写 status.md（+ backup/retired/status.md、milestone-log / change-log 追加） |
 | codegraph 只校准 L3 | 只由 architect 用；永不生成 L1/L2/L4 |
 | 契约漂移禁沉默 | 逐条二选一 |
 | ⛔ 禁批量决策清单 | 一次一个模糊点 / 一条冲突 |

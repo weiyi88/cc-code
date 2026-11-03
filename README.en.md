@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.17.0** ｜ English ｜ [简体中文](./README.md)
+> Version: **1.18.0** ｜ English ｜ [简体中文](./README.md)
 
 > A minimalist development workflow system — puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
 > Constitutional principle: **own the result, not the process** (whether the result meets the requirements is the only yardstick).
@@ -79,13 +79,16 @@ uiux appears on the planning side only (`plan-mvp` / `plan-feature` / `plan-uiux
             └─ human approves requirements & prototypes (approval #1) → pm lands prd; uiux lands ux.md (page list / ASCII prototypes / testids / five states / breakpoints / flow)
      2. dispatch architect (fresh context) ─ asks tech points one by one ◄──► human
             ├─ requirement conflict → restated in business language → human decides → pm / uiux hand back a revision summary (no writes in plan mode) → back to architect
-            └─ human approves the design (approval #2) → architect lands project / data / api / §9
+            └─ human approves the design (approval #2) → architect lands project / data / api / tasks.md (phases / lanes / tasks; project.md §9 keeps only a pointer)
    Style gate (plan-uiux, frontend projects)
      dispatch uiux ─ direction cards (only for marketing/brand forms when the human gave no direction) → design.md draft → style board
             └─ the human says "定了" (the only visual gate) → design.md locked → agent-mvp's visual foundation
    Execution (agent-*)
-     dispatch dev once ─ one full implementation of the whole plan
-     (no qa, no self-check, no self-repair, no dev↔qa loop)
+     the main thread runs tasks-plan.sh and copies its schedule verbatim (never re-reasons it) →
+     lanes ≥2: Workflow runs layer by layer, dispatching dev (one dev subagent per lane;
+     Workflow unavailable → fall back to several Agent calls in one message);
+     no lanes, a single lane, or nothing to run side by side → dispatch dev serially, one full implementation per lane
+     (spec gaps parked, handed over once at the end)
    Restyle (plan-uiux mode two ─► agent-uiux)
      uiux target design.md ─► before/after board ─► "定了" ─► agent-uiux lands it
    Debug (paused, to be redesigned; no plan mode; bugs.md kept as-is)
@@ -118,42 +121,50 @@ Every agent except curator has `memory: project` (stored in the generated projec
 | **Style "定了"** (plan-uiux, the only visual gate) | Review the style board and say "定了" to lock; max 3 rounds per direction | Code implementation |
 | **Direction cards** (conditional) | Only for marketing/brand forms with no direction given: pick from recommended 1 + contrasting 2; saying nothing uses the recommendation | Specific color values |
 
-### Parallel Lanes (1.6.0): role serialization ≠ single thread
+### Parallel Lanes & Scripted Scheduling (since 1.6.0, redone in 1.18.0): role serialization ≠ single thread
 
-Serialization locks the **role order** and the **dispatch order**, not "one worker per role". Planning splits a phase into independent lanes; execution runs several workers of the same role at once:
+Serialization locks the **role order** and the **dispatch order**, not "one worker per role". Since 1.18.0 "how to split, what to build" lives in the new file `active/tasks.md` (three tables: phases / lanes / tasks, sole writer architect; `project.md` §9 keeps only a pointer). "Which layers, whether lanes can run at once, which lanes are done, which lane owns a changed file" is computed entirely by two zero-LLM scripts; the main thread **copies their output verbatim and never re-reasons it**:
 
 ```
- Plan (Architect): split phases → split lanes → give each lane its "may write only" paths
+ Plan (architect): tasks.md splits phases → lanes → gives each lane its "may write only" paths
                    files several lanes need → a separate "foundation" lane, first
+                   must pass the tasks-lint.sh check before landing (never ship a broken table)
         ▼
- Execute (main):   foundation (single thread)
-                     ▼
-                   Dev A ┃ Dev B ┃ Dev C      write in parallel
-                   ━━━━━━ barrier: all written ━━━━━━
-                     └─ phase settles (dev implements once; no verify batch, no rounds)
+ Execute (main):   tasks-plan.sh plan <selector>, copy the schedule verbatim
+        ▼
+ foundation (single thread)
+        ▼
+ Workflow layer 1: Dev A ┃ Dev B ┃ Dev C      one dev subagent per lane
+        ▼
+ ━━━━━━ barrier: all written ━━━━━━ ownership check + write the "task progress" line in status.md
+        ▼
+ Workflow layer 2 … (until every lane of this phase / increment is done)
+        ▼
+ phase settles (no verify batch, no rounds)
 ```
 
-| Unchanged | How it holds |
-| --- | --- |
-| Role serialization order | Between two barriers everyone is the same role |
-| Executors never plan | Lanes come only from `project.md` §9; invalid table → single thread |
-| One writer per file | Lane subagents only report; who lands the write follows `parallel-lanes.md` |
-| One card dispatched at a time | Parallelism lives inside one phase / one increment |
+| Point | Rule |
+| :--- | :--- |
+| Who computes the schedule | `scripts/tasks-lint.sh` checkup + `scripts/tasks-plan.sh` for layers / concurrency / done lanes / file ownership (both zero-LLM) |
+| How it parallelizes | lanes ≥2: Workflow runs layer by layer (`lanes.workflow.js`); Workflow unavailable → fall back to several Agent calls in one message; ⛔ never one subagent per task |
+| When the table is invalid | Planning side intercepts (architect fixes it to LINT=ok before delivering); execution side **degrades loudly** — finishes single-threaded, first line of the report says "not parallelized this run"; never silent, the main thread never repairs the table |
+| Progress & resume | Progress lives only in the "task progress" line of `status.md`; resume granularity = the lane (a fully-done lane is skipped whole; dev checks existing work first and fills only the gaps); survives across sessions |
+| Single thread is legal | If you cannot split two or more independent lanes, don't split; no lanes → automatic single thread, zero impact on old projects |
 
-Old projects without lanes run single-threaded automatically. Details: `skills/cc-code/references/parallel-lanes.md`.
+Details: `skills/cc-code/references/parallel-lanes.md` (single source).
 
 #### Parallelism by command
 
 | Command | Parallel? | Unit | Who runs in parallel | Trigger | Max at once |
 | --- | --- | --- | --- | --- | --- |
 | `plan-*` | ❌ | — | — | Q&A, the owner is present | 1 |
-| `agent-mvp` | ⚠️ conditional | lanes | multiple devs | `project.md` §9 has ≥2 lanes for this phase and the check passes | 3 (default) |
-| `agent-feature` | ⚠️ conditional | lanes | multiple devs | §9 9.2 has ≥2 lanes for this F-number | 3 (default) |
-| `agent-uiux` | ⚠️ conditional | lanes | multiple devs | ≥2 lanes inside this restyle scope | 3 (default) |
+| `agent-mvp` | ⚠️ conditional | lanes | multiple devs | `tasks-plan.sh plan <phase>` reports `PARALLEL=yes` (≥2 todo lanes and the check passes) | 3 (default) |
+| `agent-feature` | ⚠️ conditional | lanes | multiple devs | `tasks-plan.sh plan <F-number>` reports `PARALLEL=yes` (≥2 todo lanes) | 3 (default) |
+| `agent-uiux` | ⚠️ conditional | lanes | multiple devs | `tasks-plan.sh plan restyle` reports `PARALLEL=yes` (≥2 restyle lane rows) | 3 (default) |
 | `agent-debug` | ❌ | — | — | (paused) one bug, one line; splitting loses root cause | 1 |
 | `agent-whole-qa` | ✅ by default | module fan-out | multiple qas; multiple devs in fix rounds | manual call only (paused); Workflow on Claude Code, falls back to multiple Agent calls when unavailable | modules / fix groups ≤3 |
 | `just-do-it` | ❌ | — | — | too small to be worth a lane | 1 |
-| `check-fix` | ⚠️ conditional | inspection slices | multiple inspectors (qa) | this scope splits into >1 slice, capped by project.md §9 | 3 (default) |
+| `check-fix` | ⚠️ conditional | inspection slices | multiple inspectors (qa) | this scope splits into >1 slice; slices come from `tasks-plan.sh owners` lane ownership, capped by the tasks.md concurrency cap | 3 (default) |
 | `deploy` | ❌ | — | — | single serial command | 1 |
 | `pr` | ❌ | — | — | single serial command | 1 |
 
@@ -166,7 +177,7 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
 ├ L1 Intent  ─ prd.md (per-module logic + rules + assertions A1..An + requirement summary) ──── PM ───┤
 ├ L2 Surface ─ ux.md (interaction & layout + five-state matrix, U-number issuer) ──────────── uiux ──┤
 │              design.md (design spec: color/type/spacing/shape/motion/per-end mapping) ───── uiux ──┤
-├ L3 Impl    ─ project.md  data.md  api.md ─────────────────────────────────── Architect ┤
+├ L3 Impl    ─ project.md  data.md  api.md  tasks.md(phases/lanes/tasks) ─ Architect ┤
 ├ L4 Inspect ─ gates.md (latest inspection detail, standard in prd/ux/design) ── Inspector ─┤
 └ backup/    ─ cold archive: ledgers + retired/ verbatim originals (gitignored) ────────────┘
 ```
@@ -205,6 +216,8 @@ Old projects without lanes run single-threaded automatically. Details: `skills/c
 ```
 
 **1.15.0:** zero comments in generated code. The technical constitution (`project.md` §2) gains rule 6: code explains itself, intent is carried by naming and structure. Source and test code may not contain comments, commented-out code, `TODO` markers, redundant branches or dead code — only the shortest, most accurate implementation of the requirement. Tool-read directives (shebang, lint / type-check / compiler directives) do not count as comments. dev checks every touched file once before delivery and strips any hit.
+
+**1.18.0:** the task list + scripted scheduling + Workflow lane concurrency. Phase / lane / task splitting moves from `project.md` §9 to the new file `active/tasks.md` (L3, sole writer architect, three tables plus the concurrency cap and five iron rules; §9 becomes one pointer line). Scheduling goes entirely to two zero-LLM scripts — `scripts/tasks-lint.sh` checkup and `scripts/tasks-plan.sh` for layers / concurrency / done lanes / file ownership; the main thread copies their output verbatim instead of re-reasoning. Lanes ≥2 run through Workflow layer by layer (one dev subagent per lane, ⛔ never one subagent per task); Workflow unavailable → fall back to several Agent calls in one message. An invalid lane table is intercepted at planning (architect fixes it to LINT=ok before delivering) and **degrades loudly** at execution (finishes single-threaded, first report line says "not parallelized this run", no more silent single-threading). Progress lives in one "task progress" line of `status.md`; resume granularity = the lane, across sessions. check-fix slices now come from `tasks-plan.sh owners`. On upgrade, init back-fills tasks.md and dispatches architect to migrate §9 into it; Codex is not synced in this release. Adds 2 scripts and `skills/cc-code/references/lanes.workflow.js`; skills stay 18, agents stay 6.
 
 **1.17.0:** adds the pre-delivery gate `/cc-code:check-fix` — a script scopes this change (`scripts/check-scope.sh`: scope / fingerprint / dependency surface, zero LLM) → inspectors gather evidence against the requirements (assertions turned into scripts, real interface calls, real browser clicks) → failures fixed on the spot (max 3 rounds) → only then may `pr` / `deploy` run. Development status and inspection status are recorded separately in `status.md`: the exit commands trust only the inspection status, whose fingerprint binds to the current code and expires automatically after any change (computed by the script's `verify`). Everything that can be scripted is scripted. qa is refitted as the **inspector** (agent id unchanged): it compares only this change — no full acceptance, no visual layer, no baselines, no bug records. `agent-whole-qa` and the bug chain (plan-debug / agent-debug) are paused, kept as-is, to be redesigned; Codex is not synced in this release. Skills 17 → 18, agents stay 6.
 
@@ -284,7 +297,7 @@ those lines   its section    backup/retired/    (saves tokens,
 pm ──► uiux ──► architect ──► dev
 (infer ends/forms) (ux.md + design.md) (family/visual infra) (theme/pages, one full implementation)
    │                 │                       │                    │
- §0 summary        L2 two files          project.md §1.1/§6/§9   theme=generated
+ §0 summary        L2 two files        project.md §1.1/§6 + tasks.md    theme=generated
                  (planning side only)    (never reads design.md)  (never hand-edited)
 ```
 
@@ -292,7 +305,7 @@ pm ──► uiux ──► architect ──► dev
 | :--- | :--- | :--- |
 | pm | Infers which ends exist and each end's form from the product sketch; writes the default stack and family into `prd.md` §0 | Send a questionnaire, write visual values, read `ux.md` / `design.md` |
 | uiux | Writes `ux.md` (layout and interaction) and `design.md` (style and look); produces direction cards and the board in `plan-uiux` | Write project code, appear in any `agent-*`, touch `status.md` / `gates.md` |
-| architect | Writes `project.md` §1.1 family / §6 visual infrastructure / §9 visual-foundation phase | Read `design.md` (visual values are not its business) |
+| architect | Writes `project.md` §1.1 family / §6 visual infrastructure / the `tasks.md` phase table (visual-foundation first phase; §9 keeps only a pointer) | Read `design.md` (visual values are not its business) |
 | dev | **Generates** each end's theme files from `design.md`, implements pages, builds the visual foundation | Hand-edit theme artifacts, hardcode colors outside the theme entry, mix a second family |
 
 The visual fourth layer (V verdicts, screenshot baselines, collection board) lives in the ui-gates ruleset (`skills/cc-code/references/ui-gates.md`), kept as-is; since 1.16.0 it is used only by `agent-whole-qa` (manual) and is paused in the daily flow.
@@ -345,7 +358,7 @@ The visual fourth layer (V verdicts, screenshot baselines, collection board) liv
 
 | Item | Rule |
 | :--- | :--- |
-| Visual foundation | `project.md` §9 **first phase is fixed**: theme entry + global shell + component gallery (a **non-shipping** route in the project); no review, no baseline — once done, business pages may start |
+| Visual foundation | The `tasks.md` phase table's **first phase is fixed** (`project.md` §9 keeps only a pointer): theme entry + global shell + component gallery (a **non-shipping** route in the project); no review, no baseline — once done, business pages may start |
 | Dual-viewport smoke | After `deploy`, the orchestrator captures the home page + one main-flow page at **390 / 1440** and samples performance at the same page/viewport; evidence only, no new thresholds |
 | Directory ownership | `.cc-code/design/` (uiux: direction cards, board, screenshots); the qa-owned directories (`.cc-code/test/visual/`, `baseline/`, `.cc-code/docs/qa/`) are kept as-is for the paused flows |
 | Ignore policy | Ignore transient artifacts only (`docs/qa/artifacts/`, `coverage/`, `test-results/`); ⛔ never ignore screenshots with a global `*.png` / `screenshots/` wildcard; ⛔ the design directory and baselines must be committed |
@@ -379,7 +392,7 @@ After install you get the `/cc-code:*` command family, 18 skills, 6 companion ag
 ## Full Lifecycle
 
 ```
-/cc-code:init          Scaffold (9 canonical skeletons + bugs.md debug note + migrate scattered files + stamp version
+/cc-code:init          Scaffold (9 canonical skeletons + tasks.md task list + bugs.md debug note + migrate scattered files + stamp version
                        + design dir and screenshot-baseline dir + refresh .cc-code/README.md handbook)
                        Old-version fields auto-run upgrade migration (zero deletion)
        ↓
@@ -389,13 +402,14 @@ Session open (2 steps)  Read Agent.md (permission table) → status.md (set coor
                        pm infers ends/forms plus the default stack and family (no questionnaire)
                        → uiux writes page prototypes → [approval #1: requirements & prototypes]
                        → architect asks tech points → [approval #2: tech]
-                       → land five docs (prd/ux/project/data/api; design.md is left to plan-uiux)
+                       → land six docs (prd/ux/project/data/api + the tasks.md task list; design.md is left to plan-uiux)
        ↓
 /cc-code:plan-uiux   (mandatory for frontend) Mode one: direction cards (conditional) → design.md draft
                        → style board → owner says "定了" (the only visual gate) → locked
        ↓
 /cc-code:agent-mvp  Pure execution (dev implements everything in one pass — no qa, no self-check, no fix loop,
-                       zero mid-run confirmation; lanes in a phase → same role runs in parallel;
+                       zero mid-run confirmation; lanes ≥2 → Workflow layer by layer, schedule computed by
+                       tasks-plan.sh and copied verbatim, one dev per lane;
                        first phase is the visual foundation: theme + global shell + component gallery; later pages reference the theme only)
        ↓
 /cc-code:agent-whole-qa      Full acceptance (manual call only, paused; assertions + five states + elements
@@ -421,7 +435,7 @@ Session open (2 steps)  Read Agent.md (permission table) → status.md (set coor
                            + status.md names F-n and new assertion ids
        ↓
 /cc-code:agent-feature  Incremental pure execution (increment = the F-n assertion list status.md names; dev implements
-                       it in one pass; parallel if lanes) → also runs /cc-code:check-fix before pr / deploy
+                       it in one pass; lanes ≥2 → Workflow layer by layer) → also runs /cc-code:check-fix before pr / deploy
 
 ────────── A launched UI needs a new look (requirements unchanged) ──────────
 
@@ -429,7 +443,7 @@ Session open (2 steps)  Read Agent.md (permission table) → status.md (set coor
                        → owner says "定了" → status "settled-unimplemented"
        ↓
 /cc-code:agent-uiux    Land it: dev regenerates the theme + adjusts look/layout in one pass;
-                       stops and hands to the owner if flow/states/interfaces are touched
+                       lanes ≥2 → Workflow layer by layer; stops and hands to the owner if flow/states/interfaces are touched
 
 ────────── Anytime, bug fixing takes this branch (paused, to be redesigned) ──────────
 
@@ -448,7 +462,7 @@ Session open (2 steps)  Read Agent.md (permission table) → status.md (set coor
 /cc-code:init                Run again after plugin upgrade: field migration + handbook refresh
 ```
 
-**The daily line is three pairs**: plan-mvp ⇄ agent-mvp, plan-feature ⇄ agent-feature, plan-uiux ⇄ agent-uiux — plan (conversation to final docs) → execution (dev implements everything in one pass; no qa, no self-check, no self-repair). `plan-uiux` mode one hands off to `agent-mvp`'s visual foundation; mode two restyle hands off to `agent-uiux`. Since 1.13.0 these pairs **chain automatically** after approval: the plan command invokes the execution command, no extra typing. Since 1.16.0 planning ends with no assertion check: the docs land, the orchestrator updates `status.md`, and execution starts. Since 1.14.0 execution commands **ask nothing while running**: spec gaps found while running are parked and handed over once at the end. Since 1.17.0 the exit (`pr` / `deploy`) is preceded by the manual `/cc-code:check-fix` gate (it only compares this change against the requirements and fixes failures on the spot); the exit commands trust only a passing inspection. The debug chain (plan-debug ⇄ agent-debug) and `agent-whole-qa` are paused and kept as-is, to be redesigned.
+**The daily line is three pairs**: plan-mvp ⇄ agent-mvp, plan-feature ⇄ agent-feature, plan-uiux ⇄ agent-uiux — plan (conversation to final docs) → execution (dev implements everything in one pass; no qa, no self-check, no self-repair). `plan-uiux` mode one hands off to `agent-mvp`'s visual foundation; mode two restyle hands off to `agent-uiux`. Since 1.13.0 these pairs **chain automatically** after approval: the plan command invokes the execution command, no extra typing. Since 1.16.0 planning ends with no assertion check: the docs land, the orchestrator updates `status.md`, and execution starts. Since 1.14.0 execution commands **ask nothing while running**: spec gaps found while running are parked and handed over once at the end. Since 1.17.0 the exit (`pr` / `deploy`) is preceded by the manual `/cc-code:check-fix` gate (it only compares this change against the requirements and fixes failures on the spot); the exit commands trust only a passing inspection. Since 1.18.0 the phase / lane / task split lives in `active/tasks.md`, the schedule is computed by scripts (copied verbatim) and lane concurrency runs through Workflow. The debug chain (plan-debug ⇄ agent-debug) and `agent-whole-qa` are paused and kept as-is, to be redesigned.
 The `cc-code` skill manages the runtime protocol (role routing + layering) in the background; `init` is the entry. Only one Stop hook (safety net for experience sediment); all other state is written by AI in-conversation.
 
 ## Quick Start
@@ -462,7 +476,7 @@ In any project root:
 - **New project**: scaffold + stamp version, switch to PM, await requirements.
 - **Existing project (no `.cc-code/`)**: back up old `CLAUDE.md` → `.cc-code/backup/YYYY-MM/CLAUDE.md.legacy`; the orchestrator only sorts, dispatching pm / uiux / architect per file to split and backfill `active/` per the mapping table (`prd`→pm, `ux`/`design`→uiux, `project/data/api`→architect; `gates/bugs` are paused with their qa owner and kept as-is); `Agent.md` and root `CLAUDE.md` are overwritten by the init script from plugin templates.
 - **Frontend projects**: `init` creates `.cc-code/design/` (direction cards and boards) and `.cc-code/test/visual/baseline/` (screenshot baselines); both are committed. The upgrade track runs a mechanical frontend probe: with no frontend, `design.md` is created as a skeleton marked "not applicable (no frontend)" and uiux is not dispatched.
-- **Old-version field (has `.cc-code/` but version stamp missing or older)**: auto upgrade migration — **archive → audit → migrate → verify → relocate → stamp**. `init.sh` uses `rm` zero times; old files only `cp` snapshot and `mv` relocate, always recoverable. If the verify gate fails, stop, no stamp; next `init` still judges as pending-upgrade.
+- **Old-version field (has `.cc-code/` but version stamp missing or older)**: auto upgrade migration — **archive → audit → migrate → verify → relocate → stamp**. `init.sh` uses `rm` zero times; old files only `cp` snapshot and `mv` relocate, always recoverable. If the verify gate fails, stop, no stamp; next `init` still judges as pending-upgrade. Since 1.18.0 a missing `tasks.md` is back-filled; when `project.md` §9 has real content, architect is dispatched to move the phase / lane tables into tasks.md and §9 becomes a pointer.
 
 > Root `CLAUDE.md` is a pure entry guide (session-open protocol + three iron rules + file index), no business state. Claude Code natively auto-loads it, guiding into the `.cc-code/` state machine.
 
@@ -508,7 +522,7 @@ $cc-code:plan-mvp fires
 - Claude's `allowed-tools` allowlist has no Codex equivalent; role sandboxes (`sandbox_mode`) carry the main permission boundary.
 - Claude tool names like `EnterPlanMode` mentioned in skill bodies are ignored by Codex — write safety is backstopped by the guard above; flow safety relies on following the sequence.
 - The 18 skill descriptions may be auto-shortened by Codex's context budget (slightly weaker implicit triggering; explicit `$` invocation is unaffected). The new `pr` command's explicit gate is produced by the generation chain, and `verify-codex.sh` checks gate coverage for every command.
-- `check-fix` (added in 1.17.0) and the inspector refit are not synced to Codex in this release.
+- `check-fix` (added in 1.17.0), the inspector refit, and the 1.18.0 task list (tasks.md) / scripted scheduling / Workflow lane concurrency are not synced to Codex in this release.
 
 ## Optional Enhancement: codegraph
 
@@ -561,9 +575,9 @@ The test-infrastructure contract is registered in `active/project.md` §6 (kept;
 | `plan-mvp` | `/cc-code:plan-mvp` | New project: pm asks through requirements and infers ends/forms (no questionnaire), uiux drafts page prototypes; after [requirements & prototypes approval] architect asks tech points and lands docs after [tech approval] |
 | `plan-feature` | `/cc-code:plan-feature` | Scans existing code and the locked visual spec for conflicts before adding a feature; new pages follow two tiers (locked values: no gate but register / new values, components or motifs: back to `plan-uiux`) |
 | `plan-uiux` | `/cc-code:plan-uiux` | Settle the frontend style: direction cards (conditional) → `design.md` draft → style board; only the owner saying "定了" locks it. Restyling a launched UI also runs here (mode two) |
-| `agent-mvp` | `/cc-code:agent-mvp` | Write code per the approved plan: first phase is the visual foundation (theme + global shell + component gallery), later pages reference theme values only; dev implements everything in one pass — no qa, no fix loop |
-| `agent-uiux` | `/cc-code:agent-uiux` | Turn a "settled but unimplemented" style into code: dev regenerates the theme and adjusts look/layout in one pass |
-| `agent-feature` | `/cc-code:agent-feature` | Only write code the feature touches — fast and safe; no tests run, no checks |
+| `agent-mvp` | `/cc-code:agent-mvp` | Write code per the approved plan: first phase is the visual foundation (theme + global shell + component gallery), later pages reference theme values only; dev implements everything in one pass — no qa, no fix loop; lanes ≥2 → Workflow layer by layer (schedule computed by tasks-plan.sh, copied verbatim) |
+| `agent-uiux` | `/cc-code:agent-uiux` | Turn a "settled but unimplemented" style into code: dev regenerates the theme and adjusts look/layout in one pass; lanes ≥2 → Workflow layer by layer |
+| `agent-feature` | `/cc-code:agent-feature` | Only write code the feature touches — fast and safe; no tests run, no checks; lanes ≥2 → Workflow layer by layer |
 | `plan-debug` | `/cc-code:plan-debug` | (Paused) Trace the bug through the call chain to the root cause (including visual spec errors); bugs.md is maintained automatically, no approval wait, no code changes |
 | `agent-debug` | `/cc-code:agent-debug` | (Paused) Fix per the plan, run affected tests, all green = fixed; visual bugs follow the same chain and require the regression test to exist and pass |
 | `agent-whole-qa` | `/cc-code:agent-whole-qa` | (Manual call only, paused) Before launch, drive a browser to click every page and button (including the visual fourth layer); FAILs auto-fixed |
@@ -587,8 +601,8 @@ Six agents map one-to-one to cc-code roles (**role = agent**; the main thread on
 | agent | Model | cc-code Role | Responsibility |
 | --- | --- | --- | --- |
 | `pm` | opus | PM | Asks requirement questions one by one; infers which ends exist and each end's form and writes the default stack and family into `prd.md` §0 (no questionnaire); lands `prd.md` only once approved. Serves plan-mvp / plan-feature; never reads `ux.md` / `design.md` |
-| `architect` | opus | Architect | codegraph recon + tech Q&A, lands project/data/api plus project.md §1.1 (component family), §6 (test & visual infrastructure), §8 (deploy contract), §9 (phases + lanes; first phase is the visual foundation); never reads `design.md` |
-| `dev` | inherit | Dev | Implements prd/ux/design/api/data in one full pass — no qa, no self-check, no self-repair; **generates** each end's theme files from `design.md` (artifacts, never hand-edited), builds the visual foundation, references theme values only |
+| `architect` | opus | Architect | codegraph recon + tech Q&A, lands project/data/api plus project.md §1.1 (component family), §6 (test & visual infrastructure), §8 (deploy contract), tasks.md (phases / lanes / tasks, three tables, sole writer; project.md §9 keeps only a pointer, the visual-foundation first phase lives in the tasks.md phase table); never reads `design.md` |
+| `dev` | inherit | Dev | Implements prd/ux/design/api/data in one full pass — no qa, no self-check, no self-repair; **generates** each end's theme files from `design.md` (artifacts, never hand-edited), builds the visual foundation, references theme values only; in lane mode takes a pointer-style task order (selector + lane + covered assertions + may-write-only) and implements in tasks.md task order, one dev subagent per lane |
 | `qa` | sonnet | Inspector (refitted from QA since 1.17.0) | Compares only this change in check-fix: turns in-scope assertions into scripts, runs them and gathers evidence (real interface calls, real browser clicks); verdicts come only from script results; no full acceptance, no visual layer, no baselines, no bug records |
 | `uiux` | opus | UIUX (L2 two-file author) | Writes `ux.md` (form table / page list / ASCII prototypes / testids / five states / breakpoints / flow) and `design.md` (style and look); produces direction cards, style board and screenshots in `plan-uiux`; **no project code**, appears only in plan-mvp / plan-feature / plan-uiux |
 | `curator` | sonnet | Curator (experience libraries, silent in background) | The only writer of every experience library: runs the three failure gates after executor settlements and check-fix closes (failure marks come from the inspector-maintained gates.md, A/U rows only), classifies, appends, dedups, sleeps / archives, rebuilds INDEX; returns one line only; never touches active files, source or the visual section |
@@ -602,7 +616,7 @@ Six agents map one-to-one to cc-code roles (**role = agent**; the main thread on
 ├ L1 Intent  ─ prd.md (per-module logic + rules + assertions A1..An + requirement summary) ──── PM ───┤
 ├ L2 Surface ─ ux.md (interaction & layout + five-state matrix, U-number issuer) ──────────── uiux ──┤
 │              design.md (design spec: color/type/spacing/shape/motion/per-end mapping) ───── uiux ──┤
-├ L3 Impl    ─ project.md  data.md  api.md ─────────────────────────────────── Architect ┤
+├ L3 Impl    ─ project.md  data.md  api.md  tasks.md(phases/lanes/tasks) ─ Architect ┤
 ├ L4 Inspect ─ gates.md (latest inspection detail, standard in prd/ux/design) ── Inspector ─┤
 └ backup/    ─ cold archive: ledgers + retired/ verbatim originals (gitignored) ────────────┘
 ```
@@ -628,10 +642,10 @@ Six agents map one-to-one to cc-code roles (**role = agent**; the main thread on
 ```
 cc-code/
 ├── .claude-plugin/   marketplace.json + plugin.json
-├── skills/           18 skill directories
+├── skills/           18 skill directories (cc-code/references/ holds parallel-lanes.md and the lanes.workflow.js lane Workflow script)
 ├── agents/           6 agents (pm / architect / dev / qa / uiux / curator)
-├── scripts/          init.sh (three-track scaffold + scattered-file migration + upgrade archive/audit/relocate, zero rm) / sync-codex.sh / verify-codex.sh / check-scope.sh (check-fix scope / fingerprint / dependency surface, zero LLM)
-├── templates/        md skeletons (L0~L4 nine items (incl. design.md) + bugs.md debug sticky note + experience INDEX / topic skeletons)
+├── scripts/          init.sh (three-track scaffold + scattered-file migration + upgrade archive/audit/relocate, zero rm) / sync-codex.sh / verify-codex.sh / check-scope.sh (check-fix scope / fingerprint / dependency surface, zero LLM) / tasks-lint.sh + tasks-plan.sh (task-list checkup and scheduling: layers / concurrency / done lanes / file ownership, zero LLM)
+├── templates/        md skeletons (L0~L4 ten items (incl. design.md / tasks.md) + bugs.md debug sticky note + experience INDEX / topic skeletons)
 ├── docs/             ARCHITECTURE.md
 └── hooks/            the only Stop hook (safety-net reminder for experience sediment: timestamps only, no AI, no network)
 ```
@@ -645,11 +659,12 @@ project-root/
     ├── README.md          🧭 Handbook (refreshed each init: project logic / Skill / usage / examples)
     ├── active/          🔴 Hot data (read every conversation, layered L0~L4)
     │   ├── Agent.md       L0 role routing table / supreme constitution
-    │   ├── status.md      L0 current coords / blockers / next + "Style:" line (main thread writes; milestones in backup/milestone-log.md)
+    │   ├── status.md      L0 current coords / blockers / next + "Style:" line + "task progress:" line (main thread writes; milestones in backup/milestone-log.md)
     │   ├── prd.md         L1 per-module business logic + rules + assertions + §0 requirement summary (PM)
     │   ├── ux.md          L2 interaction & layout + five-state matrix (uiux)
     │   ├── design.md      L2 design spec (color/type/spacing/shape/motion/component look/per-end mapping; uiux)
-    │   ├── project.md     L3 tech constitution (Architect; §1.1 component family / §6 visual infra / §9 visual foundation)
+    │   ├── project.md     L3 tech constitution (Architect; §1.1 component family / §6 visual infra / §9 pointer to tasks.md)
+    │   ├── tasks.md       L3 task list: phases / lanes / tasks, three tables (sole writer architect; progress is not here, it lives in the status.md "task progress" line)
     │   ├── data.md        L3 data contract interface ↔ DB columns (Architect)
     │   ├── api.md         L3 interface contract method/path/in/out/error codes (Architect)
     │   ├── gates.md       L4 latest inspection detail (written by the check-fix inspector, dev may not read; keeps the consecutive/regression and root-cause columns)

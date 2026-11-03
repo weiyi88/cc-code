@@ -47,7 +47,7 @@ disable-model-invocation: true
   ① 脚本定范围（零 LLM）   check-scope.sh scope → 改动清单 + 指纹
                            check-scope.sh deps  → 依赖这些文件的文件（2 层）
         └ 无改动且 verify=符合 → 报「无需检测，当前已符合」→ 结束
-  ② 主控分片               改动清单 + 依赖清单 + project.md §九 泳道 + status 点名的 F-n → 片
+  ② 分片（脚本）           tasks-plan.sh owners <改动清单> → 片（来自 tasks.md 泳道）+ status 点名的 F-n
   ③ 硬证据（主控 Bash）     起应用 + §六 构建 / 类型 / 静态检查命令；失败即记「不符合（构建失败）」
   ④ 检测员并发（每片一个，全新上下文）
         把范围内断言翻成脚本落 .cc-code/test/check/<片>/ → 脚本跑 → 结论只认脚本结果
@@ -79,19 +79,27 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" deps
 
 基线只在 `pass` 时前移：检测没过，这次的改动一直留在下次的范围里，不会被漏掉。`deps` 输出 `DEPS=skipped…` 即 codegraph 不可用，依赖面降级为空，只测改动本身。
 
-## ② 主控分片
+## ② 分片（脚本，零 LLM）
+
+```
+bash "$CLAUDE_PLUGIN_ROOT/scripts/tasks-plan.sh" owners "<changed.list 的路径>"
+```
+
+| 输出 | 含义 |
+| :--- | :--- |
+| `SHARD <阶段/增量> | <泳道> | ASSERT … | FILES …` | 一片 = 一条泳道：该泳道的覆盖断言 + 本次改到的、归它的文件（按 `tasks.md`「只准写」最长前缀归属） |
+| `UNOWNED <文件>` | 不属于任何泳道，并入一个「其他」片（读相关规格即可，不扩断言） |
+| `ESCALATE <阶段/增量>` | 改到了「地基」泳道的共享文件 → 该阶段范围升级为全部断言（所有泳道各一片） |
+| `OWNERS=empty` 或 `tasks.md` 不存在 / 无泳道 | 整体一片；报告注明「未按泳道分片」 |
 
 | 情形 | 范围 |
 | :--- | :--- |
-| `BASELINE=none`（首次，MVP） | `project.md` §九 里已开发阶段的全部覆盖断言，按泳道切片 |
-| 有改动，且 `status.md` 点名了 F-n | F-n 的断言 + 改动文件所在泳道的覆盖断言 |
-| 有改动，无 F-n | 改动文件按 §九「只准写」归到泳道，取这些泳道的覆盖断言 |
-| 改到「地基泳道」的共享文件（路由、表结构、依赖清单、全局样式 / 主题入口、共享类型） | 范围升级为该阶段全部断言 |
+| `BASELINE=none`（首次，MVP） | 已开发阶段的全部泳道各一片（选择器 = 各阶段名，`tasks-plan.sh plan` 取泳道清单） |
+| 有改动，且 `status.md` 点名了 F-n | F-n 的泳道 + 脚本归属出的泳道 |
 | 只有规格变（`CHANGED_CODE=0`）且无 F-n | 不判定，报「规格有改动但没有对应的开发范围」，下一步 `/cc-code:plan-feature` 或 `/cc-code:agent-feature`，结束 |
-| 改动文件不属于任何泳道，或项目没填泳道 | 并入一个「其他」片（无泳道则整体一片） |
 
 - 依赖面（`deps.list`）**不扩大断言范围**，只作「系统稳定性」的读材料：检测员读这些文件，判断是否被改坏；已落盘的检测脚本覆盖到的会一并重跑。
-- 每片并发不超过 `project.md` §九 的并发上限（缺省 3），片多则分批；片越多 token 越多，能合并的小片就合并。
+- 每片并发不超过 `tasks.md` 头部的并发上限（缺省 3），片多则分批；片越多 token 越多，能合并的小片就合并。
 
 ## ④⑤ 检测员（每片一个，全新上下文）
 
@@ -132,7 +140,7 @@ Workflow 的 `args`：
 | `changedList` / `depsList` | ① 产出的两个清单路径 |
 | `shards` | 片数组：`{ name, slug, assertions[], files[], failures[]（fix / recheck 用）}` |
 | `evidence` | ③ 硬证据摘要（含失败的构建 / 类型命令输出要点） |
-| `concurrency` | 并发上限，读 `project.md` §九，缺省 3 |
+| `concurrency` | 并发上限，读 `tasks.md` 头部，缺省 3 |
 | `baseUrl` / `browserTool` | 应用地址 / 浏览器工具逻辑名（`project.md` §六 登记值） |
 | `qaAgentType` / `devAgentType` | 与 Agent 工具可用名称一致（如 `qa` / `dev`；带命名空间时传带前缀的） |
 

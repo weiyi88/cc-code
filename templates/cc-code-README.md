@@ -1,4 +1,4 @@
-# 🧭 .cc-code 使用手册（cc-code 1.17.0）
+# 🧭 .cc-code 使用手册（cc-code 1.18.0）
 
 > 本文件由 `/cc-code:init` 生成并随插件版本刷新，是**给「不熟悉 cc-code 的人」的上手说明书**。
 > 项目业务状态永远在 `active/`；本手册只讲「这套系统怎么用」。
@@ -38,7 +38,7 @@ pm ──► uiux ──► architect ──► dev
 - **uiux 写两份**：`ux.md`（交互与布局：形态表 / 页面清单 / ASCII 原型 / testid / 五态 / 断点 / 流转）与 `design.md`（风格与长相：色彩 / 字体 / 间距栅格 / 形状深度 / 动效 / 组件长相 / 各端主题映射 / 页面构图）。判据一句话：**换一套皮肤仍然成立 → `ux.md`；换皮肤就会变 → `design.md`**。
 - **uiux 不写项目代码**，只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场；`agent-*` 命令里没有它。
 
-> **串行 ≠ 单线程（1.6.0）**：`project.md` §九 把一个阶段拆成几条互不相干的泳道后，执行时同一角色可以多人同时干（Dev 一起写）。agent 顺序不变，每个文件仍只有一个写者。没写泳道就照旧单线程。
+> **串行 ≠ 单线程（1.6.0 起，1.18.0 改挂 tasks.md）**：`active/tasks.md` 把一个阶段拆成几条互不相干的泳道后，执行时同一角色可以多人同时干（Dev 一起写）。agent 顺序不变，每个文件仍只有一个写者。没写泳道就照旧单线程。
 
 ### 文件分层（先认层，再认谁写）
 
@@ -49,7 +49,8 @@ pm ──► uiux ──► architect ──► dev
 | **L1 意图** | `active/prd.md` | 分模块业务逻辑 + 规则 + 验收断言 A1..An + §〇 需求摘要（端与形态、默认栈与家族） |
 | **L2 表现** | `active/ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 元素 testid / 五态矩阵 / 断点 / 流转（uiux） |
 | | `active/design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 图标图像 / 组件长相 / 各端主题映射 / 页面构图（uiux） |
-| **L3 实现** | `active/project.md` | 技术宪法（架构 / 选型 / `§一.1` 组件库家族 / `§六` 测试与视觉基建 / `§八` 部署 / `§九` 阶段与泳道） |
+| **L3 实现** | `active/project.md` | 技术宪法（架构 / 选型 / `§一.1` 组件库家族 / `§六` 测试与视觉基建 / `§八` 部署） |
+| | `active/tasks.md` | 任务清单：阶段 / 泳道 / 任务三张表（architect 写；进度在 `status.md` 的「任务进度」） |
 | | `active/data.md` | 数据契约（interface ↔ DB 列） |
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） |
 | **L4 检测** | `active/gates.md` | 本次检测明细（check-fix 的检测员写，dev 禁读；只装最近一次检测结果） |
@@ -143,9 +144,9 @@ pm ──► uiux ──► architect ──► dev
 | `plan-mvp` | `/cc-code:plan-mvp` | 做新项目：pm 逐条问清需求并推断端与形态（不发问卷），uiux 写页面原型；【需求与原型批准】后 architect 问技术方案，【技术批准】后落盘 |
 | `plan-feature` | `/cc-code:plan-feature` | 加新功能：pm→uiux→architect 查冲突；新页版式两档（只用已锁数值免门但要登记；引入新数值/组件/母题回 `plan-uiux`） |
 | `plan-uiux` | `/cc-code:plan-uiux` | 定前端风格：方向卡（有条件）→ `design.md` 草稿 → 风格样板板，你说「定了」才锁；已上线界面要改版也走这里（模式二，uiux 依据主人原话与现有 design.md / ux.md 出目标） |
-| `agent-mvp` | `/cc-code:agent-mvp` | 按定好的方案写码：首阶段视觉地基（主题 + 全局框架 + 组件陈列页，做完即进业务阶段），之后页面只引用主题数值；dev 一次完整实现，缺口挂起、结尾一次交人 |
+| `agent-mvp` | `/cc-code:agent-mvp` | 按定好的方案写码：首阶段视觉地基（主题 + 全局框架 + 组件陈列页，做完即进业务阶段），之后页面只引用主题数值；按 `tasks.md` 调度，泳道≥2 自动并发；dev 一次完整实现，缺口挂起、结尾一次交人 |
 | `agent-uiux` | `/cc-code:agent-uiux` | 把「风格已定未实现」落进代码：dev 重新生成主题、调长相与布局，一次完整实现 |
-| `agent-feature` | `/cc-code:agent-feature` | 只写 status 点名的 F-n 断言涉及的代码，dev 一次完整实现，缺口挂起、结尾一次交人 |
+| `agent-feature` | `/cc-code:agent-feature` | 只写 status 点名的 F-n 断言涉及的代码；按 `tasks.md` 调度，泳道≥2 自动并发；dev 一次完整实现，缺口挂起、结尾一次交人 |
 | `agent-whole-qa` | `/cc-code:agent-whole-qa` | 上线前开浏览器把每个页面每个按钮全点一遍（含视觉第四层），FAIL 自动修。**暂停** |
 | `plan-debug` | `/cc-code:plan-debug` | 出 bug 后先由 QA 复现取证并当场记进 bugs.md，再由工程师只读查到根因，记录自动整理、不等你批准；只在需要你拍板时才停下问你。**暂停** |
 | `agent-debug` | `/cc-code:agent-debug` | 按修复方案改代码，跑相关测试全绿才算修好（视觉 bug 同样走这里）。**暂停** |
@@ -175,6 +176,8 @@ pm ──► uiux ──► architect ──► dev
 > **1.16.0 起执行去验收**：plan 断言落盘之后 dev 一次完整实现——没有 qa、没有自检、没有自修、没有轮次；规格缺口一律挂起、结尾一次交你。`agent-whole-qa`、bug 链（`plan-debug` / `agent-debug` / `bugs.md`）暂缓，原样保留，待另行安排；`gates.md` 与 qa agent 自 1.17.0 起改作 check-fix 的检测明细与检测员（见下一条）。
 
 > **1.17.0 起交付前先过 check-fix**：`/cc-code:check-fix` 是交付前闸门——脚本圈出本次改动范围 → 检测员把断言翻成脚本、真跑真点取证 → 有问题当场修（最多 3 轮）→ 结论「符合」才许 `pr` / `deploy`。检测状态记在 `status.md` 的「检测」行；`pr` / `deploy` 开工前会先验证这一行，没过就指路 `check-fix`。`agent-whole-qa`、`plan-debug`、`agent-debug` 自本版起标**暂停**。
+
+> **1.18.0 起任务清单 tasks.md**：阶段 → 泳道 → 任务三张表搬进 `active/tasks.md`（architect 写，格式与铁律只在此一处）；脚本算调度，泳道≥2 用 Workflow 一层一层并发，一条泳道一个 dev；泳道表不合规时规划期拦截，执行期会在报告首行明说「本次未并发」；进度记在 `status.md` 的「任务进度」一行，中断可按泳道续跑。
 
 ### 路线 A：全新项目（0 → MVP）
 
@@ -344,6 +347,7 @@ AI：Dev 一次完整实现（缺口挂起、结尾一次交人）
 | **页面看着不齐 / 像 AI 做的，怎么让 AI 重做？** | 用人的话说清哪里不对（太廉价 / 太花 / 太挤 / 像模板）→ `plan-uiux` 模式二按翻译表**只改主题数值**并出对照样板板 → 你说「定了」→ `agent-uiux` 落地；不逐页重画 |
 | 验收标准在哪？ | 尺子只来自规格：`prd.md` §1.5 断言 A1..An + `ux.md` 各页五态与 testid + `api.md` / `data.md`（编号永久稳定、永不复用；作废条目搬进 `backup/retired/`，active 里不留） |
 | 检测结果在哪？ | `gates.md`（本次检测明细；check-fix 的检测员写，Dev 禁读 —— 防拿答案做题）。检测状态看 `status.md` 的「检测」行，机器真值以 `check-scope.sh verify` 为准 |
+| **为什么没并发？** | 看交人报告首行与 `status.md` 卡点：泳道表不合规会被降级为单线程，原因写在报告首行；修表走 `/cc-code:plan-feature`，修好下次自动并发 |
 
 ---
 
