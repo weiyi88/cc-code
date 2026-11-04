@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.18.0** ｜ English ｜ [简体中文](./README.md)
+> Version: **1.19.0** ｜ English ｜ [简体中文](./README.md)
 
 > A minimalist development workflow system — puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
 > Constitutional principle: **own the result, not the process** (whether the result meets the requirements is the only yardstick).
@@ -15,12 +15,13 @@
 - [Orchestration (1.8.0)](#orchestration-180-role--agent-the-main-thread-only-relays)
 - [In-place update + retire-by-move (1.7.0)](#in-place-update--retire-by-move-170)
 - [Frontend & Visual (1.11.0)](#frontend--visual-110)
+- [Team Collaboration (1.19.0)](#team-collaboration-1190)
 - [Installation](#installation)
 - [Full Lifecycle](#full-lifecycle)
 - [Quick Start](#quick-start)
 - [Codex CLI Support (1.1.0)](#codex-cli-support-110)
 - [Optional Enhancement: codegraph](#optional-enhancement-codegraph)
-- [Skill List (18)](#skill-list-18)
+- [Skill List (19)](#skill-list-19)
 - [Agents (6)](#agents-6)
 - [File Layering (L0~L4)](#file-layering-l0l4)
 - [Directory Architecture](#directory-architecture)
@@ -217,6 +218,8 @@ Details: `skills/cc-code/references/parallel-lanes.md` (single source).
 
 **1.15.0:** zero comments in generated code. The technical constitution (`project.md` §2) gains rule 6: code explains itself, intent is carried by naming and structure. Source and test code may not contain comments, commented-out code, `TODO` markers, redundant branches or dead code — only the shortest, most accurate implementation of the requirement. Tool-read directives (shebang, lint / type-check / compiler directives) do not count as comments. dev checks every touched file once before delivery and strips any hit.
 
+**1.19.0:** team collaboration — several people each hold one task branch in parallel: isolate by card, converge by project, record people by git. Before writing to disk, `plan-feature` / `plan-debug` update the local trunk and cut a task branch `author/type/topic-yymmdd` (e.g. `rongyeliu/feature/order-filter-261103`; the card IS the branch, no card file). If the previous task is not delivered yet it does not cut — the same branch continues and several commits go into one `pr`. `status.md` and `gates.md` become local files outside git, ending multi-person merge conflicts. Assertion / task / page numbers carry a module code (`A-LG-3`, `T-LG-1`, `U-LG.1.e`); existing numbers stay as they are; a collision only bumps what THIS branch added, and the start of `pr` checks it against the latest trunk with the zero-LLM script `scripts/team-check.sh`. New roster `.cc-code/team.md` (maintainer / design owner / release owner, git emails; absent = no guard). `init` is upgrade-only: if the project version stamp is newer than the local plugin it refuses and touches nothing. New `/cc-code:version` compares plugin / project / online versions. Execution hand-off reports gain a "current branch + suggested next step" section. Not synced to Codex in this release. Skills 18 → 19, agents 6 unchanged. See "Team Collaboration" below.
+
 **1.18.0:** the task list + scripted scheduling + Workflow lane concurrency. Phase / lane / task splitting moves from `project.md` §9 to the new file `active/tasks.md` (L3, sole writer architect, three tables plus the concurrency cap and five iron rules; §9 becomes one pointer line). Scheduling goes entirely to two zero-LLM scripts — `scripts/tasks-lint.sh` checkup and `scripts/tasks-plan.sh` for layers / concurrency / done lanes / file ownership; the main thread copies their output verbatim instead of re-reasoning. Lanes ≥2 run through Workflow layer by layer (one dev subagent per lane, ⛔ never one subagent per task); Workflow unavailable → fall back to several Agent calls in one message. An invalid lane table is intercepted at planning (architect fixes it to LINT=ok before delivering) and **degrades loudly** at execution (finishes single-threaded, first report line says "not parallelized this run", no more silent single-threading). Progress lives in one "task progress" line of `status.md`; resume granularity = the lane, across sessions. check-fix slices now come from `tasks-plan.sh owners`. On upgrade, init back-fills tasks.md and dispatches architect to migrate §9 into it; Codex is not synced in this release. Adds 2 scripts and `skills/cc-code/references/lanes.workflow.js`; skills stay 18, agents stay 6.
 
 **1.17.0:** adds the pre-delivery gate `/cc-code:check-fix` — a script scopes this change (`scripts/check-scope.sh`: scope / fingerprint / dependency surface, zero LLM) → inspectors gather evidence against the requirements (assertions turned into scripts, real interface calls, real browser clicks) → failures fixed on the spot (max 3 rounds) → only then may `pr` / `deploy` run. Development status and inspection status are recorded separately in `status.md`: the exit commands trust only the inspection status, whose fingerprint binds to the current code and expires automatically after any change (computed by the script's `verify`). Everything that can be scripted is scripted. qa is refitted as the **inspector** (agent id unchanged): it compares only this change — no full acceptance, no visual layer, no baselines, no bug records. `agent-whole-qa` and the bug chain (plan-debug / agent-debug) are paused, kept as-is, to be redesigned; Codex is not synced in this release. Skills 17 → 18, agents stay 6.
@@ -377,6 +380,84 @@ The visual fourth layer (V verdicts, screenshot baselines, collection board) liv
 
 ---
 
+## Team Collaboration (1.19.0)
+
+> In one line: **isolate by card, converge by project, record people by git.** A card = one task branch; the project = `active/` on the trunk (always the newest, most complete copy of the whole project); a person = a git author, appearing only in "who holds the card" and "the team roster".
+
+```
+                    trunk (project truth, always newest and most complete)
+                 ▲            ▲            ▲
+                 │ merged after review │            │
+     a/feature/xx-261103  b/debug/yy-261103  c/feature/zz-261103
+     (the branch name IS the board: who, what, which day)
+```
+
+### Lifecycle
+
+```
+ ① Set up    maintainer: init → team.md is created (the runner becomes maintainer) → commit and push
+ ② Join      others: pull → install plugin → /cc-code:version → init (only fills local files)
+ ③ Build     plan-feature / plan-debug: Q&A → approval → update trunk and cut a task branch → write → auto-build
+             previous task not delivered → no cut, same branch continues (several commits go into one pr)
+             end report: current branch + suggested next step (inspect → submit review → release)
+ ④ Inspect   check-fix (manual)
+ ⑤ Deliver   pr: check number collisions and roster guards vs the latest trunk → commit → push → stop
+ ⑥ Converge  merged into the trunk after review; the next person's plan pulls the latest
+ ⑦ Release   deploy (release owner) → smoke test → can roll back
+```
+
+### Task branch
+
+| Item | Rule |
+| --- | --- |
+| Name | `author/type/topic-yymmdd`, e.g. `rongyeliu/feature/order-filter-261103`; type is only `feature` (`plan-feature`, `plan-uiux`) or `debug` (`plan-debug`) |
+| Author code | the part of the git email before `@`, lower-case, letters and digits only |
+| Topic | lower-case English with hyphens, at most 20 characters |
+| When to cut | `plan-feature`: after approval one and before writing; `plan-debug` does not enter plan mode, so it cuts at the very start. `plan-mvp` and `plan-uiux` do not cut and stay on the current branch |
+| On a clean trunk | update the local trunk (fast-forward only, never merge) → cut a new branch |
+| On your own unmerged branch | no cut, same branch continues; if the previous task is done but uncommitted, commit it once automatically (no push) |
+| On a merged branch / someone else's branch | go back to the trunk, update, cut a new branch |
+| Uncommitted changes and a switch is needed | stop, tell the owner verbatim, never act on its own |
+| Decision script | `scripts/team-check.sh branch` (zero LLM; the single source of the rules) |
+
+### Local files
+
+`active/status.md` (progress) and `active/gates.md` (inspection detail) are rewritten on every run / inspection, so several people each holding a branch would always conflict. Since 1.19.0 they are **not in git**: everyone knows their own progress; when work is handed over, run `plan-*` once to re-locate. `init` removes these two from the git index of an already-tracking old project (the files stay on disk; the removal rides on the next commit); a fresh clone has none and `init` creates them from the templates.
+
+### Numbers carry a module code
+
+| Series | New rule | Existing |
+| --- | --- | --- |
+| A assertion | `A-<module>-<seq>`, e.g. `A-LG-3` | `A1..An` kept as is |
+| T task | `T-<module>-<seq>`, e.g. `T-LG-1` | `T1..Tn` kept as is |
+| U interaction | new page `U-<page>.<element>.<state>`, e.g. `U-LG.1.e` | `U2.1.e` kept as is |
+| Module code | first column of the module list; a new module gets a 2–3 letter upper-case code, unique project-wide | `M1`, `M2` are used as codes directly |
+
+On a collision (two people picked the same code or sequence) only what **this branch added** is bumped; what is already on the trunk is never touched. The start of `pr` runs `team-check.sh collide` against the latest trunk (zero LLM); the matching writer agent fixes it (prd→pm; ux→uiux; tasks→architect), at most 3 rounds, otherwise it is handed to the owner.
+
+### Team roster team.md
+
+| Role | May do |
+| --- | --- |
+| Maintainer | edit this file; upgrade the project; edit the plugin spec files (`CLAUDE.md` / `AGENTS.md` / `Agent.md`) and the version stamp |
+| Design owner | run `plan-uiux`, `agent-uiux` |
+| Release owner | run `deploy` |
+
+Members are git emails; several people, or one person in several roles. **No file = no guard**, so single-person projects are unaffected. Guards sit only at cc-code's own exits: at the start of `plan-uiux` / `agent-uiux` / `deploy`, and at the exit of `pr`. Identity comes from the local git email — a **gentleman's agreement, not a permission system**: hand-editing md files or pushing around `pr` is beyond cc-code's reach.
+
+### Upgrade-only versions
+
+| Project version vs local plugin | What `init` does |
+| --- | --- |
+| no `.cc-code/` | create |
+| equal | only fill local files |
+| plugin newer | upgrade (in a team project the maintainer on the roster runs it and commits) |
+| plugin older | **refuse, touch nothing**, tell the user to update the plugin first |
+
+Versions are compared per `x.y.z` segment numerically, never as strings. `/cc-code:version` reads the local plugin / project / online versions (read-only) and advises (the online version comes from `git ls-remote --tags`, not from any raw URL).
+
+---
+
 ## Installation
 
 ```bash
@@ -387,7 +468,7 @@ The visual fourth layer (V verdicts, screenshot baselines, collection board) liv
 /plugin install cc-code
 ```
 
-After install you get the `/cc-code:*` command family, 18 skills, 6 companion agents, and one Stop hook.
+After install you get the `/cc-code:*` command family, 19 skills, 6 companion agents, and one Stop hook.
 
 ## Full Lifecycle
 
@@ -521,8 +602,8 @@ $cc-code:plan-mvp fires
 
 - Claude's `allowed-tools` allowlist has no Codex equivalent; role sandboxes (`sandbox_mode`) carry the main permission boundary.
 - Claude tool names like `EnterPlanMode` mentioned in skill bodies are ignored by Codex — write safety is backstopped by the guard above; flow safety relies on following the sequence.
-- The 18 skill descriptions may be auto-shortened by Codex's context budget (slightly weaker implicit triggering; explicit `$` invocation is unaffected). The new `pr` command's explicit gate is produced by the generation chain, and `verify-codex.sh` checks gate coverage for every command.
-- `check-fix` (added in 1.17.0), the inspector refit, and the 1.18.0 task list (tasks.md) / scripted scheduling / Workflow lane concurrency are not synced to Codex in this release.
+- The 19 skill descriptions may be auto-shortened by Codex's context budget (slightly weaker implicit triggering; explicit `$` invocation is unaffected). The new `pr` command's explicit gate is produced by the generation chain, and `verify-codex.sh` checks gate coverage for every command.
+- `check-fix` (added in 1.17.0), the inspector refit, the 1.18.0 task list (tasks.md) / scripted scheduling / Workflow lane concurrency, and the 1.19.0 team collaboration (task branches, `team.md`, `version`) are not synced to Codex in this release.
 
 ## Optional Enhancement: codegraph
 
@@ -564,7 +645,7 @@ The test-infrastructure contract is registered in `active/project.md` §6 (kept;
 2. **Tests must import the source under test** — static `import` ✅ dynamic `await import()` ✅ pure HTTP-interface scripts ⛔ (no import edge to trace).
 3. **Non-standard names must register a glob** — defaults match `*.spec.*` / `*.test.*` / `__tests__/`; others need `--filter`.
 
-## Skill List (18)
+## Skill List (19)
 
 **Framework Core (manages flow)**
 
@@ -585,7 +666,8 @@ The test-infrastructure contract is registered in `active/project.md` §6 (kept;
 | `short` | `/cc-code:short` | One-sentence answers (≤50 chars) for simple questions, nothing more |
 | `just-do-it` | `/cc-code:just-do-it` | Tiny change, one sentence, done: dev writes, one log entry; frontend files get a static scan only (record only) |
 | `deploy` | `/cc-code:deploy` | Ship every component per the deployment contract; the orchestrator smoke-tests production (390 / 1440 screenshots and performance sampling); one-command rollback |
-| `pr` | `/cc-code:pr` | One click to deliver: accepted changes get a conventional commit, a pushed feature branch and a merge request with the five-part description |
+| `pr` | `/cc-code:pr` | One click to deliver: accepted changes get a conventional commit, a pushed feature branch and a merge request with the five-part description; before delivering it checks number collisions and roster guards against the latest trunk (1.19.0) |
+| `version` | `/cc-code:version` | Compare the local plugin, the project and the online latest version (read-only, upgrade-only) and say whether to update (1.19.0) |
 
 **Tool Attachments (do work, unrelated to state machine)**
 
@@ -642,9 +724,9 @@ Six agents map one-to-one to cc-code roles (**role = agent**; the main thread on
 ```
 cc-code/
 ├── .claude-plugin/   marketplace.json + plugin.json
-├── skills/           18 skill directories (cc-code/references/ holds parallel-lanes.md and the lanes.workflow.js lane Workflow script)
+├── skills/           19 skill directories (cc-code/references/ holds parallel-lanes.md and the lanes.workflow.js lane Workflow script)
 ├── agents/           6 agents (pm / architect / dev / qa / uiux / curator)
-├── scripts/          init.sh (three-track scaffold + scattered-file migration + upgrade archive/audit/relocate, zero rm) / sync-codex.sh / verify-codex.sh / check-scope.sh (check-fix scope / fingerprint / dependency surface, zero LLM) / tasks-lint.sh + tasks-plan.sh (task-list checkup and scheduling: layers / concurrency / done lanes / file ownership, zero LLM)
+├── scripts/          init.sh (three-track scaffold + scattered-file migration + upgrade archive/audit/relocate, zero rm) / sync-codex.sh / verify-codex.sh / check-scope.sh (check-fix scope / fingerprint / dependency surface, zero LLM) / tasks-lint.sh + tasks-plan.sh (task-list checkup and scheduling: layers / concurrency / done lanes / file ownership, zero LLM) / team-check.sh (team collaboration: task-branch decision / number-collision and roster guards / version compare, zero LLM)
 ├── templates/        md skeletons (L0~L4 ten items (incl. design.md / tasks.md) + bugs.md debug sticky note + experience INDEX / topic skeletons)
 ├── docs/             ARCHITECTURE.md
 └── hooks/            the only Stop hook (safety-net reminder for experience sediment: timestamps only, no AI, no network)
@@ -659,7 +741,7 @@ project-root/
     ├── README.md          🧭 Handbook (refreshed each init: project logic / Skill / usage / examples)
     ├── active/          🔴 Hot data (read every conversation, layered L0~L4)
     │   ├── Agent.md       L0 role routing table / supreme constitution
-    │   ├── status.md      L0 current coords / blockers / next + "Style:" line + "task progress:" line (main thread writes; milestones in backup/milestone-log.md)
+    │   ├── status.md      L0 current coords / blockers / next + "Style:" line + "task progress:" line (main thread writes; milestones in backup/milestone-log.md; ⭐ since 1.19.0 a **local file, not in git**)
     │   ├── prd.md         L1 per-module business logic + rules + assertions + §0 requirement summary (PM)
     │   ├── ux.md          L2 interaction & layout + five-state matrix (uiux)
     │   ├── design.md      L2 design spec (color/type/spacing/shape/motion/component look/per-end mapping; uiux)
@@ -667,7 +749,7 @@ project-root/
     │   ├── tasks.md       L3 task list: phases / lanes / tasks, three tables (sole writer architect; progress is not here, it lives in the status.md "task progress" line)
     │   ├── data.md        L3 data contract interface ↔ DB columns (Architect)
     │   ├── api.md         L3 interface contract method/path/in/out/error codes (Architect)
-    │   ├── gates.md       L4 latest inspection detail (written by the check-fix inspector, dev may not read; keeps the consecutive/regression and root-cause columns)
+    │   ├── gates.md       L4 latest inspection detail (written by the check-fix inspector, dev may not read; keeps the consecutive/regression and root-cause columns; ⭐ since 1.19.0 a **local file, not in git**)
     │   └── bugs.md        🐛 Open-bug working context B-n (kept as-is, paused; on fix PASS the entry moves verbatim to backup/retired/bugs.md)
     ├── design/          🎨 Direction cards / style boards / board screenshots (uiux writes, not project code, **in git**)
     ├── docs/qa/         🔵 Full acceptance reports + collection board + evidence artifacts (agent-whole-qa / qa produce)
@@ -678,7 +760,8 @@ project-root/
     ├── references/      🟢 Project-level experience library (curator maintains it automatically: INDEX + topic files + archive/ + log/, roles read on demand)
     ├── backup/          🧊 Cold data (change-log / milestone-log / retired/ originals / CLAUDE.md.legacy; gitignored)
     │   └── YYYY-MM/     On upgrade: pre-upgrade-<old>/ read-only snapshot + upgrade_audit.md + superseded/ relocated
-    └── .cc-code_version 🔖 Field version stamp (decides whether init runs upgrade migration)
+    ├── team.md          👥 Team roster (maintainer / design owner / release owner, git emails; in git; no file = no guard)
+    └── .cc-code_version 🔖 Field version stamp (decides whether init runs upgrade migration; upgrade-only)
 
 Cross-project libraries (outside .cc-code/, created by init):
 ~/.cc-code/

@@ -98,7 +98,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 - **任务进度**：主控在每层栅栏后与结算时更新 `status.md`「任务进度」（已完成任务号 · 进行中泳道）；本次增量全部交付后写「无」。
 - 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」，并把「开发」行写成「完成 · F-n · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期；下一步清空 F-n 指向，或指向遗留待办）。
 - **后台派 `curator`**（阶段 / 增量完成即派，每次结算都派；规则见 `active/Agent.md` §四第 7 条，派发与结果并入方式见 §五「派 curator」）。
-- 报告：按 `dev-qa-loop.md` §九 三段出（结果 = 已实现的断言清单；待你补答 = 挂起清单；下一步命令 + 完整 prompt，下一步含交付前人手动 `/cc-code:check-fix`），下一步同步写进 `status.md`。
+- 报告：按 `dev-qa-loop.md` §九 四段出（结果 = 已实现的断言清单；待你补答 = 挂起清单；下一步命令 + 完整 prompt，下一步含交付前人手动 `/cc-code:check-fix`；当前分支 + 建议，1.19.0 起），下一步同步写进 `status.md`。
 - **不跑全量验收、不做全量回归** —— 交付闸门 = `/cc-code:check-fix`（人手动，只比对本次改动，通过后才许 pr / deploy）。
 
 > ⭐ **写 active 前必过「就地更新 + 搬运归档」**（规则单一出处 = `active/Agent.md` §四第 5 条），各写者只动自己负责的文件。

@@ -31,6 +31,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 4. **设计规格**：**先读 `status.md`「风格：」并以它为准**——`已锁` → ⛔ 报「风格已落地，无事可做」并结束（`design.md` §0 待 uiux 下次出场补写，以 status 为准）；`未锁 / 未锁（冷启动豁免）` → ⛔ 拒跑（未定 → `plan-uiux`）；`无前端` → ⛔ 拒跑，本命令不适用；`已定未实现` → 继续核对 `active/design.md` §0 = `改版待实现` 且「本次改版范围」写清受影响页面与改动面，不符 → ⛔ 拒跑（未规划 → `plan-feature`；缺陷 → `agent-debug`）。status 缺失时才回退按 `design.md` §0 判。
 5. **家族与主题**：`project.md` §一.1 有家族 / 各端组件库 / 主题入口 / 图标库 / 片段白名单。缺任一 → ⛔ 拒跑，按 `../cc-code/references/dev-qa-loop.md` §九 出交人报告（下一步 `/cc-code:plan-feature`，补契约归 `architect`），⛔ 不自带命令。
 6. 执行 `/cc-code:cc-code` 完成会话开启协议，锁定当前坐标。
+7. **团队名单守卫（1.19.0）**：`bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 设计负责人`；`ROLE=denied` → ⛔ 拒跑，原话告知主人找名单里的设计负责人；`open` / `ok` 放行（规则唯一出处 = `active/Agent.md` §四第 9 条）。
 
 ## ⭐ 开工定位（第一动作，先读 status）
 
@@ -122,7 +123,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
     ▼
  ③ 后台派 curator（阶段完成即派；规则见 active/Agent.md §四第 7 条、§五）
     ▼
- ④ 报告：按 dev-qa-loop.md §九 三段出（结果 = 改了什么、看哪张截图；待你补答 = 挂起清单；
+ ④ 报告：按 dev-qa-loop.md §九 四段出（结果 = 改了什么、看哪张截图；待你补答 = 挂起清单；当前分支 + 建议，1.19.0 起；
       下一步命令 + 完整 prompt，下一步含交付前人手动 /cc-code:check-fix），下一步同步写进 status.md
 ```
 

@@ -3,7 +3,7 @@
 # 用法:
 #   bash tasks-plan.sh plan <选择器> [--done <已完成任务号>] [--file <tasks.md>]
 #       选择器 = 阶段名（phase2）/ 增量号（F-3）/ 改版（匹配所有「改版：…」行）
-#       --done  逗号分隔的任务号，可写区间（T1-T5 或 T1–T5）；泳道的任务全在其中 → 该泳道 done（续跑跳过）
+#       --done  逗号分隔的任务号，可写区间（T1-T5 或 T1–T5；1.19.0 起带模块码的新任务号写 T-LG-1~T-LG-3）；泳道的任务全在其中 → 该泳道 done（续跑跳过）
 #       输出（每行一个事实，主控照抄进派单，不自己推理）：
 #         STATE=ok|none|invalid     none = 该选择器下没有泳道（单线程合法）；invalid = 体检不过（附 ERROR 行）
 #         SELECTOR= LANES= CONCURRENCY= LAYERS= PARALLEL=yes|no ALLDONE=yes|no
@@ -111,6 +111,15 @@ case "$SUB" in
         if (d ~ /^T[0-9]+-T?[0-9]+$/) {
           split(d, rr, "-"); a = substr(rr[1], 2) + 0; b = rr[2]; sub(/^T/, "", b); b = b + 0
           for (x = a; x <= b && x - a < 2000; x++) donetask["T" x] = 1
+        } else if (index(d, "~") > 0) {
+          split(d, rr, "~"); ra = trim(rr[1]); rb = trim(rr[2])
+          if (match(ra, /[0-9]+$/)) {
+            pre = substr(ra, 1, RSTART - 1); a = substr(ra, RSTART) + 0
+            if (rb ~ /^[0-9]+$/) b = rb + 0
+            else if (match(rb, /[0-9]+$/)) b = substr(rb, RSTART) + 0
+            else b = a
+            for (x = a; x <= b && x - a < 2000; x++) donetask[pre x] = 1
+          } else donetask[d] = 1
         } else donetask[d] = 1
       }
       nerr = 0; nlines = split(ENVIRON["LINT_OUT"], ll, "\n")
