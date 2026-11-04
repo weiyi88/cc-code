@@ -80,6 +80,60 @@ ensure_tasks() {
 }
 
 # ══════════════════════════════════════════════════════════════════════════
+# 本机文件补建（1.19.0 新增）—— status.md 与 gates.md 不入 git。
+# 原因：二者每次执行 / 检测都被整行改写，多人各持一条分支时合并必冲突；各人进度各人知道。
+# 新克隆的人没有这两个文件，按模板补建；已存在的绝不覆盖（里面是本机进度）。
+# ══════════════════════════════════════════════════════════════════════════
+ensure_local_files() {
+  local f
+  for f in status.md gates.md; do
+    if [ ! -f "$TARGET/active/$f" ]; then
+      [ -f "$TEMPLATES/$f" ] && cp "$TEMPLATES/$f" "$TARGET/active/$f" && \
+        log "已补建 active/${f}（1.19.0 起为本机文件，不入 git）"
+    fi
+  done
+  return 0
+}
+
+# ══════════════════════════════════════════════════════════════════════════
+# 团队名单补建（1.19.0 新增）—— .cc-code/team.md（入 git）。
+# 初始化的执行者（git 邮箱）自动成为唯一维护者；已存在的绝不覆盖。
+# 没有这个文件 = 不设防（单人项目不受影响）。仅新建项目（Track B）才建，
+# 已有项目升级不擅自建名单，要不要设防由维护者自己决定。
+# ══════════════════════════════════════════════════════════════════════════
+ensure_team() {
+  [ -f "$TARGET/team.md" ] && return 0
+  [ -f "$TEMPLATES/team.md" ] || return 0
+  local mail
+  mail="$(git -C "$PROJECT_ROOT" config user.email 2>/dev/null || true)"
+  if [ -z "$mail" ]; then
+    warn "未读到 git 邮箱（git config user.email），跳过建 team.md；配好后再跑 init 即可补建"
+    return 0
+  fi
+  sed "s#__MAINTAINER__#${mail}#g" "$TEMPLATES/team.md" > "$TARGET/team.md"
+  log "已建 .cc-code/team.md（1.19.0 团队名单；${mail} 为维护者；入 git）"
+}
+
+# ══════════════════════════════════════════════════════════════════════════
+# 版本比较（1.19.0 新增，只升不降）—— 按 x.y.z 逐段按数字比，⛔ 不用字符串比
+# （字符串比会把 1.9.0 判得大于 1.18.0）。输出 newer / same / older：$1 相对 $2。
+# ══════════════════════════════════════════════════════════════════════════
+ver_cmp() {
+  local a="$1" b="$2" i x y
+  local -a A B
+  IFS='.' read -r -a A <<< "$a"
+  IFS='.' read -r -a B <<< "$b"
+  for i in 0 1 2 3; do
+    x="${A[$i]:-0}"; y="${B[$i]:-0}"
+    x="${x//[^0-9]/}"; y="${y//[^0-9]/}"
+    x="${x:-0}"; y="${y:-0}"
+    if [ "$((10#$x))" -gt "$((10#$y))" ]; then echo newer; return; fi
+    if [ "$((10#$x))" -lt "$((10#$y))" ]; then echo older; return; fi
+  done
+  echo same
+}
+
+# ══════════════════════════════════════════════════════════════════════════
 # 设计目录与截图基线目录（1.11.0 新增）—— 前端视觉链的落盘锚
 #   .cc-code/design/                 方向卡、风格样板板与其截图（uiux 写，入 git）
 #   .cc-code/test/visual/baseline/   截图基线（qa 独占写，入 git）
@@ -433,6 +487,35 @@ update_gitignore() {
     } >> "$GI"
     log "已追加临时产物忽略规则（设计目录与截图基线仍入库）"
   fi
+  # 1.19.0：codegraph 索引库是本机生成物（init 后台建），不入库；否则每个队友第一次 plan 都会被「工作区有未提交改动」拦住
+  if ! grep -qE '^/?\.codegraph/?$' "$GI"; then
+    {
+      echo ""
+      echo "# cc-code 可选增强 codegraph 的本机索引库，不入库"
+      echo ".codegraph/"
+    } >> "$GI"
+    log "已追加 .codegraph/ 到 .gitignore（本机索引库不入库）"
+  fi
+  # 1.19.0：status.md / gates.md 是本机进度（每次执行 / 检测都整行改写），多人各持分支时合并必冲突 → 不入库。
+  # 已被 git 跟踪的旧项目：只从索引摘掉（git rm --cached），文件本身一个字不动；摘除结果留给下一次提交带走。
+  if ! grep -qF '.cc-code/active/status.md' "$GI"; then
+    {
+      echo ""
+      echo "# cc-code 本机进度（每人各自的坐标与检测明细），不入库，避免多人合并冲突"
+      echo ".cc-code/active/status.md"
+      echo ".cc-code/active/gates.md"
+    } >> "$GI"
+    log "已追加 status.md / gates.md 到 .gitignore（1.19.0 起为本机文件）"
+  fi
+  if git -C "$PROJECT_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    local f
+    for f in status.md gates.md; do
+      if git -C "$PROJECT_ROOT" ls-files --error-unmatch ".cc-code/active/$f" >/dev/null 2>&1; then
+        git -C "$PROJECT_ROOT" rm --cached -q ".cc-code/active/$f" 2>/dev/null && \
+          log "已把 active/${f} 从 git 索引摘除（文件保留在本机；下一次提交会带走这次摘除）"
+      fi
+    done
+  fi
 }
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -758,12 +841,21 @@ esac
 if [ -f "$TARGET/active/Agent.md" ]; then
   OLD_STAMP="$(read_stamp)"
 
+  # 只升不降（1.19.0）：项目版本戳比插件新 → 一律拒绝，不改任何文件。
+  # 否则旧插件的人跑 init 会把规范文件与版本戳回退成旧版，再随 pr 带进主线。
+  if [ -n "$OLD_STAMP" ] && [ "$(ver_cmp "$PLUGIN_VERSION" "$OLD_STAMP")" = "older" ]; then
+    warn "⛔ 拒绝：本机插件 [$PLUGIN_VERSION] 比项目版本戳 [$OLD_STAMP] 更旧，只升不降，未改动任何文件。"
+    warn "   请先更新插件（/plugin update cc-code），或用 /cc-code:version 核对三处版本后再跑 init。"
+    exit 3
+  fi
+
   if [ "$OLD_STAMP" = "$PLUGIN_VERSION" ]; then
     warn "Track C：场域已是 ${PLUGIN_VERSION}，跳过脚手架，仅执行散落物迁移 + 手册刷新。"
     migrate_scattered
     update_gitignore
     ensure_bugs
     ensure_tasks
+    ensure_local_files
     refresh_handbook
     ensure_experience_perms   # 1.10.0：curator 静默工作所需权限（幂等合并）
     ensure_codegraph
@@ -782,6 +874,7 @@ if [ -f "$TARGET/active/Agent.md" ]; then
   update_gitignore
   ensure_bugs
   ensure_tasks
+  ensure_local_files
   ensure_experience_perms   # 1.10.0：curator 静默工作所需权限（幂等合并；经验库骨架已由 D2 清点里的 refresh_handbook 补好）
   ensure_codegraph
 
@@ -845,6 +938,7 @@ log "已生成根目录 CLAUDE.md（入口引导，纯协议不含业务状态�
 # 散落物迁移 + .gitignore 联动
 migrate_scattered
 update_gitignore
+ensure_team   # ⭐1.19.0：团队名单，执行者自动成为唯一维护者（仅新建项目才建）
 ensure_experience_perms   # ⭐1.10.0：curator 静默工作所需权限（经验库骨架已由 refresh_handbook 建好）
 ensure_codegraph   # ⭐0.10.0：codegraph 可选增强静默装载（任何分支都不阻塞）
 stamp_version   # ⭐新建即盖戳，否则下次 init 会误判为待升级

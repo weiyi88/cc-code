@@ -112,7 +112,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
     ▼
  ⑥ 后台派 curator（规则见 active/Agent.md §四第 7 条、§五「派 curator」；视觉段只做台账）
     ▼
- ⑦ 报告：按 dev-qa-loop.md §九 三段出（结果 = 用例通过 + 回归范围 + 回归测试位置；待你补答 = 挂起清单；
+ ⑦ 报告：按 dev-qa-loop.md §九 四段出（结果 = 用例通过 + 回归范围 + 回归测试位置；待你补答 = 挂起清单；当前分支 + 建议，1.19.0 起；
       下一步命令 + 完整 prompt），下一步同步写进 status.md
 ```
 
