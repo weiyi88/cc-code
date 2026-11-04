@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.18.0** ｜ [English](./README.en.md) ｜ 简体中文
+> Version: **1.19.0** ｜ [English](./README.en.md) ｜ 简体中文
 
 > 极简开发工作流系统 —— 把 LLM 装进「认知沙盒」，让它成为精确、稳定、可溯源的自动化软件工业母机。
 > 宪法原则：**只对结果负责，不在乎过程**（结果是否符合需求是唯一尺子）。
@@ -15,12 +15,13 @@
 - [编排方式（1.8.0）](#编排方式180角色--agent主控只传话)
 - [就地更新 + 搬运归档（1.7.0）](#就地更新--搬运归档170)
 - [前端与视觉（1.11.0）](#前端与视觉110)
+- [团队协作（1.19.0）](#团队协作1190)
 - [安装](#安装)
 - [完整生命周期](#完整生命周期)
 - [快速开始](#快速开始)
 - [Codex CLI 适配（1.1.0）](#codex-cli-适配110)
 - [可选增强：codegraph](#可选增强codegraph)
-- [Skill 一览（18 个）](#skill-一览18-个)
+- [Skill 一览（19 个）](#skill-一览19-个)
 - [Agent（6 个）](#agent6-个)
 - [文件分层（L0~L4）](#文件分层l0l4)
 - [目录架构](#目录架构)
@@ -212,6 +213,8 @@ uiux 只在规划侧出场（`plan-mvp` / `plan-feature` / `plan-uiux`），写 
 
 **1.15.0：** 生成项目的代码零注释。技术宪法（`project.md` §二）新增第 6 条铁律：代码自己说明自己，意图靠命名与结构表达，源码与测试代码都不许写注释、留被注释掉的代码、`TODO` 标记、冗余分支和死代码，只写达成需求的最短、最准确的实现；工具读取的指令（shebang、lint / 类型检查 / 编译器指令）不算注释。dev 交付前逐文件自查一遍，命中即删净。
 
+**1.19.0：** 团队协作——多人各持一条任务分支并行，按卡隔离、按项目汇合、按 git 记人。`plan-feature` / `plan-debug` 落盘前自动更新本地主干并切出任务分支 `作者码/类型/内容-年月日`（如 `rongyeliu/feature/order-filter-261103`，卡就是这条分支，不另建卡片文件）；上一个任务还没交付就不切，同一分支继续，多个提交最后一起 `pr`。`status.md` 与 `gates.md` 改为本机文件不入库，消除多人合并冲突。断言 / 任务 / 页面编号带模块码（`A-LG-3`、`T-LG-1`、`U-LG.1.e`），存量编号原样保留；撞号只顺延本分支新增的，`pr` 开头由零 LLM 脚本 `scripts/team-check.sh` 对照最新主干检查。新增团队名单 `.cc-code/team.md`（维护者 / 设计负责人 / 上线负责人，写 git 邮箱，没有就不设防）。`init` 只升不降：项目版本戳比本机插件新则拒绝执行，不改任何文件。新增 `/cc-code:version` 核对插件 / 项目 / 线上三处版本。执行命令的交人报告多一段「当前分支 + 下一步建议」。Codex 端本版未同步。skill 18 → 19，agent 6 不变。详见下方「团队协作」。
+
 **1.18.0：** 任务清单 + 脚本化调度 + Workflow 泳道并发。阶段 / 泳道 / 任务的拆分从 `project.md` §九 搬到新文件 `active/tasks.md`（L3，architect 单一写者，三张表 + 并发上限与五条铁律；§九 就地改成一句指针）；调度全部交给两个零 LLM 脚本——`scripts/tasks-lint.sh` 体检、`scripts/tasks-plan.sh` 出分层 / 并发 / 已完成 / 文件归属，主控照抄输出、不再自己推理；泳道 ≥2 用 Workflow 一层一层并发（一条泳道一个 dev subagent，⛔ 不一任务一 subagent），Workflow 不可用回退单条消息并发 Agent；泳道表不合规规划期拦截（architect 修到 LINT=ok 才许交付）、执行期「响亮降级」（单线程跑完，报告首行明说「本次未并发」，不再静默单线程）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 泳道、可跨会话；check-fix 的分片改由 `tasks-plan.sh owners` 给出；旧项目升级由 init 补建 tasks.md 并派 architect 把 §九 迁入；Codex 端本版未同步。新增脚本 2 个与 `skills/cc-code/references/lanes.workflow.js`，skill 18、agent 6 不变。
 
 **1.17.0：** 新增交付前闸门 `/cc-code:check-fix`——脚本圈定本次改动范围（`scripts/check-scope.sh`：范围 / 指纹 / 依赖面，零 LLM）→ 检测员运行取证比对需求（断言翻成脚本、接口真请求、浏览器真点击）→ 不符合当场修（最多 3 轮）→ 符合才许 `pr` / `deploy`。开发状态与检测状态在 `status.md` 分开记：出口命令只认检测状态，检测指纹绑定当前代码，改动后自动过期（由脚本的 `verify` 算出）。能用脚本的全用脚本。qa 改造为**检测员**（agent 不变）：只比对本次改动，不做全量验收、不做视觉层、不写基线、不记 bug。`agent-whole-qa`、bug 链（plan-debug / agent-debug）暂停，原样保留待重新设计；Codex 端本版未同步。skill 17 → 18，agent 6 不变。
@@ -360,6 +363,84 @@ pm ──► uiux ──► architect ──► dev
 
 ---
 
+## 团队协作（1.19.0）
+
+> 一句话：**按卡隔离，按项目汇合，按 git 记人。** 卡 = 一条任务分支；项目 = 主干上的 `active/`（始终是整个项目最新最完整的一份）；人 = git 作者，只在「持卡」和「团队名单」两处出现。
+
+```
+                    主干（项目真相，始终最新最完整）
+                 ▲            ▲            ▲
+                 │ 审查通过后合并 │            │
+     甲/feature/xx-261103  乙/debug/yy-261103  丙/feature/zz-261103
+     （分支名就是看板：谁、做什么、哪天）
+```
+
+### 生命周期
+
+```
+ ① 搭建    维护者：init → 自动建 team.md（执行者即维护者）→ 提交推送
+ ② 入场    其他人：拉取项目 → 装插件 → /cc-code:version 核对 → init（只补本机文件）
+ ③ 开发    plan-feature / plan-debug：问答 → 批准 → 更新主干并切任务分支 → 落盘 → 自动开发
+           上一个任务还没交付 → 不切，同一分支继续（多个提交最后一起 pr）
+           结尾报告：当前分支 + 下一步建议（检测 → 提交审查 → 上线）
+ ④ 检测    check-fix（人手动）
+ ⑤ 交付    pr：对照最新主干查编号撞车与名单守卫 → 提交 → 推送 → 停手
+ ⑥ 汇合    审查通过合并进主干，下一个人 plan 时拉到最新
+ ⑦ 上线    deploy（上线负责人）→ 冒烟 → 可回滚
+```
+
+### 任务分支
+
+| 项 | 规则 |
+| --- | --- |
+| 命名 | `作者码/类型/内容-年月日`，如 `rongyeliu/feature/order-filter-261103`；类型只有 `feature`（`plan-feature`、`plan-uiux`）和 `debug`（`plan-debug`） |
+| 作者码 | git 邮箱 `@` 前部分，小写，只留字母数字 |
+| 内容 | 英文小写加连字符，不超过 20 个字符 |
+| 何时切 | `plan-feature` 批准一之后、落盘之前；`plan-debug` 不进规划模式，开头就切。`plan-mvp` 和 `plan-uiux` 不切，沿用当前分支 |
+| 在主干且干净 | 更新本地主干（只快进，绝不合并）→ 切新分支 |
+| 在自己的分支且未合并 | 不切，同一分支继续；上一任务已完成但有未提交改动 → 先自动提交一次（不推送） |
+| 在已合并的分支 / 别人的分支 | 回主干更新后切新分支 |
+| 有未提交改动又要切换 | 停，原话告知，不自动动 |
+| 判定脚本 | `scripts/team-check.sh branch`（零 LLM，规则唯一出处） |
+
+### 本机文件
+
+`active/status.md`（进度）和 `active/gates.md`（检测明细）每次执行 / 检测都整行改写，多人各持分支合并必冲突，所以 1.19.0 起**不入 git**：各人进度各人知道，换人接手时重新跑一次 `plan-*` 定位。`init` 会把已被跟踪的旧项目里这两个文件从索引摘除（文件保留在本机，摘除结果随下一次提交带走）；新克隆的人没有它们，`init` 按模板补建。
+
+### 编号带模块码
+
+| 序列 | 新规则 | 存量 |
+| --- | --- | --- |
+| A 断言 | `A-<模块码>-<序>`，如 `A-LG-3` | `A1..An` 原样保留 |
+| T 任务 | `T-<模块码>-<序>`，如 `T-LG-1` | `T1..Tn` 原样保留 |
+| U 交互 | 新页 `U-<页码>.<元素序号>.<态>`，如 `U-LG.1.e` | `U2.1.e` 原样保留 |
+| 模块码 | 模块清单第一列；新模块起 2~3 位大写字母码，全项目唯一 | `M1`、`M2` 直接当码用 |
+
+撞了（两人同时起了同一个码或同一个序号）只顺延**本分支新增**的那一个，别人已进主干的绝不动。`pr` 开头由 `team-check.sh collide` 对照最新主干零 LLM 检查，撞了由对应写者 agent 改（prd→pm；ux→uiux；tasks→architect），最多 3 轮，仍不过交人。
+
+### 团队名单 team.md
+
+| 角色 | 能做什么 |
+| --- | --- |
+| 维护者 | 改本文件；升级项目；改插件规范文件（`CLAUDE.md` / `AGENTS.md` / `Agent.md`）与版本戳 |
+| 设计负责人 | 运行 `plan-uiux`、`agent-uiux` |
+| 上线负责人 | 运行 `deploy` |
+
+成员写 git 邮箱，可多人、可一人兼任；**没有这个文件 = 不设防**，单人项目不受影响。守卫只在 cc-code 自己的出口：`plan-uiux` / `agent-uiux` / `deploy` 启动时、`pr` 出口。身份来自本机 git 邮箱，是**君子协定，不是权限系统**——手改 md 文件或绕过 `pr` 直接推送，cc-code 管不到。
+
+### 版本只升不降
+
+| 项目版本 vs 本机插件 | `init` 的行为 |
+| --- | --- |
+| 无 `.cc-code/` | 新建 |
+| 相等 | 只补本机文件 |
+| 插件更新 | 升级（团队项目由名单里的维护者跑并提交） |
+| 插件更旧 | **拒绝，不改任何文件**，提示先更新插件 |
+
+版本按 `x.y.z` 逐段按数字比，不按字符串比。`/cc-code:version` 只读核对本机插件 / 项目 / 线上三处并给建议（线上版本用 `git ls-remote --tags` 读，不依赖 raw 地址）。
+
+---
+
 ## 安装
 
 ```bash
@@ -370,7 +451,7 @@ pm ──► uiux ──► architect ──► dev
 /plugin install cc-code
 ```
 
-安装后自动获得 `/cc-code:*` 命令族、18 个 skill、6 个配套 agent 与 1 个 Stop hook。
+安装后自动获得 `/cc-code:*` 命令族、19 个 skill、6 个配套 agent 与 1 个 Stop hook。
 
 ## 完整生命周期
 
@@ -501,8 +582,8 @@ $cc-code:plan-mvp 触发
 
 - Claude 侧 `allowed-tools` 工具白名单在 Codex 无等价物，由角色沙箱（`sandbox_mode`）承接主要权限边界。
 - skill 正文提及的 `EnterPlanMode` 等 Claude 工具名，Codex 读到时会忽略 —— 写盘安全由上表护栏兜底，流程安全靠人按序操作。
-- 18 个 skill 描述可能被 Codex 的上下文预算自动压短（隐式触发灵敏度略降，`$` 显式调用不受影响）。新增命令 `pr` 的显式闸门随生成链产出，`verify-codex.sh` 会核对每个命令的闸门覆盖。
-- 1.17.0 新增的 `check-fix` 命令与检测员改造、1.18.0 的任务清单（tasks.md）/ 脚本化调度 / Workflow 泳道并发，Codex 端均未同步。
+- 19 个 skill 描述可能被 Codex 的上下文预算自动压短（隐式触发灵敏度略降，`$` 显式调用不受影响）。新增命令 `pr` 的显式闸门随生成链产出，`verify-codex.sh` 会核对每个命令的闸门覆盖。
+- 1.17.0 新增的 `check-fix` 命令与检测员改造、1.18.0 的任务清单（tasks.md）/ 脚本化调度 / Workflow 泳道并发、1.19.0 的团队协作（任务分支、`team.md`、`version`），Codex 端均未同步。
 
 ## 可选增强：codegraph
 
@@ -545,7 +626,7 @@ $cc-code:plan-mvp 触发
 2. **测试必须 import 被测源码** —— 静态 `import` ✅ 动态 `await import()` ✅ 纯 HTTP 打接口 ⛔（无 import 边可追）。
 3. **非标准命名必须登记 glob** —— 默认只认 `*.spec.*` / `*.test.*` / `__tests__/`，其余需 `--filter`。
 
-## Skill 一览（18 个）
+## Skill 一览（19 个）
 
 **框架核心（管流程）**
 
@@ -566,7 +647,8 @@ $cc-code:plan-mvp 触发
 | `short` | `/cc-code:short` | 简单问题只回一句话（≤50 字），绝不啰嗦 |
 | `just-do-it` | `/cc-code:just-do-it` | 小改动一句话就干：dev 一次写完、记一笔就完事；命中前端文件只做静态扫描、只记录 |
 | `deploy` | `/cc-code:deploy` | 按部署契约把各组件发上线，主控线上冒烟后才算数（含 390 / 1440 截图与性能采样），出事一键回滚 |
-| `pr` | `/cc-code:pr` | 点一下就交付：完成的改动按规范 commit、推送功能分支、带五项描述建合并请求 |
+| `pr` | `/cc-code:pr` | 点一下就交付：完成的改动按规范 commit、推送功能分支、带五项描述建合并请求；交付前先对照最新主干查编号撞车与名单守卫（1.19.0） |
+| `version` | `/cc-code:version` | 核对本机插件、项目、线上三处版本（只读、只升不降），告诉你该不该更新（1.19.0） |
 
 **工具外挂（干活的，与状态机无关）**
 
@@ -628,9 +710,9 @@ $cc-code:plan-mvp 触发
 ```
 cc-code/
 ├── .claude-plugin/   marketplace.json + plugin.json
-├── skills/           18 个 skill 目录（cc-code/references/ 含 parallel-lanes.md 与 lanes.workflow.js 泳道 Workflow 脚本）
+├── skills/           19 个 skill 目录（cc-code/references/ 含 parallel-lanes.md 与 lanes.workflow.js 泳道 Workflow 脚本）
 ├── agents/           6 个 agent（pm / architect / dev / qa / uiux / curator）
-├── scripts/          init.sh（三轨脚手架 + 散落物迁移 + 升级归档/清点/归位，零 rm）/ sync-codex.sh / verify-codex.sh / check-scope.sh（check-fix 的范围 / 指纹 / 依赖面，零 LLM）/ tasks-lint.sh + tasks-plan.sh（任务清单体检与调度：分层 / 并发 / 已完成 / 文件归属，零 LLM）
+├── scripts/          init.sh（三轨脚手架 + 散落物迁移 + 升级归档/清点/归位，零 rm）/ sync-codex.sh / verify-codex.sh / check-scope.sh（check-fix 的范围 / 指纹 / 依赖面，零 LLM）/ tasks-lint.sh + tasks-plan.sh（任务清单体检与调度：分层 / 并发 / 已完成 / 文件归属，零 LLM）/ team-check.sh（团队协作：任务分支判定 / 编号撞车与名单守卫 / 版本比较，零 LLM）
 ├── templates/        md 骨架（L0~L4 十件（含 design.md / tasks.md）+ bugs.md debug 施工便签 + 经验库 INDEX / 主题文件骨架）
 ├── docs/             ARCHITECTURE.md
 └── hooks/            唯一的 Stop hook（经验整理保底提醒：只比时间戳，不调 AI、不联网）
@@ -645,7 +727,7 @@ cc-code/
     ├── README.md          🧭 使用手册（每次 init 刷新：项目逻辑 / Skill / 使用方案 / 示例）
     ├── active/          🔴 热数据（每次对话必读，按 L0~L4 分层）
     │   ├── Agent.md       L0 角色路由表 / 最高宪法
-    │   ├── status.md      L0 当前坐标 + 卡点 + 下一步 + 「风格：」行 + 「任务进度：」行（主控写；里程碑在 backup/milestone-log.md）
+    │   ├── status.md      L0 当前坐标 + 卡点 + 下一步 + 「风格：」行 + 「任务进度：」行（主控写；里程碑在 backup/milestone-log.md；⭐1.19.0 起**本机文件，不入 git**）
     │   ├── prd.md         L1 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（PM）
     │   ├── ux.md          L2 交互与布局 + 五态矩阵（uiux）
     │   ├── design.md      L2 设计规格（颜色/字体/间距/形状/动效/组件长相/各端映射；uiux）
@@ -653,7 +735,7 @@ cc-code/
     │   ├── tasks.md       L3 任务清单：阶段 / 泳道 / 任务三张表（Architect 唯一写者；进度不在此，记 status.md「任务进度」）
     │   ├── data.md        L3 数据契约 interface ↔ DB 列（Architect）
     │   ├── api.md         L3 接口契约 method/path/入参/出参/错误码（Architect）
-    │   ├── gates.md       L4 本次检测明细（check-fix 检测员写，Dev 禁读；保留「连续 / 回归」「根因类别」两列）
+    │   ├── gates.md       L4 本次检测明细（check-fix 检测员写，Dev 禁读；保留「连续 / 回归」「根因类别」两列；⭐1.19.0 起**本机文件，不入 git**）
     │   └── bugs.md        🐛 未修复 bug 工作上下文 B-n（qa 写，修复 PASS 后原文搬 backup/retired/bugs.md，常态为空）
     ├── design/          🎨 方向卡 / 风格样板板 / 样板板截图（uiux 写，不是项目代码，**入 git**）
     ├── docs/qa/         🔵 全量验收报告 + 合集板 + 证据产物（agent-whole-qa / qa 产出）
@@ -664,7 +746,8 @@ cc-code/
     ├── references/      🟢 项目级经验库（curator 全自动整理：INDEX + 主题文件 + archive/ + log/，角色按需读）
     ├── backup/          🧊 冷数据（change-log / milestone-log / retired/ 退役原文 / CLAUDE.md.legacy；默认不入库）
     │   └── YYYY-MM/     升级时：pre-upgrade-<旧版>/ 只读快照 + upgrade_audit.md + superseded/ 归位物
-    └── .cc-code_version 🔖 场域版本戳（决定 init 是否走升级迁移）
+    ├── team.md          👥 团队名单（维护者 / 设计负责人 / 上线负责人，写 git 邮箱；入 git；没有这个文件 = 不设防）
+    └── .cc-code_version 🔖 场域版本戳（决定 init 是否走升级迁移；只升不降）
 
 跨项目经验库（不在 .cc-code/ 里，init 建好）：
 ~/.cc-code/
@@ -672,7 +755,7 @@ cc-code/
     └── team/<仓库名>/   🟢 团队库（只读，curator 只负责克隆与拉取）
 ```
 
-> 忽略口径：只忽略临时产物（`.cc-code/docs/qa/artifacts/`、`coverage/`、`test-results/`）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图——`.cc-code/design/` 与 `.cc-code/test/visual/baseline/` 必须入库。
+> 忽略口径：只忽略临时产物（`.cc-code/docs/qa/artifacts/`、`coverage/`、`test-results/`）与 1.19.0 起的两个本机文件（`active/status.md`、`active/gates.md`）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图——`.cc-code/design/` 与 `.cc-code/test/visual/baseline/` 必须入库。
 
 ## 角色串行
 

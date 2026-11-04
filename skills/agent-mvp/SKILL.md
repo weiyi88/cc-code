@@ -128,7 +128,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 1. 执行 `/cc-code:cc-code` 校准，确认所有阶段完成（挂起清单里的项列为未收口项）。
 2. 派 `dev` 产出 `SETUP.md`（启动与环境说明，内容取自 `project.md` §六 / §八，⛔ 不另立事实）；部署清单以 `project.md` §八 为准，上线走 `/cc-code:deploy`。
 3. `backup/milestone-log.md` 追加一行记 MVP 里程碑；`status.md` 只刷新坐标 / 卡点 / 下一步，「任务进度」写「无」。
-4. 报告：按 `dev-qa-loop.md` §九 三段出（结果 = 可部署 MVP / 未收口项；待你补答 = 挂起清单；下一步命令 + 完整 prompt），下一步同步写进 `status.md`。下一步可提示：交付前人手动 `/cc-code:check-fix`（通过后才许 pr / deploy）；上线走 `/cc-code:deploy`。
+4. 报告：按 `dev-qa-loop.md` §九 四段出（结果 = 可部署 MVP / 未收口项；待你补答 = 挂起清单；下一步命令 + 完整 prompt；当前分支 + 建议，1.19.0 起），下一步同步写进 `status.md`。下一步可提示：交付前人手动 `/cc-code:check-fix`（通过后才许 pr / deploy）；上线走 `/cc-code:deploy`。
 
 ## 编排器行为准则
 

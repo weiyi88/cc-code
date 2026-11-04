@@ -33,7 +33,7 @@ function normpath(p,   i) {
 function hasnonascii(s) { return match(s, /[^ -~]/) > 0 }
 function addassert(key, tok, lane,   a, b, pre, n1, n2, i, id) {
   gsub(/`/, "", tok); tok = trim(tok)
-  if (nodash(tok) || tok == "" || tok !~ /^[A-Za-z]+[0-9]/) return
+  if (nodash(tok) || tok == "" || tok !~ /^[A-Za-z][A-Za-z0-9-]*[0-9]/) return
   if (index(tok, "~") > 0) {
     split(tok, rg, "~"); a = trim(rg[1]); b = trim(rg[2])
     if (match(a, /[0-9]+$/)) {
@@ -55,7 +55,7 @@ function putassert(key, id, lane,   k) {
 }
 function addphase(key, tok,   a, b, pre, n1, n2, i) {
   gsub(/`/, "", tok); tok = trim(tok)
-  if (nodash(tok) || tok == "" || tok !~ /^[A-Za-z]+[0-9]/) return
+  if (nodash(tok) || tok == "" || tok !~ /^[A-Za-z][A-Za-z0-9-]*[0-9]/) return
   if (index(tok, "~") > 0) {
     split(tok, rg, "~"); a = trim(rg[1]); b = trim(rg[2])
     if (match(a, /[0-9]+$/)) {

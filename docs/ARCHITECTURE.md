@@ -10,11 +10,11 @@
 ## 资产分布
 
 ```
-skills/      18 个目录  → /cc-code:<name> 显式调用 或 自然语言自动触发
+skills/      19 个目录  → /cc-code:<name> 显式调用 或 自然语言自动触发
 agents/       6 个 .md → pm / architect / dev / qa / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 双文件写者，只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者；qa 自 1.17.0 起改造为检测员——只比对本次改动，check-fix 使用；agent-whole-qa 与 debug 链暂停，待重新设计）
 hooks/        hooks.json + curator-reminder.sh（唯一的 Stop hook：经验整理保底提醒，只比时间戳，不调 AI、不联网；日常执行已不写验收记录，hook 仅在验收记录变化时触发）
-scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）+ check-scope.sh（check-fix 的范围 / 指纹 / 依赖面 / 检测状态，零 LLM）+ tasks-lint.sh（tasks.md 体检，零 LLM）+ tasks-plan.sh（plan / owners 调度：分层 / 并发 / 已完成 / 泳道文件归属，零 LLM）
-templates/   11 个 .md 骨架（L0~L4 十件（含 design.md / tasks.md）+ bugs.md debug 施工便签）+ references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
+scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）+ check-scope.sh（check-fix 的范围 / 指纹 / 依赖面 / 检测状态，零 LLM）+ tasks-lint.sh（tasks.md 体检，零 LLM）+ team-check.sh（团队协作：任务分支判定 / 编号撞车与名单守卫 / 版本比较，零 LLM）+ tasks-plan.sh（plan / owners 调度：分层 / 并发 / 已完成 / 泳道文件归属，零 LLM）
+templates/   11 个 .md 骨架（L0~L4 十件（含 design.md / tasks.md）+ bugs.md debug 施工便签；1.19.0 起另有 team.md 团队名单骨架）+ references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
 skills/cc-code/references/  共用参考（parallel-lanes.md 泳道协议唯一出处 + lanes.workflow.js 泳道 Workflow 脚本（1.18.0，一次调用一层）等，执行器正文一行指针引用）
 assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→ init.sh --codex 落用户项目
 ```
@@ -31,6 +31,8 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 > 1.16.0 起 **执行去验收**：plan 断言之后 dev 一次完整实现，取消除 `agent-whole-qa` 外全部 qa 参与（规划、执行、出口命令）、自检、自修与 dev↔qa 回环——plan-mvp / plan-feature 的「开工前断言体检」（1.14.0 引入）与 plan-uiux 模式二的现状体检整步删除，日常链收敛为 pm → uiux → architect → dev；执行命令不写测试、不跑检查、无轮次、无回归，规格缺口仍按 `dev-qa-loop` §九挂起、结尾一次交人。agent-whole-qa、bug 链（plan-debug / agent-debug / bugs.md）、gates.md、qa agent（`agents/qa.md`）、curator 失败教训通道、截图基线暂缓，原样保留，待另行安排；deploy / pr 出口已去 qa。
 > 1.17.0 起 **交付前闸门 check-fix**：新增 `/cc-code:check-fix`（人手动触发，出口侧与 `pr` / `deploy` 同组、排在其前）——主链收敛为 plan（人批准）→ agent-*（dev 一次完整实现）→ check-fix（人手动）→ pr / deploy（只认「检测＝符合」）。开发状态与检测状态在 `status.md` 分开记，出口命令只认检测状态；检测指纹绑定当前代码，改动后由 `check-scope.sh verify` 判「过期」。范围 / 指纹 / 依赖面由 `scripts/check-scope.sh` 机械产出（零 LLM）。qa 改造为**检测员**（agent 不变）：只比对本次改动、写脚本跑脚本取证。`agent-whole-qa`、bug 链（plan-debug / agent-debug / bugs.md）由「暂缓」改标「暂停」，原样保留待重新设计；Codex 端本版未同步（流程图见下节）。
 > 1.18.0 起 **任务清单 + 脚本化调度 + Workflow 泳道并发**：新增 `templates/tasks.md`（L3，architect 唯一写者，阶段 / 泳道 / 任务三张表 + 并发上限与五条铁律），`project.md` §九 就地改成一句指针（原文迁 backup/retired/）；新增零 LLM 脚本 `scripts/tasks-lint.sh`（体检，architect 落盘前必过）与 `tasks-plan.sh`（`plan` 出分层 / 并发 / 已完成，`owners` 按「只准写」归属 check-fix 分片），主控照抄输出不推理；新增 `skills/cc-code/references/lanes.workflow.js`（泳道 Workflow 脚本，一次调用一层，一条泳道一个 dev subagent；Workflow 不可用回退单条消息并发 Agent）；泳道表不合规规划期拦截、执行期**响亮降级**（单线程跑完，报告首行明说「本次未并发」）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 泳道、可跨会话；旧项目升级缺 tasks.md 由 init 补建、§九 有实质内容则派 architect 迁入；Codex 端本版未同步（调度图见「并行泳道」节）。
+
+> 1.19.0 起 **团队协作（按卡隔离、按项目汇合、按 git 记人）**：`plan-feature` / `plan-debug` 落盘前由主控（`Agent.md` §一 新增的第三个 git 例外）更新本地主干并切出任务分支 `作者码/类型/内容-年月日`，上一任务未交付则不切、同分支继续、多个提交最后一起 `pr`；卡就是这条分支，不新增卡片文件。分支判定、编号撞车与名单守卫、版本比较全部是零 LLM 的 `scripts/team-check.sh`。`status.md` 与 `gates.md` 改为本机文件（init 追加 `.gitignore` 并把已跟踪的从索引摘除，文件保留）。断言 / 任务 / 页面编号带模块码，存量编号原样保留（唯一出处 = `Agent.md` §四第 8 条）；新增团队名单 `.cc-code/team.md` 与三处出口守卫（`Agent.md` §四第 9 条，君子协定非权限系统）；`init` 只升不降；新增只读 skill `version`。**选型**：不新增卡片目录或卡片文件（分支名即看板，少一个要同步的账本）；不把 `active/` 拆成每功能一份（会拆掉「同一对象只有一处描述」与 active 三判据）；撞号不靠合并解决，只在 `pr` 前对照主干零 LLM 查出并顺延本分支新增的一个。Codex 端本版未同步。
 
 ## 交付前闸门 check-fix（1.17.0）
 
@@ -260,13 +262,14 @@ codegraph MCP server **只暴露 `codegraph_explore` 一个工具**。
 
 ## 场域版本戳与三轨升级
 
-`.cc-code/.cc-code_version` 记录场域形态对应的插件版本，是 `init` 的分流判据：
+`.cc-code/.cc-code_version` 记录场域形态对应的插件版本，是 `init` 的分流判据。**只升不降**（1.19.0）：版本按 `x.y.z` 逐段按数字比（不用字符串比，否则 `1.9.0` 会大于 `1.18.0`），项目戳比本机插件新则一律拒绝——否则旧插件的人跑 `init` 会把 `Agent.md` / `CLAUDE.md` 与版本戳回退成旧版，再随 `pr` 带进主线：
 
 ```
 active/Agent.md 存在？
   ├─ 否 ────────────────► Track A/B 新建 + 盖戳
   └─ 是 → 读版本戳
-        ├─ == 插件版本 ──► Track C 已最新，只搬散落物
+        ├─ 比插件版本新 ──► 拒绝（1.19.0 起只升不降），不改任何文件，退出码 3
+        ├─ == 插件版本 ──► Track C 已最新，只搬散落物 + 补本机文件
         └─ 缺失 / 更旧 ──► Track D 升级迁移
 ```
 
