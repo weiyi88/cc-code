@@ -3,6 +3,7 @@
 # 用法:
 #   bash takeover-run.sh facts  <project_root>      取证 → 合并 → 把事实写进 active/（init 的写者派发之前）
 #   bash takeover-run.sh finish <project_root>      复核 → 建文档站 → 起静态服务 → 出结果表（写者交回之后）
+#   bash takeover-run.sh refresh <project_root>     check-fix 符合后：只重跑静态取证 + 合并 + 事实区块 + 文档站（不启动项目）
 #
 # 并发：后端运行时取证与前端取证两路同时跑；总预算默认 300 秒，超出的部分降级并写进 meta.degraded，已完成的照样落盘。
 # 环境变量：TAKEOVER_BUDGET（秒，默认 300）  TAKEOVER_ALLOW_START=0|1（0=不允许启动项目，只做静态；默认 1）
@@ -110,6 +111,19 @@ case "$MODE" in
     echo "TAKEOVER_FINISH=ok audit_rc=$AUDIT_RC elapsed=$(( $(ts) - T0 ))s"
     ;;
 
+  refresh)
+    # check-fix 符合后：只重跑静态取证 + 合并 + 事实区块 + 文档站；不启动项目、不跑前端（保持分钟级以内）
+    T0="$(ts)"
+    [ -d "$OUT" ] && [ -f "$OUT/facts.json" ] || { log "该项目没做过接管取证，无需重建"; echo "TAKEOVER_REFRESH=skip"; exit 0; }
+    node "$HERE/takeover-buckets.mjs" "$ROOT" "$OUT" >/dev/null || exit 3
+    node "$HERE/takeover-static.mjs" "$ROOT" "$OUT" >/dev/null
+    node "$HERE/takeover-graph.mjs" "$ROOT" "$OUT" >/dev/null
+    node "$HERE/takeover-merge.mjs" "$ROOT" "$OUT" >/dev/null
+    node "$HERE/takeover-write.mjs" "$ROOT" "$OUT" >/dev/null
+    [ -f "$HERE/takeover-docs-build.mjs" ] && node "$HERE/takeover-docs-build.mjs" "$OUT" "$ROOT/.cc-code/docs-site" >/dev/null 2>&1
+    echo "TAKEOVER_REFRESH=ok elapsed=$(( $(ts) - T0 ))s"
+    ;;
+
   *)
-    echo "用法: takeover-run.sh facts|finish <project_root>"; exit 4 ;;
+    echo "用法: takeover-run.sh facts|finish|refresh <project_root>"; exit 4 ;;
 esac

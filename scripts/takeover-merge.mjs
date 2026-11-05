@@ -94,6 +94,27 @@ if (files.buckets.other?.length) degraded.push({ item: '兜底桶', why: `${file
 let projectName = path.basename(root);
 for (const f of ['package.json']) { try { const j = JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')); if (j.name) projectName = j.name; } catch { /* 无 package.json 用目录名 */ } }
 
+function normTokens(t) {
+  if (!t) return null;
+  const merge = (groups) => {
+    const m = new Map();
+    for (const g of groups) for (const x of g || []) m.set(x.value, (m.get(x.value) || 0) + x.count);
+    return [...m].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
+  };
+  const colors = Array.isArray(t.colors) ? t.colors : merge(Object.values(t.colors || {}));
+  return {
+    colors,
+    colorsByRole: Array.isArray(t.colors) ? null : t.colors,
+    fonts: t.fonts || t.fontFamilies || [],
+    sizes: t.sizes || t.fontSizes || [],
+    radii: t.radii || [],
+    shadows: t.shadows || [],
+    spacing: t.spacing || [],
+    cssVariables: t.cssVariables || {},
+    keyElements: t.keyElements || {},
+  };
+}
+
 const facts = {
   meta: { root, projectName, generatedAt: new Date().toISOString(), degraded, frameworks: st.frameworks, accounts: acc ? { ok: acc.ok, roles: (acc.accounts || []).map((a) => a.role) } : null },
   files: { total: files.total, counts: files.counts, unparsed: files.unparsed || [], other: files.buckets.other || [] },
@@ -107,7 +128,7 @@ const facts = {
   deps: st.deps,
   dynamic: st.dynamic,
   modules: graph.modules,
-  ux: ux ? { pages: ux.pages, designTokens: ux.designTokens } : null,
+  ux: ux ? { pages: ux.pages, links: ux.links || [], designTokens: normTokens(ux.designTokens) } : null,
 };
 fs.writeFileSync(path.join(out, 'facts.json'), JSON.stringify(facts, null, 2));
 const only = (v) => endpoints.filter((e) => e.via === v).length;

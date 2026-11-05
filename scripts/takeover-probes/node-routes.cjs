@@ -5,22 +5,20 @@ const seen = new Set();
 const captured = [];
 require('net').Server.prototype.listen = function () { return this; };
 (function hookExpress() {
-  try {
-    const Module = require('module');
-    const origLoad = Module._load;
-    Module._load = function (request, parent, isMain) {
-      const mod = origLoad.apply(this, arguments);
-      if (request === 'express' && typeof mod === 'function' && !mod.__ccHooked) {
-        const wrapped = function () { const app = mod.apply(this, arguments); captured.push(app); return app; };
-        Object.setPrototypeOf(wrapped, mod);
-        for (const k of Object.getOwnPropertyNames(mod)) { try { wrapped[k] = mod[k]; } catch (e) { /* 只读属性跳过 */ } }
-        wrapped.__ccHooked = true;
-        Module._cache && Object.keys(Module._cache).forEach((k) => { if (Module._cache[k].exports === mod) Module._cache[k].exports = wrapped; });
-        return wrapped;
+  const roots = [process.cwd(), path.dirname(files[0] || process.cwd())];
+  for (const base of roots) {
+    try {
+      const expressPath = require.resolve('express', { paths: [base] });
+      const express = require(expressPath);
+      const proto = express.application;
+      if (proto && !proto.__ccHooked) {
+        const origInit = proto.init;
+        proto.init = function () { captured.push(this); return origInit.apply(this, arguments); };
+        proto.__ccHooked = true;
       }
-      return mod;
-    };
-  } catch (e) { console.error('HOOKERR', e.message); }
+      return;
+    } catch (e) { /* 该根目录下没有 express，换下一个 */ }
+  }
 })();
 
 function mountPath(l) {
@@ -43,9 +41,19 @@ function walkExpress(stack, prefix, ident) {
     }
   }
 }
+async function loadModule(f) {
+  try { return require(f); }
+  catch (e) {
+    if (e && (e.code === 'ERR_REQUIRE_ESM' || e.code === 'ERR_REQUIRE_ASYNC_MODULE' || /Cannot use import statement|Unexpected token 'export'|import\.meta/.test(String(e.message)))) {
+      return await import(require('url').pathToFileURL(f).href);
+    }
+    throw e;
+  }
+}
+(async function main() {
 for (const f of files) {
   let mod;
-  try { mod = require(f); } catch (e) { console.error('LOADERR', f, e.code || e.name, String(e.message).slice(0, 160)); continue; }
+  try { mod = await loadModule(f); } catch (e) { console.error('LOADERR', f, e.code || e.name, String(e.message).slice(0, 160)); continue; }
   const cand = [mod, mod && mod.default, mod && mod.app].filter(Boolean);
   for (const a of cand) {
     if (seen.has(a)) continue;
@@ -72,3 +80,4 @@ rows.length = 0;
 rows.push(...uniq.values());
 console.log('@@RESULT@@' + JSON.stringify(rows));
 process.exit(0);
+})().catch((e) => { console.error('FATAL', e && e.message); process.exit(1); });

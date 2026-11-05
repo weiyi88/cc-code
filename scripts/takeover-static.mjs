@@ -385,7 +385,11 @@ function envCmdDeps() {
 
 /* ───────────── 前端页面：纯 HTML / SPA 路由表 / 小程序之外的 Web ───────────── */
 function otherPages() {
-  for (const f of files.buckets.markup || []) if (/\.html?$/.test(f)) facts.pages.push({ path: joinPath(f.replace(/(^|\/)index\.html?$/, '')), file: f, line: 1, via: 'rule', framework: 'html' });
+  const STATIC_ROOTS = /^(public|static|www|dist|build|site|docs|web|html|wwwroot)\//;
+  for (const f of files.buckets.markup || []) if (/\.html?$/.test(f)) {
+    const served = f.replace(STATIC_ROOTS, '');
+    facts.pages.push({ path: joinPath(served.replace(/(^|\/)index\.html?$/, '')), file: f, line: 1, via: 'rule', framework: 'html' });
+  }
   for (const f of srcFiles.filter((x) => /\.(tsx|jsx|ts|js|vue)$/.test(x))) {
     const t = read(f);
     for (const m of t.matchAll(/<Route\s+[^>]*path=["']([^"']+)["']/g)) facts.pages.push({ path: joinPath(m[1]), file: f, line: lineOf(t, m.index), via: 'rule', framework: 'react-router' });
