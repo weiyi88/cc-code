@@ -24,9 +24,12 @@ const BROWSER = cfg.browserTool || 'playwright'
 const BASE_URL = cfg.baseUrl || ''
 const CHANGED = cfg.changedList || ''
 const DEPS = cfg.depsList || ''
+const ASSERTIONS = cfg.assertionsList || ''
+const BUGS = Array.isArray(cfg.bugs) ? cfg.bugs : []
 const EVIDENCE = cfg.evidence || '（无）'
 const SHARDS = Array.isArray(cfg.shards) ? cfg.shards : []
 const SKILL = '$CLAUDE_PLUGIN_ROOT/skills/check-fix/SKILL.md'
+const BUGS_TXT = BUGS.length ? `待修复工单（复现脚本必须转绿）：${JSON.stringify(BUGS)}` : '（无）'
 
 const COMMON = `你是 cc-code 工作流里的子角色。项目状态目录：${ROOT}。
 角色权限唯一出处：${ACTIVE}/Agent.md §三；流程与口径唯一出处：${SKILL}；项目约定一律读 ${ACTIVE}/project.md，不要假设。
@@ -124,9 +127,11 @@ function detectPrompt(s, recheck) {
     ? `模式：复判。只判下面「失败项」，先重跑 ${ROOT}/test/check/${s.slug}/run.sh，脚本本身写错就改脚本；写出每条仍失败项的明细（期望 / 实际 / 证据 / 复现 / 涉及文件）。`
     : '模式：检测。把本片范围内的断言翻成可执行脚本并运行。'
   const ids = recheck ? (s.failures || []).map(f => f.id || f).join('、') : (s.assertions || []).join('、')
+  const planTxt = recheck && s.plan && s.plan.length ? `诊断结论（原因 / 方案，原样）：${JSON.stringify(s.plan)}` : ''
   return `${COMMON}
 你是 qa（检测员）。片：${s.name}。${head}
-读：断言 ${ids || '（空）'} 的原文请自己去 ${ACTIVE}/prd.md、ux.md、api.md、data.md 读；改动清单 ${CHANGED}（只看本片文件：${(s.files || []).join('、') || '（未归属，读全表）'}）；依赖面清单 ${DEPS}（只作稳定性读材料）；硬证据：${EVIDENCE}。
+${planTxt}
+读：断言 ${ids || '（空）'} 的原文请自己去 ${ACTIVE}/prd.md、ux.md、api.md、data.md 读（本次规格新增 / 改写断言清单：${ASSERTIONS}）；工单：${BUGS_TXT}；改动清单 ${CHANGED}（只看本片文件：${(s.files || []).join('、') || '（未归属，读全表）'}）；依赖面清单 ${DEPS}（只作稳定性读材料）；硬证据：${EVIDENCE}。
 做：检测脚本落 ${ROOT}/test/check/${s.slug}/，每片一个入口 run.sh（退出码 0 = 全过；非 0 时每行打印失败的断言号和一句原因），生成项目代码零注释；接口真请求；前端浏览器真点击，核对 ux.md 的 testid 与五态；结论只认脚本结果，读代码才判出的标「疑似」；代码里有、规格没有的记「多做」。
 ${BROWSER_RULE}
 判定词只用：通过 / 不符合（kind：没做·做一半·做反）/ 挂起 / 疑似 / 多做 / 未验证。⛔ 不改业务代码、不改规格、不写 gates.md（汇总者才写）。`
@@ -147,6 +152,7 @@ function fixPrompt(s) {
 你是 dev，任务类型：检测修复。片：${s.name}。
 输入：下面是检测员交来的「不符合清单」（原样），断言原文请自己去 ${ACTIVE}/prd.md、ux.md、api.md、data.md 读，尺子只认它们。
 ${JSON.stringify(s.failures || [])}
+${s.plan && s.plan.length ? `诊断结论（原因 / 方案，原样，按方案修）：${JSON.stringify(s.plan)}` : ''}
 只准写：${(s.owned || s.files || []).join('、') || '读 tasks.md 本片泳道的「只准写」'}；超出范围的改动不要做，写进完成报告「越界需求」。
 ⛔ 只改代码，不改断言 / 规格 / 检测脚本；⛔ 不读 gates.md；⛔ 不测不自检（复判由检测员做）；规格矛盾或缺口 → 挂起该条，写进 suspended（一句业务语言问题 + 推荐答案）。
 完成报告：文件清单 + 已处理的断言号 + 挂起。`

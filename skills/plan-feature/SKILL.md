@@ -417,7 +417,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | 规划模式内只问答 | 一切写盘等 ExitPlanMode 之后 |
 | 角色权限 / 就地更新规则 | 单一出处 = `active/Agent.md` §三 / §四第 5 条，本命令不复述 |
 | 对主人说话 | 规则单一出处 = `active/Agent.md` §四第 6 条，本命令不复述 |
-| 不找 bug | bug 走 `plan-debug` / `agent-debug`（1.17.0 起暂停；实现错重跑 `/cc-code:check-fix`，需求变走本命令） |
+| 不找 bug | bug 走 `/cc-code:plan-debug`（确认 → 诊断 → 自动接 check-fix，1.21.0）；本命令只管需求与规格 |
 | 不写代码 | 代码是 dev 职责 |
 
 ---

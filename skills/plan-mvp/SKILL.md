@@ -202,7 +202,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | 收尾分流 | 有前端（`ux.md` §一 有任一非「无前端」的端）→ 提示 `plan-uiux`；无前端 → 直接调用 `agent-mvp` 自动开工 |
 | 不越界 | 主控只写 `status.md`；不动 Agent.md、gates.md、bugs.md、src/、测试目录 |
 | 对主人说话 | 规则单一出处 = `active/Agent.md` §四第 6 条，本命令不复述 |
-| 不找 bug | bug 走 `plan-debug` / `agent-debug`（1.17.0 起暂停；实现错重跑 `/cc-code:check-fix`，需求变走 `plan-feature`） |
+| 不找 bug | bug 走 `/cc-code:plan-debug`（1.21.0：确认 → 诊断 → 自动接 check-fix）；本命令只管 0→1 需求 |
 
 ---
 

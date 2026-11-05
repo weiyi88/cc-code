@@ -109,10 +109,10 @@
 
 ## 六、 测试基建契约 (Test Infrastructure)
 
-> ⭐ 本节是 **`affected` 精准回归的前提契约**，同时是**视觉检查基建的登记处**（界面驱动工具 / 视觉测试位置 / 视觉门命令 / 基线目录 / 视口集合 / 亮暗模式 / 性能门限 / 冒烟页）。architect 在 MVP 前必须填实，
-> `agent-whole-qa` 据此计算「改了 X 该跑哪些测试」。视觉判词与阈值的唯一出处 = 插件 `skills/cc-code/references/ui-gates.md`，本节只登记「本项目用什么」。
+> ⭐ 本节是 **`/cc-code:check-fix` 检测与 `/cc-code:deploy` 主干重跑的前提契约**，同时是**界面驱动与冒烟的登记处**（界面驱动工具 / 检测脚本目录 / 视口集合 / 亮暗模式 / 性能门限 / 冒烟页；视觉检测为暂停层）。architect 在 MVP 前必须填实，
+> `/cc-code:check-fix` 检测与 `/cc-code:deploy` 主干重跑只认本表的命令。视觉判词与阈值的唯一出处 = 插件 `skills/cc-code/references/ui-gates.md`（暂停层），本节只登记「本项目用什么」。
 
-> ⭐ **执行器（agent-mvp / agent-feature / agent-uiux / agent-debug / agent-whole-qa）与 dev 只认本表的行，⛔ 不自带命令、不翻项目配置去猜。** 某行是 `[待填写]` 且本轮用得到 → 交回主控交人，不猜。
+> ⭐ **执行器（agent-mvp / agent-feature / agent-uiux）、dev、check-fix 的检测员与 deploy 主干重跑只认本表的行，⛔ 不自带命令、不翻项目配置去猜。** 某行是 `[待填写]` 且本轮用得到 → 交回主控交人，不猜。
 > ⭐ `/cc-code:check-fix` 的取证同样只认本表的行：启动 / 构建 / 自检命令就绪即取证用，⛔ 检测员不自带命令。
 
 | 项 | 值 | 说明 |
@@ -127,9 +127,8 @@
 | 界面驱动工具（按端） | 网页类：[`playwright`]；小程序：[`wechat-devtools`]；无此端写「无」 | **唯一**逻辑名，按端各登记一个；实际调用以宿主可用工具名为准，⛔ 不混用两套。小程序第一版只登记契约位，规则包推迟 |
 | 浏览器实例 | 单实例复用 | 首个 qa 打开 / 收口 qa 关闭；qa 只建自己的 tab，⛔ 不新开实例、不关闭整个浏览器（规则见 `parallel-lanes.md` §九）。测试运行器自起的无头浏览器不算第二个实例 |
 | 浏览器产物目录 | `.cc-code/docs/qa/artifacts/` | 截图 / console / snapshot / 合集板截图显式保存到这里，⛔ 不落仓库根目录 |
-| 视觉测试位置 | `.cc-code/test/visual/` | qa 独占写；机器检查写成测试运行器测试，**入 git**；dev ⛔ 改 |
-| 视觉门命令 | [待填写] | 视觉地基复核 / 开发后 / 全量 / 部署统一跑这一条；⛔ 执行器不自带命令、不翻配置猜 |
-| 截图基线目录 | `.cc-code/test/visual/baseline/`（默认，可改） | qa 独占写、**必须入 git**；允许值集合夹具与基线**同目录、同版本冻结**；⛔ 不得全局忽略截图 |
+| 检测脚本目录 | `.cc-code/test/check/` | 检测员写（范围片 + bugs/B-n 复现脚本），**入 git**；check-fix 修复轮零 LLM 重跑、deploy 主干全量重跑；dev ⛔ 改 |
+| 视觉检测 | 暂停层（1.17.0 起，1.21.0 收口） | 日常无视觉判词、无基线冻结；`plan-uiux` 锁前自检的判据见插件 `ui-gates.md` |
 | 视口集合 | 必测 390 / 1440；选做 768（`ux.md` 各页『断点布局变化』页章号 `.5` 声明才测） | 视觉与冒烟按此集合跑；**测试视口集合的唯一出处是本行**（`ux.md` §1.1 的「主设备与最小宽度」是布局约束，不是测试集合，⛔ 两处不互抄） |
 | 亮暗模式 | [待填写，如 亮 + 暗 各跑一轮] | 与 `ux.md` §1.1 的「明暗」列一致 |
 | 性能门限 | LCP [待填写] / CLS [待填写] / TBT [待填写] | 用 Lighthouse 命令行采样；**未登记只记录数值、不判、不进分母**；已登记按门限判（规则号见 `ui-gates`） |
@@ -172,7 +171,7 @@
 
 ## 七、 日志契约 (Logging)
 
-> ⭐ 本节是 **plan-debug（暂停）取运行事实、`/cc-code:check-fix` 取证的前提契约**。architect 在 MVP 前必须填实；
+> ⭐ 本节是 **`/cc-code:plan-debug` 取运行事实、`/cc-code:check-fix` 取证、`/cc-code:deploy` 主干重跑的前提契约**。architect 在 MVP 前必须填实；
 > 未填实时 `agent-mvp` / `agent-feature` 把「搭日志基建 + 回填本节」作为 Dev 首个任务。
 > active 回答「应该怎样」，日志回答「实际怎样」——日志只当事实，⛔ 不当期望的尺子。
 

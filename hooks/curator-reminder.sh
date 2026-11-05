@@ -25,5 +25,5 @@ if [ -f "$REMINDED" ] && [ ! "$GATES" -nt "$REMINDED" ]; then exit 0; fi
 # 记号写不进去就静默退出：宁可漏提醒，也不每次 Stop 都重复提醒
 { : > "$REMINDED"; } 2>/dev/null || exit 0
 
-printf '%s' '{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"cc-code 保底提醒（仅此一次）：仅当执行器（agent-mvp / agent-feature / agent-uiux / agent-debug / just-do-it / check-fix）刚刚结算或收口——全部通过，或 3 轮仍未通过已交人——且尚未派过 curator 时，请立即在后台补派一次（规则见 Agent.md §四 第 7 条）。其余情形一律忽略本提醒，包括尚未结算、已派过、以及 agent-whole-qa / plan-debug / deploy 引起的验收记录变化；忽略时不要输出任何文字，也不要向主人提及。"}}'
+printf '%s' '{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"cc-code 保底提醒（仅此一次）：仅当执行器（agent-mvp / agent-feature / agent-uiux / just-do-it / check-fix）刚刚结算或收口——全部通过，或 3 轮仍未通过已交人——且尚未派过 curator 时，请立即在后台补派一次（规则见 Agent.md §四 第 7 条）。其余情形一律忽略本提醒，包括尚未结算、已派过、以及 plan-debug 自身收尾 / deploy 引起的记录变化；忽略时不要输出任何文字，也不要向主人提及。"}}'
 exit 0
