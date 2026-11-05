@@ -169,6 +169,19 @@ has_frontend() {
 }
 
 # ══════════════════════════════════════════════════════════════════════════
+# 旧项目探测（1.20.0）—— 有源码或依赖清单即视为「有代码可接管」。0=有  1=无
+# 只在 init 收尾给主控一行指针用，不改任何文件。
+# ══════════════════════════════════════════════════════════════════════════
+has_code_to_take_over() {
+  local f
+  for f in package.json go.mod pyproject.toml requirements.txt pom.xml build.gradle Gemfile composer.json Cargo.toml; do
+    [ -f "$PROJECT_ROOT/$f" ] && return 0
+  done
+  [ -d "$PROJECT_ROOT/src" ] || [ -d "$PROJECT_ROOT/app" ] && return 0
+  return 1
+}
+
+# ══════════════════════════════════════════════════════════════════════════
 # 使用手册刷新（每次 init 无条件同步最新版，防旧手册误导新手）
 # ══════════════════════════════════════════════════════════════════════════
 refresh_handbook() {
@@ -891,6 +904,7 @@ if [ -f "$TARGET/active/Agent.md" ]; then
   warn "  D5 校验门 各写者自检交回，主控只跑机械检查（grep / 计数），未全命中即停手报清单，禁止归位"
   warn "  D6 归位   校验通过 → bash init.sh --relocate <路径...> 把旧物 mv 进 superseded/"
   warn "  D7 盖戳   bash init.sh --stamp"
+  warn "  D8 取证   盖戳后按 /cc-code:init 第 2T 步「接管取证」：先 bash scripts/takeover-env.sh 查环境并问主人一次，再 bash scripts/takeover-run.sh facts / finish（一次做完）"
   warn "⛔ 版本戳未盖前，下次 init 仍判为待升级 —— 迁移没做完不会被误认为完成。"
   exit 0
 fi
@@ -953,4 +967,7 @@ log "  images/ scripts/  截图归档 + 散落脚本"
 log "  references/  项目经验库（INDEX + archive + log，curator 写）；个人库 ~/.cc-code/lessons/ 同结构"
 log "  backup/   冷数据归档（旧项目含 CLAUDE.md.legacy + migration_manifest.md）"
 log "  根目录 CLAUDE.md  工作流入口引导"
+if has_code_to_take_over; then
+  warn "⭐ 检测到旧项目代码 → 主控须按 /cc-code:init 第 2T 步「接管取证」继续：先 bash scripts/takeover-env.sh 查环境并问主人一次，再 bash scripts/takeover-run.sh facts / 派写者 / finish（init 一次做完）"
+fi
 warn "让 AI Read 根目录 CLAUDE.md → 进入状态机循环。"
