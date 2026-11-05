@@ -10,7 +10,7 @@ disable-model-invocation: true
 > **定位：出错后的唯一入口。** 主人带着一个「现象」来：复现不了、行为不对、报错、数据错。本命令把现象变成一个能复现失败的检测、一份原因、一个方案，然后自动接 `/cc-code:check-fix` 修好——主人中途只在三种情况被问一句（附推荐答案），其余全自动。
 > **主链位置**：`plan（人批准）→ agent-* → check-fix → pr / deploy` 之外的第四条入口；与本命令同级的转出只有一个——要新页面 / 新模块 / 新接口 = 新功能 → 交 `/cc-code:plan-feature`。
 > **只对结果负责**：诊断不设批准门。四段结论（错误 / 原因 / 方案 / 修好后的效果）只告知，不落盘过程；过程结论落 `active/bugs.md` 工单（检测员写）。
-> **主控是编排者**：不读 `src/`、不跑 codegraph、不思考根因、不替主人回答、不写 bugs.md。查错误 / 原因 / 范围 / 方案全归**检测员**（qa，诊断模式）；改代码归 dev（只发生在 check-fix 里）。
+> **主控是编排者**：不读 `src/`、不跑 codegraph、不思考根因、不替主人回答、不写 bugs.md。查错误 / 原因 / 范围 / 方案全归**检测员**（checker，诊断模式）；改代码归 dev（只发生在 check-fix 里）。
 
 ## ⛔ 五条铁律
 
@@ -37,7 +37,7 @@ disable-model-invocation: true
 > 视觉问题（长得不对，能用能点）本版不接：告诉主人走 `/cc-code:plan-uiux`。
 
 ### 铁律 4：先确认是错误，再切分支
-第 ①② 步的复现检测落**临时区**（`.cc-code/test/check/bugs/.draft/`），第 ③ 步复现成功后才切 / 沿用分支、把检测移进正式目录、登记工单。这样「转 plan-feature」「不算错误」时不会留下一条空的 debug 分支。
+第 ①② 步的复现检测落**临时区**（`.cc-code/test/check/.draft/`），第 ③ 步复现成功后才切 / 沿用分支、把检测移进正式目录（`.cc-code/test/check/<模块码>/bug-<日期>-<简述>/`，模块码 = 出错文件按 `project.md`「模块归属」表归出）、登记工单。这样「转 plan-feature」「不算错误」时不会留下一条空的 debug 分支。复现脚本修好后永久留作该模块的回归。
 
 ### 铁律 5：分工不越界
 查错误 / 原因 / 范围 / 方案 = 检测员；写代码 = dev（只在 check-fix 里）；改规格 = pm / uiux / architect（只在本命令第 ④ 步，经主人裁决）；写工单 = 检测员（唯一写者）。角色权限唯一出处 = `active/Agent.md` §三，本命令不复述。
@@ -60,13 +60,13 @@ disable-model-invocation: true
    ▼
  ③ 分支（主控跑 team-check.sh branch plan-debug <短名>，照抄 ACTION）
    │   new → 更新本地主干 → 切 作者/debug/短名-年月日；keep → 沿用当前分支
-   │   复现检测从 .draft/ 移入 .cc-code/test/check/bugs/B-<n>/
+   │   复现检测从 .draft/ 移入 .cc-code/test/check/<模块码>/bug-<日期>-<简述>/（模块码由出错文件按 project.md 模块归属表归出）
    ▼
  ④ 改规格（仅 ① 里问过主人时）：pm 改 prd / uiux 改 ux / architect 改 api·data，各改各的文件
    ▼
  ⑤ 诊断（检测员，诊断模式第 2~5 段，只读代码，可用 codegraph 查调用关系）
    │   原因（出错路径：入口 → 经过哪里 → 出错点）
-   │   → 范围（列文件 → 主控跑 tasks-plan.sh owners + check-scope.sh deps 归泳道 / 断言 / 依赖面，只进工单）
+   │   → 范围（列文件 → 主控跑 tasks-plan.sh owners + check-scope.sh deps 归模块 / 断言 / 依赖面，只进工单）
    │   → 方案（改哪里、改成什么效果、动不动规格）
    │   → 修好后的效果（涉及页面时：修前 = 浏览器实跑的样子画 ASCII，修后 = ux.md 原型标出变化）
    │   证据不够 → 再取一轮（按 project.md §七 日志契约），仍查不清 → 原因写「原因不明」，照样给方案
@@ -90,7 +90,7 @@ disable-model-invocation: true
 | 步 | 谁 | 读 | 产出 | 落到哪 |
 | :-- | :-- | :-- | :-- | :-- |
 | ① 定期望 | 检测员 | status、prd、ux、api、data、主人原话 | 出处（断言号 / 契约小节 / 原话） | 工单「期望出处」 |
-| ② 复现 | 检测员 | 出处、project.md §六（启动 / 浏览器 / 视口）§七（日志契约） | 复现脚本 + 失败输出 | `.cc-code/test/check/bugs/B-n/run.sh` |
+| ② 复现 | 检测员 | 出处、project.md §六（启动 / 浏览器 / 视口）§七（日志契约） | 复现脚本 + 失败输出 | `.cc-code/test/check/<模块码>/bug-<日期>-<简述>/run.sh`（模块码由出错文件按 `project.md`「模块归属」表归出） |
 | ③ 分支 | 主控 | team-check.sh 输出 | 分支；检测移出 .draft/ | — |
 | ④ 改规格 | pm / uiux / architect | 各自文件 + 主人裁决原话 | 修正后的规格小节 | prd / ux / api / data |
 | ⑤ 诊断 | 检测员 | 复现失败输出、日志、代码（只读）、codegraph | 原因 / 范围 / 方案 / 效果 | 工单对应字段 |

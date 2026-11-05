@@ -61,7 +61,7 @@ disable-model-invocation: true
 
 ## 铁律
 
-- **不碰**：prd.md / ux.md / design.md / 契约文档 / 截图基线；`status.md` 只在项目有 `.cc-code/` 时写「开发」行一处；主控只追加 `backup/milestone-log.md` 一行，其余一个文件都不写。
+- **不碰**：prd.md / ux.md / design.md / 契约文档；`status.md` 只在项目有 `.cc-code/` 时写「开发」行一处；主控只追加 `backup/milestone-log.md` 一行，其余一个文件都不写。
 - **主题生成物禁手改**：命中生成的主题文件 → 让 dev 改生成器或按项目约定重新生成，⛔ 手改成生成物。
 - **不负责**：不改回滚方案、不做回归承诺、不测无关面——记录在案即免责。
 - **subagent 不能问用户**：dev 要问人的事交回主控，由主控交人。

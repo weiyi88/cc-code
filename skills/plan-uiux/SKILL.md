@@ -8,7 +8,7 @@ disable-model-invocation: true
 # /cc-code:plan-uiux — 风格定稿与改版编排器（两种模式，一个视觉门）
 
 > **定位：出「设计规格 + 风格样板板」，不是画原型、不是写项目代码。** 本命令由主控编排、`uiux` agent 执行；主控只传话，不写 `design.md`、不写 `.cc-code/design/`、不做任何设计判断。
-> **唯一视觉门：主人说「定了」。** 没有「定了」就不锁定、不进入实现；「定了」之后按模式自动接执行命令（模式一 → `agent-mvp` 的视觉地基；模式二 → `agent-uiux`）。
+> **唯一视觉门：主人说「定了」。** 没有「定了」就不锁定、不进入实现；「定了」之后按模式自动接执行命令（模式一 → `agent-mvp`；模式二 → `agent-uiux`）。
 > **规则唯一出处**：视觉规则、规则号与锁定前自检组 = `skills/cc-code/references/ui-gates.md`；形态、默认栈、家族、三旋钮、灵感配额、原话翻译 = `skills/cc-code/references/frontend-forms.md`；`design.md` 章节结构 = `templates/design.md`（生成项目里的 `.cc-code/active/design.md`）。本命令只写编排纪律，⛔ 不复述规则内容。
 
 ## 一、定位
@@ -19,7 +19,7 @@ disable-model-invocation: true
 | 不解决什么 | 业务逻辑与页面清单（`plan-mvp` / `plan-feature` 管）、项目代码与主题生成（`agent-mvp` / `agent-uiux` 管）、验收判词（不在本命令范围） |
 | 前置 | 有前端；`ux.md` 已有前端形态表与页面清单（`plan-mvp` / `plan-feature` 由 uiux 落盘）；`project.md` §一.1 已登记前端组件库家族与主题入口（缺失 → 停下交回主控，先由 architect 补，⛔ 不猜家族） |
 | 产出 | `.cc-code/active/design.md`（§0 状态行 + §一~§十一 + 附录）+ `.cc-code/design/` 下的方向卡、风格样板板与样板板截图 |
-| 配对 | 模式一 → `/cc-code:agent-mvp`（首阶段视觉地基）；模式二 → `/cc-code:agent-uiux` |
+| 配对 | 模式一 → `/cc-code:agent-mvp`（先做「公共」任务）；模式二 → `/cc-code:agent-uiux` |
 | 出场 | 只在 `plan-mvp` / `plan-feature` / 本命令；⛔ 不出现在任何 `agent-*` 命令里 |
 
 ## 二、两种模式与入口分流
@@ -35,7 +35,7 @@ disable-model-invocation: true
 
 | 模式 | 什么时候用 | 谁先动 | 结束状态 | 接下来 |
 | --- | --- | --- | --- | --- |
-| **模式一 定风格** | 项目还没有锁定的设计规格 | uiux | `design.md` = 已锁定（写日期） | `agent-mvp` 首阶段视觉地基 |
+| **模式一 定风格** | 项目还没有锁定的设计规格 | uiux | `design.md` = 已锁定（写日期） | `agent-mvp`（开工检查 `design.md`「已锁定」，先做「公共」任务） |
 | **模式二 改版** | 已锁定，主人要改长相 | uiux | `design.md` = 改版待实现（写本次范围） | `agent-uiux` |
 
 > 模式由 `status.md`「风格：」决定，⛔ 不靠主控猜、不靠对话记忆；它与 `design.md` §0 的一一对应关系单一出处 = `templates/design.md` §0.2，本命令不复述。主控 ⛔ 不读 `design.md` 数值内容。
@@ -92,7 +92,7 @@ Step 5 主人看样板板 → 逐点说改 → 原样续接同一个 uiux（轮�
 Step 6 主人说「定了」→ 锁定（见 5.6）
      ↓
 Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-code:agent-mvp 自动开工
-   （首阶段视觉地基：只建主题入口 + 全局框架 + 组件陈列页（不上线），做完即进业务阶段，无复核无基线）
+   （先做「公共」任务：主题入口 + 全局框架 + 组件陈列页（不上线），做完即接着做业务任务，无复核无基线）
 ```
 
 > **Step 编号只是本命令内部的步骤序号，⛔ 不是检查时机名。** 检查时机统一叫「锁定前」，单一出处 = `skills/cc-code/references/ui-gates.md`。
@@ -145,7 +145,7 @@ Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-
 - 谁查：uiux 自己；查什么、查哪些规则组、什么算过 = `ui-gates.md` 的「锁定前 · 自检」时机。
 - 检查对象：`design.md` + 风格样板板（含截图）。
 - 结果写进 `design.md` 的锁定记录 + 本轮设计报告；⛔ 阻断项未全过不交主人看。
-- 性能与截图基线**不在**本时机；视觉地基阶段只建主题入口 + 全局框架 + 组件陈列页（不上线），做完即进业务阶段，无复核无基线。
+- 性能与截图基线**不在**本时机；执行器开工检查通过后先做「公共」任务（主题入口 + 全局框架 + 组件陈列页，不上线），做完即接着做业务任务，无复核无基线。
 - **自检修复轮 ≤3 轮**（回路顺序与上限细则单一出处 = `agents/uiux.md` 第七节）：这是 uiux 内部回路，与 5.5 主人看图的轮次分开计。uiux 交回「超限未过」时，主控 ⛔ 不让它继续改、⛔ 不带瑕疵锁定：把「卡在哪 + 推荐解法」原样转成一句问句给主人，默认建议 = uiux 的推荐解法。
 
 ### 5.5 主人看与轮次（可数）
@@ -172,7 +172,7 @@ Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-
 
 - uiux：`design.md` §0 状态改「已锁定」+ 写锁定日期；自检结果落锁定记录。
 - 主控：`status.md`「风格：」写「已锁」（只写这一行，⛔ 不改其它 active 文件）。
-- 主控直接调用 `/cc-code:agent-mvp` 自动开工（首阶段固定「视觉地基」，由 `active/tasks.md` 阶段表登记）；⛔ 不再停下等主人敲命令，入口检查不过它会自己拒跑。
+- 主控直接调用 `/cc-code:agent-mvp` 自动开工（「公共」任务已由 `active/tasks.md` 任务表登记）；⛔ 不再停下等主人敲命令，入口检查不过它会自己拒跑。
 
 ## 六、模式二 改版
 
@@ -191,9 +191,16 @@ Step 4 主人说「定了」→ uiux 把 §0 状态改「改版待实现」+ 写
    主控把 status「风格：」改「已定未实现」（点名受影响页面）
      ↓
 Step 5 分流：直接调用 /cc-code:agent-uiux 自动开工（重生成主题 + 调长相与布局，dev 一次完整实现）
+     ↓
+Step 6 改版任务行（开工前补写）
+   主控派 architect 在 active/tasks.md 就地补写改版任务行
+   （功能列写「改版：<本次改版范围>」，模块按 project.md 模块归属表受影响的行）
+   architect 落盘后跑 tasks-lint.sh 到 LINT=ok；改版交付后由 architect 清掉这些行
+   ⛔ plan-uiux 落盘本身不派 architect——补写发生在分流之后、agent-uiux 开工之前
 ```
 
 > 同上：Step 编号只是内部步骤序号，⛔ 不是检查时机名——检查时机统一叫「锁定前」。
+> `agent-uiux` 开工同样检查 `design.md`「已锁定」（改版态为「改版待实现」即视为放行）；改版任务行不补，`agent-uiux` 拒跑。
 
 | 项 | 规则 |
 | :--- | :--- |
@@ -244,7 +251,7 @@ plan-mvp / plan-feature                        cc-code 主线
 ──────────────────────                        ──────────────────
 uiux 落 ux.md（形态 / 页面 / 原型）                 /cc-code:plan-uiux（本命令）
         │                                       ├─ 模式一 定风格 → design.md 已锁定
-        ▼                                       │        └─► agent-mvp（视觉地基 → dev 一次完整实现）
+        ▼                                       │        └─► agent-mvp（「公共」任务 → dev 一次完整实现）
 /cc-code:plan-uiux ────────────────────────────┤
         │                                       └─ 模式二 改版 → design.md 改版待实现
         ▼                                                └─► agent-uiux（dev 一次完整实现）
