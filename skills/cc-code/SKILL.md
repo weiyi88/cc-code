@@ -33,7 +33,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 | **L2 表现** | `ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 组件清单 / 五态矩阵 / 断点布局 / 跨页流转 |
 | | `design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 组件长相 / 各端主题映射 |
 | **L3 实现** | `project.md` / `tasks.md` / `data.md` / `api.md` | 架构 / 任务清单（阶段、泳道、任务，architect 写）/ 数据契约 / 接口契约；`project.md` 另含 §一.1 前端组件库家族、§六 视觉检查基建、§九 视觉地基阶段 |
-| **L4 验收** | `gates.md`（另有 `bugs.md`） | 本次检测明细（check-fix 的检测员就地更新，只留最新态）/ 未修复 bug 工作上下文（debug 链暂停，暂不使用） |
+| **L4 验收** | `gates.md`（另有 `bugs.md`） | 本次检测明细（check-fix 的检测员就地更新，只留最新态）/ 错误工单（检测员唯一写者，plan-debug 登记、check-fix 收口归档，常态为空） |
 
 > 每个文件归谁写：只看 `active/Agent.md` §二（单一出处）。
 > **L2 两条判据**：换一套皮肤仍成立 → `ux.md`（交互与布局，uiux 写）；换皮肤就会变 → `design.md`（风格与长相，uiux 写）。`ux.md` ⛔ 不出现色值、字体、圆角、阴影；视觉数值唯一出处 = `design.md`。
@@ -43,7 +43,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 ## agent 权限
 
 6 个 agent：`pm` / `architect` / `dev` / `qa` / `uiux` / `curator`。**每个 agent 的必读 / 可写 / 禁读只以 `.cc-code/active/Agent.md` §三 为准、codegraph 权限只以其 codegraph 权限矩阵为准**，本 skill 不抄副本。
-> `uiux` 只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场，⛔ 不出现在任何 `agent-*` 命令；风格落地由 `agent-uiux` 编排 dev，不派 uiux。`qa`（检测员）不进日常执行流水线，只服务 `/cc-code:check-fix`（交付前闸门，人手动）；`agent-whole-qa` 与 debug 链自 1.17.0 起暂停。
+> `uiux` 只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场，⛔ 不出现在任何 `agent-*` 命令；风格落地由 `agent-uiux` 编排 dev，不派 uiux。`qa`（检测员）不进日常执行流水线，服务 `/cc-code:check-fix`（检测 / 汇总 / 复判）与 `/cc-code:plan-debug`（诊断模式，工单唯一写者）。
 
 > 主控（跑命令的主会话）是编排者：只传话，不扮演任何 agent；它的写权限与**唯一显式例外**（版本库操作：git 提交，与 `/cc-code:pr` 的交付）见 `active/Agent.md` §一。
 > 测试目录与全部测试 / 构建 / 自检命令以 `project.md` 的测试基建契约为准，不硬编码。
@@ -60,11 +60,11 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 
 | 文件 | 管什么 | 谁用 |
 | --- | --- | --- |
-| `references/ui-gates.md` | 视觉规则号（VH / VM / VS）、三个检查时机、允许值集合、基线纪律、V 段写法 | agent-whole-qa、plan-uiux 锁前自检 |
+| `references/ui-gates.md` | 视觉规则号（VH / VM / VS）、检查时机、允许值集合、测量口径 | plan-uiux 锁前自检（视觉检测层暂停，1.21.0 随 agent-whole-qa 删除收口） |
 | `references/frontend-forms.md` | 十种前端形态、默认技术栈与组件库家族、三旋钮、格调范式卡、视口集合、片段五步、原话→数值翻译 | pm 推断端与形态、uiux 写规格、architect 落家族 |
-| `references/dev-qa-loop.md` | 一轮的定义、按失败项计数、≤3 轮与升级包、任务单最小字段、与泳道协议的分工 | agent-debug（暂停）、check-fix 与各执行命令的挂起与交人（§九） |
-| `references/assertions.md` | 页面五态 / 元素 9 类 / 接口 5 类 / 全局的断言最小必测集（视觉规则不在此，只留指针） | agent-whole-qa |
-| `references/parallel-lanes.md` | 泳道拆分、栅栏同步、dev 并发、浏览器单实例 | agent-mvp / agent-feature / agent-uiux / agent-whole-qa（暂停）/ check-fix |
+| `references/dev-qa-loop.md` | 挂起与交人报告（运行中零提问）；旧回环协议已删 | 全部执行命令、check-fix、plan-debug |
+| `references/assertions.md` | 页面五态 / 元素 9 类 / 接口 5 类 / 全局的断言最小必测集（视觉规则不在此，只留指针） | 检测员（check-fix 检测、plan-debug 复现） |
+| `references/parallel-lanes.md` | 泳道拆分、栅栏同步、dev 并发、浏览器单实例 | agent-mvp / agent-feature / agent-uiux / check-fix |
 
 ⛔ 各命令正文不复述上表内容；冲突时按各文件头的「冲突裁决」那一句办。
 
@@ -82,7 +82,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 | --- | --- | --- |
 | 0→1 MVP | `/cc-code:plan-mvp` | `/cc-code:agent-mvp`（dev 一次完整实现，不测不修） |
 | 功能迭代 | `/cc-code:plan-feature` | `/cc-code:agent-feature`（增量定位 → dev 一次完整实现） |
-| bug 修复 | `/cc-code:plan-debug`（1.17.0 起暂停） | `/cc-code:agent-debug`（1.17.0 起暂停） |
+| 出错误 | `/cc-code:plan-debug`（确认 → 诊断 → 告知四段） | 自动接 `/cc-code:check-fix`（修复回环，1.21.0） |
 | 前端风格（定风格 / 改版） | `/cc-code:plan-uiux`（两模式：定风格 / 改版；唯一视觉门「定了」） | `/cc-code:agent-uiux`（只接 `status.md`「风格：」= 已定未实现 → dev 一次完整实现） |
 
 > **开工提示（不阻断，只提示）**：plan 命令收尾时，若有前端则提示「风格未定 → `/cc-code:plan-uiux`」；`status.md`「风格：」= 已定未实现时提示 `/cc-code:agent-uiux`。视觉门的放行 / 拒跑判据只在 `agent-mvp` / `agent-feature` 命令正文写一次，本表不复述。
@@ -95,8 +95,8 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 
 > **交付前闸门**：`/cc-code:check-fix`——只比对本次改动是否符合需求，有问题当场修（最多 3 轮），通过后才许 pr / deploy。出口侧、人手动触发，排在 pr / deploy 前面；流程唯一出处 = `skills/check-fix/SKILL.md`，本 skill 不复述。
 >
-> debug 链（plan-debug → agent-debug，1.17.0 起暂停，待重新设计）：**需求模糊**走 plan-feature；**需求明确但实现错了**本走 debug 链，暂停期间交人裁决（实现错 → 重跑 `/cc-code:check-fix`；需求变 → `/cc-code:plan-feature`）。`bugs.md` 是 debug 链施工便签，暂停期间不再新增条目。
+> debug 链（1.21.0 重设计）：**需求模糊**走 plan-feature；**出错误**走 plan-debug——检测员复现（必须失败）、查原因、定范围与方案，四段告知主人后自动调起 check-fix 修好；工单 `bugs.md` 由检测员唯一写，修完搬 retired。唯一转出口：要新页面 / 新模块 / 新接口 = 新功能 → plan-feature。
 
 规划命令（plan-mvp / plan-feature）**严格先 pm → uiux → architect**，各是独立 agent、各有全新上下文：主控只传话——把 agent 交回的「下一个问题」原样展示给主人，把主人原话原样续接给同一个 agent；需求与原型合并批准一次、技术方案批准一次后才落盘（顺序 `prd.md` → `ux.md` / `design.md` → L3）。`dev` agent 服务执行命令（一次完整实现），`uiux` 只服务 `plan-mvp` / `plan-feature` / `plan-uiux`，`curator` 只服务执行器与 check-fix 的收口结算、architect 落盘后的采纳记账与团队经验导入（后台静默整理经验库，规则见 `Agent.md` §四第 7 条）。主控不扮演任何 agent，派发约定见 `Agent.md` §五。
 
-全量验收 + 修复闭环 `/cc-code:agent-whole-qa` 自 1.17.0 起**暂停**（待重新设计，暂勿使用）；交付前检测一律走 `/cc-code:check-fix`。
+全量验收 `/cc-code:agent-whole-qa` 与旧执行器 `/cc-code:agent-debug` 已于 1.21.0 **删除**；交付前检测一律走 `/cc-code:check-fix`。

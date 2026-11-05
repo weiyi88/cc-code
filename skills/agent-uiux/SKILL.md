@@ -28,7 +28,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
 2. 确认角色可用：`dev`（⛔ 不派 uiux）。
 3. **开工定位（⭐第一动作，见下节）**——定位失败即拒跑，后续检查全免。
-4. **设计规格**：**先读 `status.md`「风格：」并以它为准**——`已锁` → ⛔ 报「风格已落地，无事可做」并结束（`design.md` §0 待 uiux 下次出场补写，以 status 为准）；`未锁 / 未锁（冷启动豁免）` → ⛔ 拒跑（未定 → `plan-uiux`）；`无前端` → ⛔ 拒跑，本命令不适用；`已定未实现` → 继续核对 `active/design.md` §0 = `改版待实现` 且「本次改版范围」写清受影响页面与改动面，不符 → ⛔ 拒跑（未规划 → `plan-feature`；缺陷 → `agent-debug`）。status 缺失时才回退按 `design.md` §0 判。
+4. **设计规格**：**先读 `status.md`「风格：」并以它为准**——`已锁` → ⛔ 报「风格已落地，无事可做」并结束（`design.md` §0 待 uiux 下次出场补写，以 status 为准）；`未锁 / 未锁（冷启动豁免）` → ⛔ 拒跑（未定 → `plan-uiux`）；`无前端` → ⛔ 拒跑，本命令不适用；`已定未实现` → 继续核对 `active/design.md` §0 = `改版待实现` 且「本次改版范围」写清受影响页面与改动面，不符 → ⛔ 拒跑（未规划 → `plan-feature`；缺陷 → `plan-debug`）。status 缺失时才回退按 `design.md` §0 判。
 5. **家族与主题**：`project.md` §一.1 有家族 / 各端组件库 / 主题入口 / 图标库 / 片段白名单。缺任一 → ⛔ 拒跑，按 `../cc-code/references/dev-qa-loop.md` §九 出交人报告（下一步 `/cc-code:plan-feature`，补契约归 `architect`），⛔ 不自带命令。
 6. 执行 `/cc-code:cc-code` 完成会话开启协议，锁定当前坐标。
 7. **团队名单守卫（1.19.0）**：`bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 设计负责人`；`ROLE=denied` → ⛔ 拒跑，原话告知主人找名单里的设计负责人；`open` / `ok` 放行（规则唯一出处 = `active/Agent.md` §四第 9 条）。
@@ -50,7 +50,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
            ├─ = 草稿           → ⛔ 拒跑：「风格还没定，请先走 /cc-code:plan-uiux」
            ├─ = 已锁定         → ⛔ 报「风格已实现，无事可做」，结束（与 status 不一致，主控核对）
            └─ = 不适用（无前端）→ ⛔ 拒跑：本命令不适用
-      另：下一步指向 F-n / B-n → ⛔ 拒跑：走 /cc-code:agent-feature 或 /cc-code:agent-debug
+      另：下一步指向 F-n / B-n → ⛔ 拒跑：走 /cc-code:agent-feature 或 /cc-code:plan-debug
  ② 取范围：design.md §0「本次改版范围」= 受影响页面清单 + 改动面
       ⛔ 不自行扩范围；范围外的页面不动
 ```
@@ -87,7 +87,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 
 | 项 | 内容 |
 | --- | --- |
-| 范围 | `design.md` 全文件（视觉唯一依据）；`project.md` §一.1（家族 / 主题入口 / 图标库）与 §六（视觉门命令 / 视口 / 亮暗）；`ux.md` 只读本次改版范围内的页章（仅在 `design.md` 要求调整布局时）；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
+| 范围 | `design.md` 全文件（视觉唯一依据）；`project.md` §一.1（家族 / 主题入口 / 图标库）与 §六（驱动工具 / 视口 / 亮暗）；`ux.md` 只读本次改版范围内的页章（仅在 `design.md` 要求调整布局时）；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
 | 做 | ① 按 `design.md` **重新生成各端主题文件**（生成物，⛔ 禁手改）② 按 `design.md` 调组件长相与页面布局（栅格 / 间距 / 构图 / 图标图像 / 动效按已锁数值）③ 只改本次改版范围；⛔ 不新造数值、不引第二家族 / 第二图标库、不在主题入口外写色值字面量 |
 | 挂起 | 碰到跨页流转 / 五态 / testid / 接口契约 / 数据契约 / 需要新增页面 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；`design.md` 自相矛盾或与 `ux.md` 布局相抵 → 同样挂起（规格归 uiux）。主控按 `../cc-code/references/dev-qa-loop.md` §九 记进挂起清单，⛔ 运行中不问主人 |
 | 输出 | 主题再生成清单 + 改动页清单 + 完成报告（「完成任务号」+ 「采纳经验」一行，格式见 `Agent.md` §四第 7 条） |

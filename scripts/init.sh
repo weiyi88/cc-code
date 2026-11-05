@@ -57,7 +57,7 @@ ALLCAPS_MD='^[A-Z0-9_]+\.md$'
 SHOT_RE='(screenshot|screen-shot|screen_shot|snap|capture|Snipaste|CleanShot|图片|截图)'
 
 # ══════════════════════════════════════════════════════════════════════════
-# bugs.md 补建（0.13.0 新增）—— debug 链（plan-debug / agent-debug）的施工便签。
+# bugs.md 补建—— 错误工单（检测员唯一写者；plan-debug 登记、check-fix 收口归档，常态为空）。
 # 只补建缺失，绝无脑覆盖（里面可能有未修复的 B-n 条目）。
 # ══════════════════════════════════════════════════════════════════════════
 ensure_bugs() {
@@ -134,18 +134,18 @@ ver_cmp() {
 }
 
 # ══════════════════════════════════════════════════════════════════════════
-# 设计目录与截图基线目录（1.11.0 新增）—— 前端视觉链的落盘锚
+# 设计目录（1.11.0 新增）—— 前端视觉链的落盘锚
 #   .cc-code/design/                 方向卡、风格样板板与其截图（uiux 写，入 git）
-#   .cc-code/test/visual/baseline/   截图基线（qa 独占写，入 git）
-# 只建目录、绝不动内容；两处都必须入库，忽略口径见 update_gitignore()。
+# 1.21.0 起 .cc-code/test/visual/baseline/ 不再新建（视觉检测层暂停层）；
+# 只建目录、绝不动内容；必须入库，忽略口径见 update_gitignore()。
 # ══════════════════════════════════════════════════════════════════════════
 ensure_design_dirs() {
   local made=0 d
-  for d in "$TARGET/design" "$TARGET/test/visual/baseline"; do
+  for d in "$TARGET/design"; do
     [ -d "$d" ] || { mkdir -p "$d"; made=1; }
   done
   [ "$made" -eq 1 ] && \
-    log "已建设计目录 .cc-code/design/ 与截图基线目录 .cc-code/test/visual/baseline/（两者都入 git）"
+    log "已建设计目录 .cc-code/design/（入 git）"
   return 0
 }
 
@@ -482,10 +482,10 @@ update_gitignore() {
       echo "test-results/"
       echo ""
       echo "# ⛔ 必须入库：.cc-code/design/（方向卡、风格样板板与截图）"
-      echo "# ⛔ 必须入库：.cc-code/test/visual/ 与 baseline/（视觉测试与截图基线）"
-      echo "#    基线被 ignore → 视觉回归与主题漂移校验永久失效"
+      echo "# ⛔ 必须入库：.cc-code/design/（方向卡、风格样板板与截图）"
+      echo "#    .cc-code/test/visual/ 为暂停层（1.21.0 起不再新建）；⛔ 不许用 *.png / screenshots/ 全局通配忽略截图"
     } >> "$GI"
-    log "已追加临时产物忽略规则（设计目录与截图基线仍入库）"
+    log "已追加临时产物忽略规则（设计目录入库）"
   fi
   # 1.19.0：codegraph 索引库是本机生成物（init 后台建），不入库；否则每个队友第一次 plan 都会被「工作区有未提交改动」拦住
   if ! grep -qE '^/?\.codegraph/?$' "$GI"; then
@@ -883,7 +883,7 @@ if [ -f "$TARGET/active/Agent.md" ]; then
   warn "══════════ 脚手架侧完成，以下是 AI 的活 ══════════"
   warn "主控必须按 /cc-code:init 第 2C 步「升级迁移协议」继续（主控只派不写）："
   warn "  已完成    Agent.md / CLAUDE.md / AGENTS.md 已机械覆盖为插件新版（旧版在 D1 快照 spec/），脚本不改任何角色文件内容"
-  warn "  D3 迁移   读 backup/$YM/upgrade_audit.md，按文件派写者 agent（prd→pm；ux/design→uiux；project/data/api→architect；gates/bugs→qa），顺序 pm→uiux→architect→qa；status 主控自己写"
+  warn "  D3 迁移   读 backup/$YM/upgrade_audit.md，按文件派写者 agent（prd→pm；ux/design→uiux；project/data/api→architect；gates/bugs→qa 检测员），顺序 pm→uiux→architect→qa；status 主控自己写"
   warn "  D4 补层   同上，各写者按 templates/ 骨架补齐自己的文件；design.md 归 uiux（⛔ 脚本不机械覆盖角色文件）"
   if ! has_frontend; then
     warn "  机械探测   本项目无前端 → design.md 只建骨架并标「不适用（无前端）」，⛔ 不派 uiux 做视觉迁移"
@@ -898,7 +898,7 @@ fi
 log "在 $PROJECT_ROOT 创建 .cc-code/ 目录树..."
 mkdir -p "$TARGET/active" "$TARGET/backup" "$TARGET/backup/retired" "$TARGET/docs/qa" \
          "$TARGET/images" "$TARGET/scripts" "$TARGET/references" "$TARGET/test" \
-         "$TARGET/design" "$TARGET/test/visual/baseline"
+         "$TARGET/design"
 
 # 热区骨架（9 个 active 文件，按 L0~L4 分层）
 cp "$TEMPLATES/Agent.md"      "$TARGET/active/Agent.md"      # L0 控制
@@ -945,9 +945,9 @@ stamp_version   # ⭐新建即盖戳，否则下次 init 会误判为待升级
 
 log "脚手架完成："
 log "  active/   L0 Agent status │ L1 prd │ L2 ux design │ L3 project data api │ L4 gates"
-log "  docs/qa/     全量验收报告 + 合集板（agent-whole-qa / qa 产出）"
+log "  docs/qa/artifacts/check/  check-fix 的机器产物（范围 / 断言 / 工单计数 / 状态）"
 log "  test/     ⭐测试代码（源码，必须入库；affected 精准回归的索引基础）"
-log "  test/visual/baseline/  截图基线（qa 独占写，必须入库）"
+log "  test/check/            检测脚本与复现脚本（检测员写，必须入库，deploy 主干重跑的数据基础）"
 log "  design/     方向卡与风格样板板（uiux 写，不是项目代码，必须入库）"
 log "  images/ scripts/  截图归档 + 散落脚本"
 log "  references/  项目经验库（INDEX + archive + log，curator 写）；个人库 ~/.cc-code/lessons/ 同结构"

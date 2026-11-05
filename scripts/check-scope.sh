@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
 # cc-code Plugin - check-fix 的确定性小工具（零 LLM）
 # 用法: bash check-scope.sh <子命令> [参数]   项目根取 cwd（需含 .cc-code/）
-#   scope            算文件清单 → 对比基线 → 写 changed.list，输出本次改动数与指纹
+#   scope            算文件清单 → 对比已交付基线 → 写 changed.list，输出本次改动数与指纹
+#                    基线优先级：远端主干 origin/<主干>（各分支各测各的，含未提交改动）
+#                    → 无远端 / 主干不可达 → 回退本机 baseline.manifest（上次「符合」时）
+#   assertions       从规格文件 diff 抽本次新增 / 改写的断言号（写 assertions.list，检测点的「新需求」来源）
+#   bugs             读 active/bugs.md：数「待修复」工单，输出 BUGS_PENDING 与工单清单
 #   deps [深度]      读 changed.list，用 codegraph node 逐层扩出依赖这些文件的文件（缺省 2 层，写 deps.list）
+#   rerun            重跑 .cc-code/test/check/ 下全部 run.sh（零 LLM）；任一失败退出码 1（deploy 的主干重跑用）
 #   pass [范围说明]  检测符合：基线前移到当前，写入状态
 #   fail <n> [说明]  检测不符合（n 项）：写入状态，不动基线
 #   verify           核对：状态 + 指纹；退出码 0 符合且一致 / 1 未检测 / 2 不符合 / 3 过期 / 4 非 cc-code 项目
 # 产物只落 .cc-code/docs/qa/artifacts/check/（该目录被 init 忽略，不进 git）：
-#   baseline.manifest  上次「检测符合」时的文件清单（路径 → 内容哈希）
+#   baseline.manifest  上次「检测符合」时的文件清单（路径 → 内容哈希；无远端时的回退基线）
 #   manifest.now       本次文件清单
 #   changed.list       本次改动（A 新增 / M 修改 / D 删除 / S 规格文件变了），制表符分隔
+#   assertions.list    本次规格改动里新增 / 改写的断言号（每行一个）
 #   deps.list          依赖改动文件的文件
 #   state              检测状态（result / fingerprint / date / scope）
+#   delivered          最近一次 pr 已交付的分支名（pr 写入，team-check.sh branch 读）
 # 指纹 = 当前全部源文件 + 规格文件（prd/ux/design/api/data/project）内容的摘要：只看内容，commit 前后不变。
 # 脚本只做机械动作，不改任何项目文件；不判断需求是否满足（那是检测员的事）。
 set -euo pipefail
@@ -40,6 +47,24 @@ hash_stdin() {
   fi
 }
 
+in_git() {
+  command -v git >/dev/null 2>&1 && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1
+}
+
+# 远端主干引用：有则输出 origin/<主干>，无则输出空
+trunk_ref() {
+  local t
+  t="$(git -C "$ROOT" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || true)"
+  if [ -z "$t" ]; then
+    if git -C "$ROOT" show-ref --verify --quiet refs/remotes/origin/master 2>/dev/null; then t="master"
+    elif git -C "$ROOT" show-ref --verify --quiet refs/remotes/origin/main 2>/dev/null; then t="main"
+    fi
+  fi
+  if [ -n "$t" ] && git -C "$ROOT" show-ref --verify --quiet "refs/remotes/origin/$t" 2>/dev/null; then
+    printf 'origin/%s' "$t"
+  fi
+}
+
 # stdin: 每行一个路径（相对项目根）；stdout: 哈希<TAB>路径
 hash_paths() {
   local list="$RUN/.paths.tmp" out="$RUN/.hashes.tmp"
@@ -48,7 +73,7 @@ hash_paths() {
     rm -f "$list" "$out"
     return 0
   fi
-  if command -v git >/dev/null 2>&1 && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if in_git; then
     (cd "$ROOT" && git hash-object --no-filters --stdin-paths < "$list" > "$out")
   elif command -v shasum >/dev/null 2>&1; then
     (cd "$ROOT" && while IFS= read -r p; do shasum -a 256 "$p" | cut -d' ' -f1; done < "$list" > "$out")
@@ -62,7 +87,7 @@ hash_paths() {
 }
 
 list_code_files() {
-  if command -v git >/dev/null 2>&1 && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if in_git; then
     (cd "$ROOT" && git ls-files -co --exclude-standard | LC_ALL=C sort > "$RUN/.all.tmp"
      git ls-files -d | LC_ALL=C sort > "$RUN/.del.tmp"
      LC_ALL=C comm -23 "$RUN/.all.tmp" "$RUN/.del.tmp")
@@ -97,24 +122,94 @@ state_write() {
   { printf 'result=%s\n' "$1"; printf 'fingerprint=%s\n' "$2"; printf 'date=%s\n' "$(date +%F)"; printf 'scope=%s\n' "$3"; } > "$RUN/state"
 }
 
+# ── scope：本次改动 vs 已交付基线 ──
+# git 模式：对比远端主干（当前工作区含未提交改动 vs origin/<主干>）。
+# 只对「候选文件」算两侧哈希（base..HEAD 的 diff ∪ 未提交改动），不做全仓两遍哈希。
+scope_git() {
+  local BASE="$1"
+  (cd "$ROOT" && git diff --name-status -z "$BASE" HEAD 2>/dev/null || true) | while IFS= read -r -d '' st; do
+    IFS= read -r -d '' p || true
+    case "$st" in
+      D*) : ;;
+      *) printf '%s\n' "$p" ;;
+    esac
+  done > "$RUN/.cand.tmp"
+  (cd "$ROOT" && git status --porcelain 2>/dev/null || true) | while IFS= read -r line; do
+    printf '%s\n' "$(printf '%s' "$line" | cut -c4-)"
+  done >> "$RUN/.cand.tmp"
+  LC_ALL=C sort -u "$RUN/.cand.tmp" | grep -v -e '/$' -e '^\.codegraph/' -e '^node_modules/' -e '^\.git/' -e '^$' > "$RUN/.cand2.tmp" || true
+  mv "$RUN/.cand2.tmp" "$RUN/.cand.tmp"
+
+  : > "$RUN/changed.list"
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    case "$p" in .cc-code/active/prd.md|.cc-code/active/ux.md|.cc-code/active/design.md|.cc-code/active/api.md|.cc-code/active/data.md|.cc-code/active/project.md) SPEC=1 ;; *) SPEC=0 ;; esac
+    if [ "$SPEC" = "1" ]; then
+      printf 'S\t%s\n' "$p" >> "$RUN/changed.list"
+      continue
+    fi
+    if [ -f "$ROOT/$p" ]; then
+      DISK="$(hash_stdin < "$ROOT/$p")"
+    else
+      DISK=""
+    fi
+    if git -C "$ROOT" cat-file -e "$BASE:$p" 2>/dev/null; then
+      BHASH="$(git -C "$ROOT" show "$BASE:$p" 2>/dev/null | hash_stdin)"
+    else
+      BHASH=""
+    fi
+    if [ -z "$DISK" ] && [ -z "$BHASH" ]; then
+      continue
+    elif [ -z "$BHASH" ]; then
+      printf 'A\t%s\n' "$p" >> "$RUN/changed.list"
+    elif [ -z "$DISK" ]; then
+      printf 'D\t%s\n' "$p" >> "$RUN/changed.list"
+    elif [ "$DISK" != "$BHASH" ]; then
+      printf 'M\t%s\n' "$p" >> "$RUN/changed.list"
+    fi
+  done < "$RUN/.cand.tmp"
+  # 规格文件在 base 有而现在没有（被删）也要记
+  for f in prd ux design api data project; do
+    P=".cc-code/active/$f.md"
+    if [ ! -f "$ROOT/$P" ] && git -C "$ROOT" cat-file -e "$BASE:$P" 2>/dev/null; then
+      printf 'S\t%s\n' "$P" >> "$RUN/changed.list"
+    fi
+  done
+  LC_ALL=C sort -t "$TAB" -k2,2 -o "$RUN/changed.list" "$RUN/changed.list"
+  rm -f "$RUN/.cand.tmp"
+}
+
+# 回退模式：对比本机 baseline.manifest（原 1.17.0 行为）
+scope_baseline() {
+  awk -F'\t' 'NR==FNR { b[$2]=$1; next } { n[$2]=$1 }
+    END {
+      for (p in n) {
+        spec = (substr(p,1,5) == "SPEC:"); q = spec ? substr(p,6) : p
+        if (!(p in b)) printf "%s\t%s\n", (spec ? "S" : "A"), q
+        else if (b[p] != n[p]) printf "%s\t%s\n", (spec ? "S" : "M"), q
+      }
+      for (p in b) if (!(p in n)) {
+        spec = (substr(p,1,5) == "SPEC:"); q = spec ? substr(p,6) : p
+        printf "%s\t%s\n", (spec ? "S" : "D"), q
+      }
+    }' "$RUN/baseline.manifest" "$RUN/manifest.now" | LC_ALL=C sort -t "$TAB" -k2,2 > "$RUN/changed.list"
+}
+
 case "$SUB" in
   scope)
     build_manifest
     FP="$(fingerprint_now)"
-    if [ -f "$RUN/baseline.manifest" ]; then
+    BASE_REF="$(trunk_ref)"
+    if [ -n "$BASE_REF" ] && [ "$BASE_REF" != "$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')" ]; then
+      scope_git "$BASE_REF"
+      BASE="trunk($BASE_REF)"
+    elif [ -n "$BASE_REF" ]; then
+      # 当前就在远端主干引用的本地分支上（直接在主干开发）：vs 远端主干，即「还没交付的那部分」
+      scope_git "$BASE_REF"
+      BASE="trunk($BASE_REF)"
+    elif [ -f "$RUN/baseline.manifest" ]; then
+      scope_baseline
       BASE="exists"
-      awk -F'\t' 'NR==FNR { b[$2]=$1; next } { n[$2]=$1 }
-        END {
-          for (p in n) {
-            spec = (substr(p,1,5) == "SPEC:"); q = spec ? substr(p,6) : p
-            if (!(p in b)) printf "%s\t%s\n", (spec ? "S" : "A"), q
-            else if (b[p] != n[p]) printf "%s\t%s\n", (spec ? "S" : "M"), q
-          }
-          for (p in b) if (!(p in n)) {
-            spec = (substr(p,1,5) == "SPEC:"); q = spec ? substr(p,6) : p
-            printf "%s\t%s\n", (spec ? "S" : "D"), q
-          }
-        }' "$RUN/baseline.manifest" "$RUN/manifest.now" | LC_ALL=C sort -t "$TAB" -k2,2 > "$RUN/changed.list"
     else
       BASE="none"
       awk -F'\t' '{ if (substr($2,1,5) == "SPEC:") printf "S\t%s\n", substr($2,6); else printf "A\t%s\n", $2 }' \
@@ -127,6 +222,53 @@ case "$SUB" in
     echo "CHANGED_SPEC=$SPEC_N"
     echo "FINGERPRINT=$FP"
     echo "LIST=$RUN/changed.list"
+    ;;
+
+  assertions)
+    BASE_REF="$(trunk_ref)"
+    ON_TRUNK=no
+    if [ -n "$BASE_REF" ]; then
+      CUR="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+      [ "$CUR" = "${BASE_REF#origin/}" ] && ON_TRUNK=yes
+      if [ "$ON_TRUNK" = "yes" ]; then
+        # 在主干上：还没推送的提交 + 未提交改动，就是本次规格改动
+        UP="$(git -C "$ROOT" rev-parse "$BASE_REF" 2>/dev/null || true)"
+        for f in prd ux; do
+          P=".cc-code/active/$f.md"
+          if [ -f "$ROOT/$P" ]; then
+            git -C "$ROOT" diff --unified=0 "$UP" -- "$P" 2>/dev/null || true
+          fi
+        done | grep '^+[^+]' | grep -v '^+++' > "$RUN/.specdiff.tmp" || true
+      else
+        for f in prd ux; do
+          P=".cc-code/active/$f.md"
+          git -C "$ROOT" diff --unified=0 "$BASE_REF" -- "$P" 2>/dev/null || true
+        done | grep '^+[^+]' | grep -v '^+++' > "$RUN/.specdiff.tmp" || true
+      fi
+    else
+      # 无远端：全部现有断言号都算「本次」（等同首次全量）
+      { [ -f "$CC/active/prd.md" ] && cat "$CC/active/prd.md"; [ -f "$CC/active/ux.md" ] && cat "$CC/active/ux.md"; } > "$RUN/.specdiff.tmp"
+    fi
+    grep -oE '(A|T)-[A-Za-z0-9]+-[0-9]+|A[0-9]+|U-[A-Za-z0-9]+\.[0-9]+\.[ilsem]|U[0-9]+\.[0-9]+\.[ilsem]' "$RUN/.specdiff.tmp" 2>/dev/null \
+      | LC_ALL=C sort -u > "$RUN/assertions.list" || true
+    rm -f "$RUN/.specdiff.tmp"
+    echo "ASSERTIONS=$(wc -l < "$RUN/assertions.list" | tr -d ' ')"
+    echo "LIST=$RUN/assertions.list"
+    ;;
+
+  bugs)
+    B="$CC/active/bugs.md"
+    if [ ! -f "$B" ]; then
+      echo "BUGS_PENDING=0"
+      exit 0
+    fi
+    N="$(grep -cE '状态：待修复' "$B" || true)"
+    N="${N:-0}"
+    echo "BUGS_PENDING=$N"
+    if [ "$N" -gt 0 ]; then
+      grep -E '^## B-[0-9]+' "$B" | sed 's/^## //' || true
+    fi
+    exit 0
     ;;
 
   deps)
@@ -162,6 +304,31 @@ case "$SUB" in
     rm -f "$RUN/.front.tmp" "$RUN/.seen.tmp" "$RUN/.next.tmp"
     echo "DEPS=$(wc -l < "$RUN/deps.list" | tr -d ' ')"
     echo "LIST=$RUN/deps.list"
+    ;;
+
+  rerun)
+    TOTAL=0
+    FAILED=0
+    shopt -s nullglob
+    for R in "$CC"/test/check/*/run.sh "$CC"/test/check/bugs/*/run.sh; do
+      [ -f "$R" ] || continue
+      TOTAL=$((TOTAL + 1))
+      NAME="${R#"$CC"/test/check/}"
+      NAME="${NAME%/run.sh}"
+      if OUT="$(cd "$ROOT" && bash "$R" 2>&1)"; then
+        echo "=== $NAME PASS"
+      else
+        FAILED=$((FAILED + 1))
+        echo "=== $NAME FAIL"
+        printf '%s\n' "$OUT"
+      fi
+    done
+    shopt -u nullglob
+    echo "RERUN total=$TOTAL failed=$FAILED"
+    if [ "$FAILED" -gt 0 ]; then
+      exit 1
+    fi
+    exit 0
     ;;
 
   pass)
@@ -204,7 +371,7 @@ case "$SUB" in
     ;;
 
   *)
-    echo "用法: bash check-scope.sh scope | deps [深度] | pass [范围] | fail <n> [说明] | verify"
+    echo "用法: bash check-scope.sh scope | assertions | bugs | deps [深度] | rerun | pass [范围] | fail <n> [说明] | verify"
     exit 64
     ;;
 esac

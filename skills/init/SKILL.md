@@ -30,7 +30,7 @@ disable-model-invocation: true
 bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" "$(pwd)"
 ```
 
-脚本按三轨自动分流。Track B/A 生成 `active/ backup/ docs/qa/ images/ scripts/ references/ design/ test/visual/baseline/` + **9 个 active 模板骨架**（按 L0~L4 分层：`Agent status` / `prd` / `ux` / `design` / `project data api` / `gates`）+ `bugs.md`（0.13.0 起，debug 链施工便签，常态为空）+ `references/` 经验库骨架（`INDEX.md` + `archive/` + `log/`，见下「经验库与权限」）+ **根目录 `CLAUDE.md` 入口引导** + **`.cc-code/README.md` 使用手册**（每次 init 无条件刷新到最新版，版本号取插件版本）+ **版本戳**。Track C 搬散落物 + 补建缺失的 `bugs.md` + 刷新手册 + 补建经验库骨架与权限 + 补建设计目录与截图基线目录 + **主控跑 D4 轻量骨架体检（只读报告，不改文件）**。Track D 见第 2C 步（脚本 D2 阶段自动补建缺失的经验库骨架与 `bugs.md`，D2.5 之后合并权限）。
+脚本按三轨自动分流。Track B/A 生成 `active/ backup/ docs/qa/ images/ scripts/ references/ design/` + **9 个 active 模板骨架**（按 L0~L4 分层：`Agent status` / `prd` / `ux` / `design` / `project data api` / `gates`）+ `bugs.md`（错误工单，检测员唯一写者，常态为空）+ `references/` 经验库骨架（`INDEX.md` + `archive/` + `log/`，见下「经验库与权限」）+ **根目录 `CLAUDE.md` 入口引导** + **`.cc-code/README.md` 使用手册**（每次 init 无条件刷新到最新版，版本号取插件版本）+ **版本戳**。Track C 搬散落物 + 补建缺失的 `bugs.md` + 刷新手册 + 补建经验库骨架与权限 + 补建设计目录 + **主控跑 D4 轻量骨架体检（只读报告，不改文件）**。Track D 见第 2C 步（脚本 D2 阶段自动补建缺失的经验库骨架与 `bugs.md`，D2.5 之后合并权限）。
 
 子命令（供 AI 在升级阶段调用）：
 
@@ -108,7 +108,7 @@ CLAUDE.md 处理（init.sh 自动完成，机械活）：
 
 ### `.cc-code/test/` 是测试代码目录（⛔ 绝不 ignore）
 
-`init.sh` 新建 `.cc-code/test/`，且 `update_gitignore()` 只 ignore `backup/` 与**临时产物子目录**（`.cc-code/docs/qa/artifacts/`、`coverage/`、`test-results/`），并写入注释警告。**测试代码是源码，被 ignore 就不进 codegraph 索引 → `affected` 永久失效**。同样必须入库的还有：`.cc-code/design/`（方向卡与样板板）、`.cc-code/test/visual/`（视觉测试）与 `baseline/`（截图基线）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。测试 glob 由 Architect 登记在 `project.md` §六。
+`init.sh` 新建 `.cc-code/test/`，且 `update_gitignore()` 只 ignore `backup/` 与**临时产物子目录**（`.cc-code/docs/qa/artifacts/`、`coverage/`、`test-results/`），并写入注释警告。**测试代码是源码，被 ignore 就不进 codegraph 索引 → `affected` 永久失效**。同样必须入库的还有：`.cc-code/design/`（方向卡与样板板）与 `.cc-code/test/check/`（检测与复现脚本）；`.cc-code/test/visual/` 为暂停层（1.21.0 起不再新建）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。测试 glob 由 Architect 登记在 `project.md` §六。
 
 ## 第 2B' 步：前端风格与视觉目录（⭐1.11.0 改）
 
@@ -119,7 +119,7 @@ CLAUDE.md 处理（init.sh 自动完成，机械活）：
 | 目录 | 写者 | 入库 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `.cc-code/design/` | uiux | ✅ 必须入 git | 方向卡、风格样板板与样板板截图（不是项目代码） |
-| `.cc-code/test/visual/baseline/` | qa 独占 | ✅ 必须入 git | 截图基线；同目录放允许值集合夹具 |
+| `.cc-code/test/check/` | 检测员独占 | ✅ 必须入 git | 检测脚本与复现脚本（修复轮零 LLM 重跑、deploy 主干重跑的数据基础） |
 
 - 升级轨做一次**机械前端探测**（`package.json` 前端依赖，或源码里的页面组件文件）：无前端 → `design.md` 只建骨架并把状态标成「不适用（无前端）」，**不派 uiux**；有前端 → 建空骨架，交给 uiux 按审计迁移。
 - 忽略口径：只忽略临时产物（`docs/qa/artifacts/`、`coverage/`、`test-results/`）；⛔ 不许全局忽略截图，设计目录与基线必须入库。
@@ -286,7 +286,7 @@ for 每个规范文件 X ∈ {status prd ux design project data api gates}（由
 | `gates.md` | qa（检测员） | 范围与结论摘要 · 逐条结果矩阵（含「连续 / 回归」「根因类别」两列）· 不符合清单 · 写入纪律段（1.17.0 起是 check-fix 的本次检测明细，不再设 V 段与五分母覆盖率） | **退化成逐轮流水日志** |
 | `api.md` | architect | 写入纪律段 | 同一 path 散成 N 段补丁，Dev 得脑内拼接 |
 | `data.md` | architect | 写入纪律段 | 同一张表散成主体 + N 个扩展段 |
-| `project.md` | architect | 写入纪律段 · **§一.1 前端组件库家族** · §六 视觉基建行 · §九 指针（阶段 / 泳道 / 任务见 `tasks.md`） | 家族 / 主题入口 / 视觉门命令无处登记，执行器只能猜 |
+| `project.md` | architect | 写入纪律段 · **§一.1 前端组件库家族** · §六 检测基建行 · §九 指针（阶段 / 泳道 / 任务见 `tasks.md`） | 家族 / 主题入口 / 启动与构建命令无处登记，执行器与检测只能猜 |
 | `tasks.md`（1.18.0 起，缺则补建，不计入规范 9 文件分母） | architect | 阶段表 · 泳道表 · 任务表 · 并发上限 | 执行器拿不到调度，只能单线程跑（且交人报告会明说「本次未并发」） |
 | `status.md` | 主控 | 当前坐标 · 卡点 · 下一步 · **「风格：」行**；旧版残留的「当前激活角色」行清掉，「当前执行阶段」行改名「当前流程 / 步骤」（它是主控记录的坐标，不是角色） | 坐标丢失，AI 发散；风格门无判据 |
 
@@ -365,7 +365,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --relocate \
 | `backup/` | 全部 | ❌ 绝不动，冷数据是最后防线 |
 | `references/` | 全部 | ❌ 经验资料库，绝不动（脚本 D2 只补建缺失的骨架，条目由 curator 写） |
 | `.cc-code/design/` | 方向卡、样板板与截图 | ❌ uiux 产物，不是冗余；任何情况下都不归位 |
-| `.cc-code/test/visual/` 与 `baseline/` | 视觉测试与截图基线 | ❌ qa 独占产物，必须入库，绝不归位 |
+| `.cc-code/test/visual/`（暂停层） | 视觉测试与截图基线（1.21.0 起不再新建） | ❌ 历史产物必须入库，绝不归位 |
 | `docs/` `images/` `scripts/` `tests/` | 全部 | ❌ 只在报告里清点，交主人处置 |
 | 项目源码 / 测试目录 | `src/` 等 | ❌ Dev 域，绝不碰 |
 

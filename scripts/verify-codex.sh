@@ -102,13 +102,13 @@ fi
 #      allow_implicit_invocation: false）
 #    - 协议体 cc-code 是自动加载的运行时协议，按设计不生成闸门（codex 默认
 #      implicit=true 即对齐 Claude 侧行为），登记在 GATE_EXEMPT，唯一豁免。
-#    - 1.13.0 起 GATE_OPEN 四个执行命令放开自动调用（plan 批准后由 plan 命令直接
+#    - 1.13.0 起 GATE_OPEN 执行命令放开自动调用（plan 批准后由 plan 命令直接；1.21.0 agent-debug 删除后为三个）
 #      调起；没批准的规划它们的入口检查会自己拒跑）：frontmatter 必须没有闸门，
 #      openai.yaml 必须 allow_implicit_invocation: true。名单只在这里登记一次。
 #    缺一即 FAIL：漏写闸门会被 Codex 隐式调用，正文里写「只能手动触发」零作用。
 # ══════════════════════════════════════════════════════════════════════════
 GATE_EXEMPT="cc-code"
-GATE_OPEN="agent-mvp agent-feature agent-debug agent-uiux"
+GATE_OPEN="agent-mvp agent-feature agent-uiux"
 gate_fail=0
 gate_n=0
 open_n=0
