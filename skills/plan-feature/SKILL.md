@@ -72,7 +72,7 @@ Step0.5 规范体检门（主控只看形态，不读内容）
   │     有前端但风格未锁 → ⚠️ 记一条提醒（不阻断）：本次若涉及页面，开工前按 `status.md`「风格：」补门（未锁 → plan-uiux；已定未实现 → agent-uiux）
   │
 Step1 派 pm（全新上下文）
-  │     读：status、prd ＋ 主人原话（新需求原文）
+  │     读：status、prd、三处经验 INDEX ＋ 主人原话（新需求原文）
   │     pm 自己锁基线：模块清单与状态、断言最大号、Out of Scope
   │
 Step2 问答循环（主控只传话）
@@ -85,11 +85,11 @@ Step2 问答循环（主控只传话）
   │     ① 需求逐点三态判定（文档层，禁悬空）
   │     ② 冲突逐条硬门控（冲突源 1~5，一次一条，四选一）
   │     ③ 逻辑图 + 差异表（需求侧）
-  │     ④ 逐点提问至通顺
+  │     ④ 逐点定结论至通顺（定义见 `active/Agent.md` §四第 10 条：本次涉及的小节都有结论；常见做法用默认不问）
   │   pm 交回「需求已通顺 + 待落盘摘要」才出循环
   │
 Step2.5 派 uiux（全新上下文；主控把 pm 的待落盘摘要原样转交）
-  │     读：status、prd、ux、design.md ＋ 主控转交的 pm 摘要
+  │     读：status、prd、ux、design.md、三处经验 INDEX ＋ 主控转交的 pm 摘要
   │     先判视觉门（与执行器开工条件同一判据，status 优先）：
   │       ├─ 本次涉及页面 + status「风格：」未锁（无冷启动豁免）→ ⛔ 停下交回「先走 plan-uiux」；
   │       ├─ 本次涉及页面 + status「风格：」已定未实现 → ⛔ 停下交回「先走 agent-uiux」；
@@ -352,17 +352,17 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 
 | 轮次 | 读哪些文件 | 本轮要交回什么 |
 | --- | --- | --- |
-| 首派 pm | `active/status.md`、`active/prd.md`（`backup/retired/prd.md`、`backup/change-log.md` 由 pm 按自己卡片授权自行读，任务说明不列；pm ⛔ 不读 `ux.md`、⛔ 不读 `design.md`） | 下一个问题或一条冲突（一次一个）。每个需求点先落三态格（冲突源 1~5）；冲突按四选一摆给主人；通顺 = 逻辑通顺 + 配置有默认值 + 断言可判真假；通顺后交回待落盘摘要（逻辑图 + 差异表需求侧，每行含落盘文件与写者） |
+| 首派 pm | `active/status.md`、`active/prd.md`、三处经验索引（`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`，不存在则跳过）（`backup/retired/prd.md`、`backup/change-log.md` 由 pm 按自己卡片授权自行读，任务说明不列；pm ⛔ 不读 `ux.md`、⛔ 不读 `design.md`） | 下一个问题或一条冲突（一次一个）。每个需求点先落三态格（冲突源 1~5）；冲突按四选一摆给主人；通顺按 `active/Agent.md` §四第 10 条（本次涉及模块的各小节都有结论、断言可判真假、默认项进「我替你定了」）；通顺后交回待落盘摘要（逻辑图 + 差异表需求侧，每行含落盘文件与写者） |
 | 续接 pm | 同上 | 下一个问题 / 冲突；或「需求已通顺 + 待落盘摘要」 |
-| pm 落盘 | 同上 | 落盘 prd.md（就地改写，取 F 号，追加 change-log），回报落盘清单、F 号、新断言号 |
-| 首派 uiux | `active/status.md`、`active/prd.md`、`active/ux.md`、`active/design.md`、`active/project.md` §一.1（家族与主题入口）、主控原样转交的 pm 摘要 | 先答视觉门（按 status「风格：」判：涉及页面且 `未锁`（无豁免）→ 停下交回走 `plan-uiux`；`已定未实现` → 停下交回走 `agent-uiux`；纯后端 → 交回「视觉不适用」）；再按冲突源 6 / 9 一次一条交回；判新页版式两档；通顺后交回待落盘摘要（页面清单、ASCII 原型、五态、断点、构图，每行含落盘文件与写者） |
+| pm 落盘 | 同上 | 落盘 prd.md（就地改写，取 F 号，追加 change-log），回报落盘清单、F 号、新断言号与「采纳经验」一行 |
+| 首派 uiux | `active/status.md`、`active/prd.md`、`active/ux.md`、`active/design.md`、`active/project.md` §一.1（家族与主题入口）、三处经验索引（同上）、主控原样转交的 pm 摘要 | 先答视觉门（按 status「风格：」判：涉及页面且 `未锁`（无豁免）→ 停下交回走 `plan-uiux`；`已定未实现` → 停下交回走 `agent-uiux`；纯后端 → 交回「视觉不适用」）；再按冲突源 6 / 9 一次一条交回；判新页版式两档；通顺按 `active/Agent.md` §四第 10 条；通顺后交回待落盘摘要（页面清单、ASCII 原型、五态、断点、构图、我替你定了，每行含落盘文件与写者） |
 | 续接 uiux | 同上 | 下一个问题 / 冲突；或「原型与构图已通顺 + 待落盘摘要」 |
-| uiux 落盘 | 同上 | 落盘 ux.md（就地改写、新页追加在页章末尾；U 序列续编）；免门档同步补 design.md §十 构图；追加 change-log，回报落盘清单与档位（免门档 / 不适用） |
+| uiux 落盘 | 同上 | 落盘 ux.md（就地改写、新页追加在页章末尾；U 序列续编）；免门档同步补 design.md §十 构图；追加 change-log，回报落盘清单、档位（免门档 / 不适用）与「采纳经验」一行 |
 | 首派 architect | `active/status.md`、`active/prd.md`、`active/ux.md`、`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`（三处经验索引，不存在则跳过）、代码索引与代码（⛔ 不读 `design.md`） | 每个需求点的代码现状、爆炸半径、目录对账、测试影响；契约漂移与契约冲突一次一条交回；需求写不通就交回业务语言冲突；通顺后交回待落盘摘要（差异表技术列 + 技术方案要点） |
 | 续接 architect | 同上 | 下一个问题 / 冲突；或「技术方案已通顺 + 待落盘摘要」 |
 | architect 落盘 | 同上 | 落盘 project.md、tasks.md、data.md、api.md（就地改写；tasks.md 写本 F 号泳道行 + 任务行、同批清掉已交付 F 号旧行，任务行搬 backup/retired/tasks.md；采纳的跨项目经验写进 project.md §五 特殊约束；追加 change-log；落盘后自己跑 tasks-lint.sh 到 LINT=ok 才交回），回报落盘清单、LINT 行与「采纳经验」一行 |
 
-> 经验的读法、转写、「采纳经验」行格式与优先级单一出处 = `active/Agent.md` §四第 7 条，本命令不复述。architect 落盘完成后，主控后台派一次 curator 记采纳（派发方式见 `Agent.md` §五「派 curator」）。
+> 经验的读法、转写、「采纳经验」行格式与优先级单一出处 = `active/Agent.md` §四第 7 条，本命令不复述。architect 落盘完成后，主控后台派一次 curator 记采纳，原样转交 pm / uiux / architect 三份落盘小结里的采纳经验行（派发方式见 `Agent.md` §五「派 curator」）。
 
 ---
 
@@ -372,6 +372,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | --- | --- | --- |
 | 门 A | 需求与原型（批准一之前） | 每个需求点已落三态格；冲突源 1~5 由 pm、6 / 9 由 uiux 扫完并拿到主人四选一裁决；视觉门已判（按 status「风格：」：涉及页面且未锁 → 已停并转 `plan-uiux`；已定未实现 → 已停并转 `agent-uiux`；纯后端 → 已标不适用）；新页版式已判档（免门档登记 / 回门档已转）；差异表需求侧与页面侧每行填了「落盘文件」+「写者 agent」，无空格 |
 | 门 B | 技术（批准二之前） | 契约漂移与冲突源 7~8 均已拿到主人裁决；差异表技术列（爆炸半径 / 测试影响）与落盘列无空格 |
+| 通顺（两门共用） | 各角色 | 本次涉及的小节都有具体结论，默认项已进「我替你定了」；定义见 `active/Agent.md` §四第 10 条 |
 
 > 门是否过由 pm / uiux / architect 各自判自己那部分，交回「已通顺」即视为过；主控不替它们核对内容。冲突裁决与逐点交谈本身就是主人的确认——**批准即定稿，无二次验收**。
 
