@@ -32,7 +32,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 | **L1 意图** | `prd.md` | 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（端与形态结论、推荐栈与家族） |
 | **L2 表现** | `ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 组件清单 / 五态矩阵 / 断点布局 / 跨页流转 |
 | | `design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 组件长相 / 各端主题映射 |
-| **L3 实现** | `project.md` / `tasks.md` / `data.md` / `api.md` | 架构 / 任务清单（阶段、泳道、任务，architect 写）/ 数据契约 / 接口契约；`project.md` 另含 §一.1 前端组件库家族、§六 视觉检查基建、§九 视觉地基阶段 |
+| **L3 实现** | `project.md` / `tasks.md` / `data.md` / `api.md` | 架构 / 任务清单（功能、模块、任务，architect 写，本机文件）/ 数据契约 / 接口契约；`project.md` 另含 §一.1 前端组件库家族、§六 视觉检查基建、「模块归属」表（模块码 ｜ 只准写 ｜ 依赖模块）、§九 指针 |
 | **L4 验收** | `gates.md`（另有 `bugs.md`） | 本次检测明细（check-fix 的检测员就地更新，只留最新态）/ 错误工单（检测员唯一写者，plan-debug 登记、check-fix 收口归档，常态为空） |
 
 > 每个文件归谁写：只看 `active/Agent.md` §二（单一出处）。
@@ -42,8 +42,8 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 
 ## agent 权限
 
-6 个 agent：`pm` / `architect` / `dev` / `qa` / `uiux` / `curator`。**每个 agent 的必读 / 可写 / 禁读只以 `.cc-code/active/Agent.md` §三 为准、codegraph 权限只以其 codegraph 权限矩阵为准**，本 skill 不抄副本。
-> `uiux` 只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场，⛔ 不出现在任何 `agent-*` 命令；风格落地由 `agent-uiux` 编排 dev，不派 uiux。`qa`（检测员）不进日常执行流水线，服务 `/cc-code:check-fix`（检测 / 汇总 / 复判）与 `/cc-code:plan-debug`（诊断模式，工单唯一写者）。
+6 个 agent：`pm` / `architect` / `dev` / `checker` / `uiux` / `curator`。**每个 agent 的必读 / 可写 / 禁读只以 `.cc-code/active/Agent.md` §三 为准、codegraph 权限只以其 codegraph 权限矩阵为准**，本 skill 不抄副本。
+> `uiux` 只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场，⛔ 不出现在任何 `agent-*` 命令；风格落地由 `agent-uiux` 编排 dev，不派 uiux。`checker`（检测员）不进日常执行流水线，服务 `/cc-code:check-fix`（检测 / 汇总 / 复判）与 `/cc-code:plan-debug`（诊断模式，工单唯一写者）。
 
 > 主控（跑命令的主会话）是编排者：只传话，不扮演任何 agent；它的写权限与**唯一显式例外**（版本库操作：git 提交，与 `/cc-code:pr` 的交付）见 `active/Agent.md` §一。
 > 测试目录与全部测试 / 构建 / 自检命令以 `project.md` 的测试基建契约为准，不硬编码。
@@ -52,7 +52,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 
 谁写哪个文件，以 `active/Agent.md` §二 为准（单一出处，含 `Agent.md` / `CLAUDE.md` / `AGENTS.md` 的写者），本 skill 不列写者。要改某个角色文件（任何命令、任何阶段，含 init / 升级 / 迁移）→ 一律派该文件的写者 agent，主控自己不 Edit / Write；规则全文见 `Agent.md` §一「单一写者铁律」。
 
-`status.md` 只答「坐标/卡点/下一步」（含「风格：」坐标行，由主控从 `design.md` §0 同步；另有「任务进度」一行 = 已完成任务号 · 进行中泳道，主控在泳道栅栏处更新，细则见 `references/parallel-lanes.md`）；当前坐标区另有「开发」「检测」两行：开发行由主控在各执行器结算时写（dev 的报告只供参考，不作检测依据）；检测行只在 check-fix 收口时把脚本打印的 `STATUS_LINE=` 一行原样写入（`过期` 由 `verify` 算出，不手写）。两行细则唯一出处 = `skills/check-fix/SKILL.md`，本 skill 不复述。里程碑一律追加到 `backup/milestone-log.md`（格式见 `active/Agent.md` 归档规范），⛔ 不落 `status.md`。
+`status.md` 只答「坐标/卡点/下一步」（含「风格：」坐标行，由主控从 `design.md` §0 同步；任务进度不在这里——进度就是 `tasks.md` 的「状态」列，由脚本在每模块完成时更新，细则见 `references/modules.md`）；当前坐标区另有「开发」「检测」两行：开发行由主控在各执行器结算时写（dev 的报告只供参考，不作检测依据）；检测行只在 check-fix 收口时把脚本打印的 `STATUS_LINE=` 一行原样写入（`过期` 由 `verify` 算出，不手写）。两行细则唯一出处 = `skills/check-fix/SKILL.md`，本 skill 不复述。里程碑一律追加到 `backup/milestone-log.md`（格式见 `active/Agent.md` 归档规范），⛔ 不落 `status.md`。
 
 > ⭐ **写 active 前必过「就地更新 + 搬运归档」**：规则单一出处 = `active/Agent.md` §四第 5 条，本 skill 不复述。
 
@@ -62,9 +62,9 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 | --- | --- | --- |
 | `references/ui-gates.md` | 视觉规则号（VH / VM / VS）、检查时机、允许值集合、测量口径 | plan-uiux 锁前自检（视觉检测层暂停，1.21.0 随 agent-whole-qa 删除收口） |
 | `references/frontend-forms.md` | 十种前端形态、默认技术栈与组件库家族、三旋钮、格调范式卡、视口集合、片段五步、原话→数值翻译 | pm 推断端与形态、uiux 写规格、architect 落家族 |
-| `references/dev-qa-loop.md` | 挂起与交人报告（运行中零提问）；旧回环协议已删 | 全部执行命令、check-fix、plan-debug |
+| `references/handoff.md` | 挂起与交人报告（运行中零提问）；旧回环协议已删 | 全部执行命令、check-fix、plan-debug |
 | `references/assertions.md` | 页面五态 / 元素 9 类 / 接口 5 类 / 全局的断言最小必测集（视觉规则不在此，只留指针） | 检测员（check-fix 检测、plan-debug 复现） |
-| `references/parallel-lanes.md` | 泳道拆分、栅栏同步、dev 并发、浏览器单实例 | agent-mvp / agent-feature / agent-uiux / check-fix |
+| `references/modules.md` | 模块拆分、依赖驱动并发（公共先行、前置就绪即开工）、归属核对、浏览器单实例 | agent-mvp / agent-feature / agent-uiux / check-fix |
 
 ⛔ 各命令正文不复述上表内容；冲突时按各文件头的「冲突裁决」那一句办。
 
@@ -87,7 +87,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 
 > **开工提示（不阻断，只提示）**：plan 命令收尾时，若有前端则提示「风格未定 → `/cc-code:plan-uiux`」；`status.md`「风格：」= 已定未实现时提示 `/cc-code:agent-uiux`。视觉门的放行 / 拒跑判据只在 `agent-mvp` / `agent-feature` 命令正文写一次，本表不复述。
 >
-> **并行泳道**：`active/tasks.md` 写了泳道时，执行命令在阶段 / 增量内同角色多人并发（调度由脚本 `tasks-lint.sh` / `tasks-plan.sh` 算，协议见本 skill 的 `references/parallel-lanes.md`）；没写则单线程。
+> **并行模块**：`active/tasks.md` 写了任务行时，执行命令按模块依赖驱动并发——「公共」先行，每个模块前置一完成即开工（在飞 ≤ 并发上限，缺省 3；调度由脚本 `tasks-lint.sh` / `tasks-plan.sh` 算，主控照抄，协议见本 skill 的 `references/modules.md`）；没写则单模块串行。
 
 > 上线：`/cc-code:deploy`（单命令，读 `project.md` §八 部署契约；`rollback` 子命令回退）。
 >

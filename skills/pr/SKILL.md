@@ -29,7 +29,7 @@ disable-model-invocation: true
 | 改动里没有密钥与环境文件 | 列出文件，停；⛔ 不替主人删、不读值 |
 | 功能 / 修复：`status.md` 无未结挂起，且本次增量已完成 | 指路对应的 `agent-*` 命令 |
 | 文档：改动只有文档 | 无需增量完成判定 |
-| 团队检查：`git fetch origin <主干>`（只取不并）→ `scripts/team-check.sh collide origin/<主干>`（零 LLM，只对照） | `CHECK=fail`：撞号 → 只顺延**本分支新增**的编号，由写者 agent 改（prd→pm；ux→uiux；tasks→architect，主控不自己改）→ **自动 `check-scope.sh rerun` 重跑全部已落盘检测**（零 LLM）→ 全过则 `check-scope.sh pass` 自动重新收口（范围说明注明「pr 顺延编号后重跑」）继续交付；不过才停下交人。重查 ≤3 轮。`GUARD` → 原话告知主人找名单里的维护者，本次不提交 |
+| 团队检查：`git fetch origin <主干>`（只取不并）→ `scripts/team-check.sh collide origin/<主干>`（零 LLM，只对照） | `CHECK=fail`：撞号 → 只顺延**本分支新增**的编号，由写者 agent 改（prd→pm；ux→uiux，主控不自己改；tasks.md 是本机文件已不查 T 号）→ **自动 `check-scope.sh rerun` 重跑全部已落盘检测**（零 LLM）→ 全过则 `check-scope.sh pass` 自动重新收口（范围说明注明「pr 顺延编号后重跑」）继续交付；不过才停下交人。重查 ≤3 轮。`GUARD` → 原话告知主人找名单里的维护者，本次不提交 |
 
 > 密钥检查只看两样：文件名（`.env` 系列、私钥、证书、凭据文件）与改动正文里真实凭据形态的长串；命中即停。
 > 团队检查的做法：先 `git fetch origin <主干>`（只取最新，⛔ 不合并、⛔ 不改本分支），再跑 `collide origin/<主干>`；它只看「本分支相对分叉点新增的编号 / 模块码 / 页码，主干上是否已被别人占用」和「规范文件、版本戳、`team.md` 是否被不在主干版名单维护者里的人改动」。没有 `team.md` 就不查名单，只查撞号。联网失败 → 告知主人原因，撞号检查跳过但在报告里明说「本次未对照最新主干」，⛔ 不静默。
@@ -53,6 +53,9 @@ disable-model-invocation: true
      ▼
  ⑤ 在主干上 ──► 先开功能分支；已在功能分支（含 plan-feature / plan-debug 切出的任务分支）──► 沿用，⛔ 不再另开
      ▼
+ ⑤′ 本机归档（零 LLM）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/tasks-plan.sh" archive`
+     把 tasks.md「完成」行整行搬 backup/retired/tasks.md（本机文件，不入提交）
+     ▼
  ⑥ 提交最后一批改动 ──► 推送功能分支（分支上之前的中间提交一并带上，多个提交进同一个合并请求）
      ▼
  ⑦ 建合并请求（见下表）；该分支已有合并请求 ──► 只推送，不重建
@@ -63,7 +66,7 @@ disable-model-invocation: true
       描述缺项 ► 写「待补」，建成草稿，⛔ 不问主人
       截图无法上传 ► 报告里列路径
  ⑧ status.md 坐标写「已交平台」+ milestone-log 一行 + 写已交付标记
-      （`echo "<分支名>" > .cc-code/docs/qa/artifacts/check/delivered`）
+      （`echo "<分支名>" > .cc-code/docs/check/artifacts/check/delivered`）
       → 一条报告收尾（合并请求链接 / 待补项）；失败也报告，主人回头处理
 ```
 

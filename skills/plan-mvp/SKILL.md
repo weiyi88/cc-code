@@ -88,7 +88,7 @@ Step6 派 architect（全新上下文）
      ↓
 Step7 问答循环（同 Step2，对象换成 architect）
       architect 交回「技术方案已通顺 + 待落盘摘要」才出循环
-      （摘要含：差异点表、选型与架构、阶段拆分与泳道（落 tasks.md，首阶段固定「视觉地基」）、§一.1 家族、§六 视觉检查基建）
+      （摘要含：差异点表、选型与架构、模块拆分与依赖（落 project.md §六.1 模块归属表）与任务行（落 tasks.md）、§一.1 家族、§六 视觉检查基建）
       ├─ architect 发现需求冲突 ──► 走「冲突回流」（见第二节）后继续
           （plan 模式写不了盘：pm / uiux 只交修订摘要，prd / ux 在批准二之后才落）
      ↓
@@ -98,13 +98,13 @@ Step8 ⭐ 退出规划模式，把摘要原样交主人批准【批准二：技�
 Step9 落盘（同一解锁窗口内按序，全部落完再回锁）
       ① 若有冲突回流产生的修订摘要 → 先续接 pm 落 prd、再续接 uiux 落 ux
       ② 再续接同一个 architect 落 project + tasks + data + api
-      （阶段拆分 + 并行泳道写进 tasks.md；首个阶段固定「视觉地基」；
+      （模块归属表写进 project.md §六.1，MVP 全量任务行写进 tasks.md；
         architect 落盘后自己跑 tasks-lint.sh，到 LINT=ok 才交回，小结附 LINT 行）
      ↓
 Step10 主控更新 status.md 坐标（含「风格：」行）→ 按有无前端分流提示
        有前端 → 提示走 /cc-code:plan-uiux（定风格；定完由它自动接 agent-mvp）
        无前端 → 直接调用 /cc-code:agent-mvp 自动开工（⛔ 不再停下等主人敲命令；入口检查不过它会自己拒跑；
-               运行中零提问，规格缺口挂起、结尾一次交人，规则见 `../cc-code/references/dev-qa-loop.md` §九）
+               运行中零提问，规格缺口挂起、结尾一次交人，规则见 `../cc-code/references/handoff.md` §九）
 ```
 
 > ⭐ **plan 模式下 agent 写不了文件**：落盘一律放在 ExitPlanMode 之后（Step4、Step9），规划模式内 agent 只问答不写盘。
@@ -154,7 +154,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | uiux 落盘 | 同上（读已落盘的 prd） | 落盘 `ux.md`（就地更新；无前端项目同步把 `design.md` §0 写「不适用（无前端）」），回报落盘清单与「采纳经验」一行 |
 | 首派 architect | `active/status.md`、`active/prd.md`、`active/ux.md`、`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`（三处经验索引，不存在则跳过）、代码索引与代码（⛔ 不读 `design.md`） | 下一个问题（一次一个）；发现需求冲突就交回冲突 |
 | 续接 architect | 同上 | 下一个问题；或「技术方案已通顺 + 待落盘摘要」 |
-| architect 落盘 | 同上 | 落盘 project.md、tasks.md、data.md、api.md（project.md 含 §一.1 家族、§六 视觉检查基建；tasks.md 含阶段 / 泳道 / 任务，首阶段固定「视觉地基」；采纳的跨项目经验写进 project.md §五 特殊约束；落盘后自己跑 tasks-lint.sh 到 LINT=ok 才交回），回报落盘清单、LINT 行与「采纳经验」一行 |
+| architect 落盘 | 同上 | 落盘 project.md、tasks.md、data.md、api.md（project.md 含 §一.1 家族、§六 视觉检查基建、§六.1 模块归属表；tasks.md 写 MVP 全量任务行，一张表：任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态；采纳的跨项目经验写进 project.md §五 特殊约束；落盘后自己跑 tasks-lint.sh 到 LINT=ok 才交回），回报落盘清单、LINT 行与「采纳经验」一行 |
 
 > 经验的读法、转写、「采纳经验」行格式与优先级单一出处 = `active/Agent.md` §四第 7 条，本命令不复述。architect 落盘完成后，主控后台派一次 curator 记采纳，原样转交 pm / uiux / architect 三份落盘小结里的采纳经验行（派发方式见 `Agent.md` §五「派 curator」）。
 
@@ -162,13 +162,13 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 
 ## 四、产物（谁写哪个文件见 `active/Agent.md` §二 / §三）
 
-本命令产出三批文件：pm 写 `prd.md`（含 §〇 需求摘要）；uiux 写 `ux.md`（§一 前端形态与页面清单、每页 ASCII 原型 / 组件清单 / 五态矩阵 / 可交互元素 / 断点布局 / 边界 Case、跨页流转）；architect 写 `project.md`（含 §一.1 前端组件库家族、§六 测试基建契约、§七 日志契约、§八 部署契约、§九 指向 tasks.md 的阶段指针）、`tasks.md`（阶段 / 泳道 / 任务，首个阶段固定「视觉地基」）、`data.md`、`api.md`。主控只写 `status.md`（坐标 / 卡点 / 下一步 / 「风格：」行，业务语言）。
+本命令产出三批文件：pm 写 `prd.md`（含 §〇 需求摘要）；uiux 写 `ux.md`（§一 前端形态与页面清单、每页 ASCII 原型 / 组件清单 / 五态矩阵 / 可交互元素 / 断点布局 / 边界 Case、跨页流转）；architect 写 `project.md`（含 §一.1 前端组件库家族、§六 测试基建契约、§六.1 模块归属表、§七 日志契约、§八 部署契约、§九 指向 tasks.md 的指针）、`tasks.md`（MVP 全量任务行，一张表：任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态）、`data.md`、`api.md`。主控只写 `status.md`（坐标 / 卡点 / 下一步 / 「风格：」行，业务语言）。
 
 > `design.md` 的视觉内容不在本命令落盘（仅无前端项目由 uiux 把 §0 状态行改写为「不适用（无前端）」）：`/cc-code:plan-uiux` 定风格时由 uiux 写视觉内容并按需锁定（状态四值与 `status.md`「风格：」五值的对应关系以 `templates/design.md` §0.2 为准）。
 > 判据：能脱离界面存在的 → `prd.md`；页面结构、布局与交互五态 → `ux.md`；换一套皮肤就会变的视觉数值与长相 → `design.md`（归 `plan-uiux`）。各文件的章节结构以 `templates/` 下同名模板为准，本命令不复述。
 > uiux ⛔ 不在 `ux.md` 写任何色值、字体、圆角、阴影、样式实现。
 > 角色权限（谁能读什么、写什么）唯一出处 = `active/Agent.md` §三，本命令不复述。
-> 阶段拆分与泳道并入 `tasks.md`，**不另建方案文件**；格式与铁律见 `templates/tasks.md`，泳道协议见 `skills/cc-code/references/parallel-lanes.md`。`agent-mvp` 是纯执行器，**不再细化任何规划产物**——缺什么本命令补齐。
+> 模块归属表并入 `project.md` §六.1、任务行并入 `tasks.md`，**不另建方案文件**；格式与铁律见 `templates/tasks.md`，模块协议见 `skills/cc-code/references/modules.md`。`agent-mvp` 是纯执行器，**不再细化任何规划产物**——缺什么本命令补齐。
 
 ---
 
@@ -216,7 +216,7 @@ pm 问答 ─┐                                   └─ uiux 写 design.md + �
 uiux 问答 ┴─► 主人批准【需求与原型】             │
 pm 落 prd、uiux 落 ux                          ▼
 architect 问答 ─► 主人批准【技术方案】        /cc-code:agent-mvp（纯执行）
-architect 落 project + tasks + data + api ──►  └─ dev 一次完整实现（视觉地基 → 编码）
+architect 落 project + tasks + data + api ──►  └─ dev 一次完整实现（「公共」任务 → 编码）
 ```
 
 > 功能迭代不走本命令，走 `plan-feature`（规划）→ `agent-feature`（执行）。无前端项目跳过 `plan-uiux`，直接 `agent-mvp`。

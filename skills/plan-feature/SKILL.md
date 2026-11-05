@@ -55,7 +55,7 @@ curator → references/（经验库）。任何阶段无例外：
 要改一律派对应写者 agent。
 ```
 
-> **视觉门两端同源**：本命令的批准条件 = 执行器的开工条件——按 `status.md`「风格：」行判（该行缺失时回退看 `design.md` §0）：「已定未实现」→ 先走 `agent-uiux`；「未锁」（无冷启动豁免）→ 本次涉及页面就停下先走 `plan-uiux`；「已锁」→ 放行；「纯后端」→ 放行并标视觉不适用。判据只在本命令 §三 与执行命令各写一次，⛔ 不各自另立。
+> **视觉门两端同源**：本命令的批准条件 = 执行器（agent-*）开工检查的同源判据——有前端项目 agent-* 开工时检查 `design.md`「已锁定」，按 `status.md`「风格：」行判（该行缺失时回退看 `design.md` §0）：「已定未实现」→ 先走 `agent-uiux`；「未锁」（无冷启动豁免）→ 本次涉及页面就停下先走 `plan-uiux`；「已锁」→ 放行；「纯后端」→ 放行并标视觉不适用。判据只在本命令 §三 与执行命令各写一次，⛔ 不各自另立。
 
 ---
 
@@ -127,12 +127,13 @@ Step8 ⭐ 退出规划模式，摘要原样交主人批准【批准二：技术�
 Step9 落盘（同一解锁窗口内按序）：
   │     若有冲突回流产生的修订摘要 → 先续接 pm 落 prd、再续接 uiux 落 ux
   │     再续接 architect 落盘：project / tasks / data / api
-  │     （tasks.md 写本 F 号的泳道行 + 任务行；落盘后 architect 自己跑
-  │       tasks-lint.sh，到 LINT=ok 才交回，小结附 LINT 行）
+  │     （project.md §六.1 模块归属表按新增 / 受影响模块就地改写；
+  │       tasks.md 只写本 F-n 的任务行——pr 时脚本归档「完成」行，architect 不清旧行；
+  │       落盘后 architect 自己跑 tasks-lint.sh，到 LINT=ok 才交回，小结附 LINT 行）
   │
 Step10 主控更新 status.md（下一步 = 「F-n 已规划未开发」，agent-feature 只认这一态）
   │      → 直接调用 /cc-code:agent-feature 自动开工（⛔ 不再停下等主人敲命令；入口检查不过它会自己拒跑；
-  │        运行中零提问，规格缺口挂起、结尾一次交人，规则见 `../cc-code/references/dev-qa-loop.md` §九）
+  │        运行中零提问，规格缺口挂起、结尾一次交人，规则见 `../cc-code/references/handoff.md` §九）
   │      结尾交人报告里 agent-feature 会附「当前分支 + 下一步建议」（检测 → 提交审查 → 上线）
 ```
 
@@ -205,7 +206,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | 体检项 | 判据 | 命中时的动作 |
 | --- | --- | --- |
 | 目录形态 | `active/` 下 prd / ux / project / data / api / status 齐备 | 缺项 → ⛔ 停手（见下） |
-| 宪法版本 | 项目 `active/Agent.md` 不再有「当前激活角色」字段，且角色条目齐全（pm / architect / dev / qa / uiux / curator） | 仍是旧版 → ⚠️ **只提醒主人自己跑 `/cc-code:init`**，不阻断，本次按插件规范推进；⛔ 主控不得代跑 init、不得为补救体检结果改任何 active 文件（`status.md` 仍只在 Step4 / Step10 按本命令写坐标） |
+| 宪法版本 | 项目 `active/Agent.md` 不再有「当前激活角色」字段，且角色条目齐全（pm / architect / dev / checker / uiux / curator） | 仍是旧版 → ⚠️ **只提醒主人自己跑 `/cc-code:init`**，不阻断，本次按插件规范推进；⛔ 主控不得代跑 init、不得为补救体检结果改任何 active 文件（`status.md` 仍只在 Step4 / Step10 按本命令写坐标） |
 | 风格门 | 有前端（`active/ux.md` §一 有任一非「无前端」的端）且 `status.md`「风格：」≠ **已锁** | ⚠️ 只提醒不阻断（与执行器开工视觉门同源，status 优先）：本次需求涉及页面 → 按状态补门——`未锁` → 跑 `/cc-code:plan-uiux`；`已定未实现` → 跑 `/cc-code:agent-uiux`；`已锁` → 不提醒；纯后端需求 → 放行并标「视觉：不适用（纯后端）」。`status.md` 该行缺失 → 回退看 `active/design.md` §0；老项目无 `design.md` → 首次开工可走一次性冷启动豁免（由执行器发放、只用一次），建议先跑 `plan-uiux` 补锁 |
 
 > 风格门只看 `status.md`「风格：」行（该行缺失时才回退看 `design.md` §0），⛔ 主控不读 `design.md` 内容、不判审美；「本次是否涉及页面」由 uiux 在 Step2.5 判（见第四节）。
@@ -318,8 +319,8 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | **L1** | `active/prd.md` | pm | 模块规则（改写对应模块小节）· 验收断言 A 序列续编进 §1.5 主表 · 业务状态机 | 页面结构、ASCII 原型、色值字体、字段类型、接口参数、**增量章节** |
 | **L2** | `active/ux.md` | **uiux** | 页面结构（新页追加在页章末尾）· ASCII 布局原型 · 可交互元素 testid · 交互五态矩阵 U 序列续编 · 断点布局 · 跨页流转（只留**目标态**） | 业务规则、字段类型、**色值 / 字体 / 圆角 / 阴影 / 样式实现**、**增量章节** |
 | **L2** | `active/design.md` | **uiux** | 仅**免门档**：§十 页面构图就地补，并登记进本次改动范围 | ⛔ 锁后任何视觉数值 / 组件 / 母题（→ 回 `plan-uiux` 模式二）；**增量章节** |
-| **L3** | `active/project.md` | architect | 架构决策 · 技术选型 · 目录 · §一.1 家族 · §六 视觉检查基建 | 需求、线框、视觉审美值、**增量章节** |
-| **L3** | `active/tasks.md` | architect | 本 F 号的泳道行 + 任务行（F 号行同批清掉已交付的旧行，任务行搬 `backup/retired/tasks.md`；拆得出互不相干的泳道才写本 F 号的行，拆不开不拆——单泳道也要有任务行） | 需求、线框、视觉审美值、任务进度（进度归 `status.md`）、**增量章节** |
+| **L3** | `active/project.md` | architect | 架构决策 · 技术选型 · 目录 · §一.1 家族 · §六 视觉检查基建 · §六.1 模块归属表（模块码 / 只准写 / 依赖，按新增或受影响模块就地改写） | 需求、线框、视觉审美值、**增量章节** |
+| **L3** | `active/tasks.md` | architect | 本 F-n 的任务行（任务号 `T-<模块码>-<序>`，模块列只准写 prd 模块码或「公共」；pr 时脚本把「完成」行搬 `backup/retired/tasks.md`，architect 不手搬旧行；拆不出多模块就不拆——单模块也要有任务行） | 需求、线框、视觉审美值、任务状态（状态列由脚本改）、**增量章节** |
 | **L3** | `active/data.md` | architect | 数据契约（改写该 interface / 该表小节） | 需求、线框、**增量章节** |
 | **L3** | `active/api.md` | architect | method / path / 入参 / 出参 / 错误码（改写该 path 小节） | 需求、线框、验收断言、**增量章节** |
 | L0 | `active/status.md` | 主控 | 坐标 + 下一步（**点名 F-n + 新断言号**；pm 落盘后写「需求已落盘，技术待规划」，architect 落盘后才改「已规划未开发」，agent-feature 的增量定位只认后者）·「风格：」行仅在出现未锁 / 无前端时按现状写 | 里程碑（落 `backup/milestone-log.md`，agent-feature 完成后才写） |
@@ -360,7 +361,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | uiux 落盘 | 同上 | 落盘 ux.md（就地改写、新页追加在页章末尾；U 序列续编）；免门档同步补 design.md §十 构图；追加 change-log，回报落盘清单、档位（免门档 / 不适用）与「采纳经验」一行 |
 | 首派 architect | `active/status.md`、`active/prd.md`、`active/ux.md`、`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`（三处经验索引，不存在则跳过）、代码索引与代码（⛔ 不读 `design.md`） | 每个需求点的代码现状、爆炸半径、目录对账、测试影响；契约漂移与契约冲突一次一条交回；需求写不通就交回业务语言冲突；通顺后交回待落盘摘要（差异表技术列 + 技术方案要点） |
 | 续接 architect | 同上 | 下一个问题 / 冲突；或「技术方案已通顺 + 待落盘摘要」 |
-| architect 落盘 | 同上 | 落盘 project.md、tasks.md、data.md、api.md（就地改写；tasks.md 写本 F 号泳道行 + 任务行、同批清掉已交付 F 号旧行，任务行搬 backup/retired/tasks.md；采纳的跨项目经验写进 project.md §五 特殊约束；追加 change-log；落盘后自己跑 tasks-lint.sh 到 LINT=ok 才交回），回报落盘清单、LINT 行与「采纳经验」一行 |
+| architect 落盘 | 同上 | 落盘 project.md、tasks.md、data.md、api.md（就地改写；project.md §六.1 模块归属表按新增 / 受影响模块就地改写；tasks.md 只写本 F-n 的任务行，一张表：任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态——pr 时脚本归档「完成」行，architect 不清旧行；采纳的跨项目经验写进 project.md §五 特殊约束；追加 change-log；落盘后自己跑 tasks-lint.sh 到 LINT=ok 才交回），回报落盘清单、LINT 行与「采纳经验」一行 |
 
 > 经验的读法、转写、「采纳经验」行格式与优先级单一出处 = `active/Agent.md` §四第 7 条，本命令不复述。architect 落盘完成后，主控后台派一次 curator 记采纳，原样转交 pm / uiux / architect 三份落盘小结里的采纳经验行（派发方式见 `Agent.md` §五「派 curator」）。
 

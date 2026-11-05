@@ -28,7 +28,7 @@ PLUGIN_VERSION="${PLUGIN_VERSION:-unknown}"
 
 # 规范 9 文件（L0~L4），升级清点的分母；design.md 是 L2 视觉半边（1.11.0 起，唯一写者 uiux）。
 # bugs.md 为 debug 链施工便签（0.13.0 起，新建与升级都补建，但不计入「规范位缺失」分母 —— 常态为空，缺了无碍主流程）
-# tasks.md 为阶段 / 泳道 / 任务清单（1.18.0 起，architect 唯一写者；新建与升级都补建，同样不计入分母 —— 缺了执行器单线程照跑）
+# tasks.md 为阶段 / 模块 / 任务清单（1.18.0 起，architect 唯一写者；新建与升级都补建，同样不计入分母 —— 缺了执行器单线程照跑）
 CANON="Agent.md status.md prd.md ux.md design.md project.md data.md api.md gates.md"
 
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
@@ -68,14 +68,14 @@ ensure_bugs() {
 }
 
 # ══════════════════════════════════════════════════════════════════════════
-# tasks.md 补建（1.18.0 新增）—— 阶段 / 泳道 / 任务清单（接管 project.md §九）。
+# tasks.md 补建（1.18.0 新增；1.23.0 起为单一任务表 + 本机文件，不入 git）。
 # 只补建缺失，绝无脑覆盖（里面可能已有 architect 写好的真实拆分）。
-# 旧项目 project.md §九 里的真实内容迁入 tasks.md 属理解力活，由 architect 完成（见 skills/init/SKILL.md D4.1），脚本不碰。
+# 旧表（阶段 / 泳道分层）迁成 1.23.0 单一任务表属理解力活，由 skills/init/SKILL.md 派 architect 完成，脚本不碰已存在的 tasks.md。
 # ══════════════════════════════════════════════════════════════════════════
 ensure_tasks() {
   if [ ! -f "$TARGET/active/tasks.md" ]; then
     [ -f "$TEMPLATES/tasks.md" ] && cp "$TEMPLATES/tasks.md" "$TARGET/active/tasks.md" && \
-      log "已补建 active/tasks.md（1.18.0 阶段 / 泳道 / 任务清单）"
+      log "已补建 active/tasks.md（1.18.0 阶段 / 模块 / 任务清单）"
   fi
 }
 
@@ -486,11 +486,11 @@ update_gitignore() {
   fi
   # 1.11.0：只忽略临时产物子目录；设计目录与视觉基线必须入库。
   # ⛔ 不许用 *.png / screenshots/ 这类全局通配 ignore 截图 —— 基线会一起消失。
-  if ! grep -qF '.cc-code/docs/qa/artifacts/' "$GI"; then
+  if ! grep -qF '.cc-code/docs/check/artifacts/' "$GI"; then
     {
       echo ""
       echo "# cc-code 临时产物（只忽略临时子目录，⛔ 不许用 *.png / screenshots/ 全局通配）"
-      echo ".cc-code/docs/qa/artifacts/"
+      echo ".cc-code/docs/check/artifacts/"
       echo "coverage/"
       echo "test-results/"
       echo ""
@@ -510,6 +510,7 @@ update_gitignore() {
     log "已追加 .codegraph/ 到 .gitignore（本机索引库不入库）"
   fi
   # 1.19.0：status.md / gates.md 是本机进度（每次执行 / 检测都整行改写），多人各持分支时合并必冲突 → 不入库。
+  # 1.23.0：tasks.md（单一任务表，各人进度各不冲突）与 bugs.md（工单便签）同为本机文件，一并追加。
   # 已被 git 跟踪的旧项目：只从索引摘掉（git rm --cached），文件本身一个字不动；摘除结果留给下一次提交带走。
   if ! grep -qF '.cc-code/active/status.md' "$GI"; then
     {
@@ -517,12 +518,24 @@ update_gitignore() {
       echo "# cc-code 本机进度（每人各自的坐标与检测明细），不入库，避免多人合并冲突"
       echo ".cc-code/active/status.md"
       echo ".cc-code/active/gates.md"
+      echo ".cc-code/active/tasks.md"
+      echo ".cc-code/active/bugs.md"
     } >> "$GI"
-    log "已追加 status.md / gates.md 到 .gitignore（1.19.0 起为本机文件）"
+    log "已追加 status.md / gates.md / tasks.md / bugs.md 到 .gitignore（本机文件）"
+  fi
+  # 老项目的 .gitignore 已写过上面段落（守卫不重跑），这里按行幂等补齐 1.23.0 新增的两个本机文件
+  if ! grep -qF '.cc-code/active/tasks.md' "$GI" || ! grep -qF '.cc-code/active/bugs.md' "$GI"; then
+    {
+      echo ""
+      echo "# cc-code 本机任务与工单（1.23.0 起为各人本机文件，不入库，避免多人合并冲突）"
+      grep -qF '.cc-code/active/tasks.md' "$GI" || echo ".cc-code/active/tasks.md"
+      grep -qF '.cc-code/active/bugs.md' "$GI" || echo ".cc-code/active/bugs.md"
+    } >> "$GI"
+    log "已追加 tasks.md / bugs.md 到 .gitignore（1.23.0 起为本机文件）"
   fi
   if git -C "$PROJECT_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     local f
-    for f in status.md gates.md; do
+    for f in status.md gates.md tasks.md bugs.md; do
       if git -C "$PROJECT_ROOT" ls-files --error-unmatch ".cc-code/active/$f" >/dev/null 2>&1; then
         git -C "$PROJECT_ROOT" rm --cached -q ".cc-code/active/$f" 2>/dev/null && \
           log "已把 active/${f} 从 git 索引摘除（文件保留在本机；下一次提交会带走这次摘除）"
@@ -829,7 +842,7 @@ case "$SUBCMD" in
     log "已分发 codex 护栏:"
     log "  AGENTS.md → CLAUDE.md 软链（宪法双端同源）"
     log "  .codex/hooks.json + hooks/gate.sh（plan-lock 写盘拦截）"
-    log "  .codex/agents/*.toml（pm/architect/dev/qa/uiux/curator 角色沙箱）"
+    log "  .codex/agents/*.toml（pm/architect/dev/checker/uiux/curator 角色沙箱）"
     log "  命令闸门 skills/*/agents/openai.yaml（16 个命令，含新命令 agent-uiux）随插件分发，本命令只落角色沙箱与 hooks"
     warn "codex 首次运行会对 gate.sh 要求信任审查 —— /hooks 里 trust 一次即生效。"
     warn "plan 模式用法: touch .cc-code/.runtime/plan-lock 开启; 出关向主人确认后 rm。"
@@ -896,7 +909,7 @@ if [ -f "$TARGET/active/Agent.md" ]; then
   warn "══════════ 脚手架侧完成，以下是 AI 的活 ══════════"
   warn "主控必须按 /cc-code:init 第 2C 步「升级迁移协议」继续（主控只派不写）："
   warn "  已完成    Agent.md / CLAUDE.md / AGENTS.md 已机械覆盖为插件新版（旧版在 D1 快照 spec/），脚本不改任何角色文件内容"
-  warn "  D3 迁移   读 backup/$YM/upgrade_audit.md，按文件派写者 agent（prd→pm；ux/design→uiux；project/data/api→architect；gates/bugs→qa 检测员），顺序 pm→uiux→architect→qa；status 主控自己写"
+  warn "  D3 迁移   读 backup/$YM/upgrade_audit.md，按文件派写者 agent（prd→pm；ux/design→uiux；project/data/api→architect；gates/bugs→checker 检测员），顺序 pm→uiux→architect→checker；status 主控自己写"
   warn "  D4 补层   同上，各写者按 templates/ 骨架补齐自己的文件；design.md 归 uiux（⛔ 脚本不机械覆盖角色文件）"
   if ! has_frontend; then
     warn "  机械探测   本项目无前端 → design.md 只建骨架并标「不适用（无前端）」，⛔ 不派 uiux 做视觉迁移"
@@ -910,7 +923,7 @@ if [ -f "$TARGET/active/Agent.md" ]; then
 fi
 
 log "在 $PROJECT_ROOT 创建 .cc-code/ 目录树..."
-mkdir -p "$TARGET/active" "$TARGET/backup" "$TARGET/backup/retired" "$TARGET/docs/qa" \
+mkdir -p "$TARGET/active" "$TARGET/backup" "$TARGET/backup/retired" "$TARGET/docs/check" \
          "$TARGET/images" "$TARGET/scripts" "$TARGET/references" "$TARGET/test" \
          "$TARGET/design"
 
@@ -925,7 +938,7 @@ cp "$TEMPLATES/data.md"       "$TARGET/active/data.md"       # L3 实现
 cp "$TEMPLATES/api.md"        "$TARGET/active/api.md"        # L3 实现
 cp "$TEMPLATES/gates.md"      "$TARGET/active/gates.md"      # L4 验收
 cp "$TEMPLATES/bugs.md"       "$TARGET/active/bugs.md"       # debug 链施工便签（B-n）
-cp "$TEMPLATES/tasks.md"      "$TARGET/active/tasks.md"      # L3 实现：阶段 / 泳道 / 任务清单（architect 写）
+cp "$TEMPLATES/tasks.md"      "$TARGET/active/tasks.md"      # L3 实现：阶段 / 模块 / 任务清单（architect 写）
 
 # references 索引（经验资料库，按需读取）+ 使用手册
 refresh_handbook
@@ -937,7 +950,7 @@ mkdir -p "$TARGET/backup/$(date +%Y-%m)"
 #   - 旧项目：先备份 legacy → backup/YYYY-MM/CLAUDE.md.legacy，再覆盖
 #   - 新项目：直接生成
 #   注：旧 CLAUDE.md 的内容分拆（理解力活）：主控在 /cc-code:init 内只做原文分拣，
-#       再按 pm → uiux → architect → qa 顺序派各文件写者落盘（主控不写角色文件）。
+#       再按 pm → uiux → architect → checker 顺序派各文件写者落盘（主控不写角色文件）。
 LEGACY_CLAUDE="$PROJECT_ROOT/CLAUDE.md"
 YM="$(date +%Y-%m)"
 if [ -f "$LEGACY_CLAUDE" ]; then
@@ -959,7 +972,7 @@ stamp_version   # ⭐新建即盖戳，否则下次 init 会误判为待升级
 
 log "脚手架完成："
 log "  active/   L0 Agent status │ L1 prd │ L2 ux design │ L3 project data api │ L4 gates"
-log "  docs/qa/artifacts/check/  check-fix 的机器产物（范围 / 断言 / 工单计数 / 状态）"
+log "  docs/check/artifacts/check/  check-fix 的机器产物（范围 / 断言 / 工单计数 / 状态）"
 log "  test/     ⭐测试代码（源码，必须入库；affected 精准回归的索引基础）"
 log "  test/check/            检测脚本与复现脚本（检测员写，必须入库，deploy 主干重跑的数据基础）"
 log "  design/     方向卡与风格样板板（uiux 写，不是项目代码，必须入库）"

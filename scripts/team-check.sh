@@ -116,7 +116,7 @@ case "$SUB" in
     if git show-ref --verify --quiet "refs/heads/$NEWNAME" || git show-ref --verify --quiet "refs/remotes/origin/$NEWNAME"; then
       NEWNAME="$NEWNAME-2"
     fi
-    DIRTY="$(git status --porcelain 2>/dev/null | grep -vE '^\?\? \.codegraph/' | grep -vE '\.cc-code/docs/qa/artifacts/check/delivered$' | head -1 || true)"
+    DIRTY="$(git status --porcelain 2>/dev/null | grep -vE '^\?\? \.codegraph/' | grep -vE '\.cc-code/docs/check/artifacts/check/delivered$' | head -1 || true)"
 
     if [ "$CUR" = "HEAD" ]; then
       echo "ACTION=stop"; echo "BRANCH="; echo "REASON=当前是游离状态（不在任何分支上），先切回一条分支"; echo "COMMIT_PREV=no"
@@ -144,7 +144,7 @@ case "$SUB" in
     fi
 
     # 已交付标记（1.21.0）：pr 交付成功后写入；本分支已建合并请求 → 回主干切新分支，⛔ 不把新任务塞进已交付的 PR
-    DELIVERED="$(sed -n '1p' "$CC/docs/qa/artifacts/check/delivered" 2>/dev/null || true)"
+    DELIVERED="$(sed -n '1p' "$CC/docs/check/artifacts/check/delivered" 2>/dev/null || true)"
     if [ "$CUR" = "$DELIVERED" ]; then
       if [ -n "$DIRTY" ]; then
         echo "ACTION=stop"; echo "BRANCH="; echo "REASON=本分支已交付（合并请求已建），但工作区又有未提交改动——先说明来意：改上一个交付，还是新任务？新任务请先回主干"; echo "COMMIT_PREV=no"
@@ -229,7 +229,8 @@ case "$SUB" in
       fi
     done < "$TMP/mine.pcodes"
 
-    for F in .cc-code/active/prd.md .cc-code/active/ux.md .cc-code/active/tasks.md; do
+    # 1.23.0 起 tasks.md 为各人本机文件（不入 git），T 号撞号检查随之移除；A / U 检查保留
+    for F in .cc-code/active/prd.md .cc-code/active/ux.md; do
       ids_of "$BASE" "$F" | grep -E '^(A-|T-|U-)' > "$TMP/b.ids" || true
       ids_of "$MB"   "$F" | grep -E '^(A-|T-|U-)' > "$TMP/m.ids" || true
       ids_of HEAD    "$F" | grep -E '^(A-|T-|U-)' > "$TMP/h.ids" || true

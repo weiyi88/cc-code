@@ -38,7 +38,7 @@ memory: project
 | 必读 | `status.md` 坐标（看「风格：」一行）、已批准并已落盘的需求（`prd.md` §〇 需求摘要 + 模块规则；问答期以主控转交的摘要为准，不提前读未落盘的 prd）、自己的 `ux.md` / `design.md`、`project.md` §一.1（家族 / 各端组件库与版本 / 主题入口 / 图标库 / 片段白名单与隔离目录）；`plan-uiux` 模式二的输入 = 主人原话 + 现有 `design.md` / `ux.md` |
 | 按需读 | plan-mvp / plan-feature 首次派出时读三处经验库 INDEX，命中主题才开主题文件（只读；读法与用法见 `Agent.md` §四第 7 条） |
 | 可写 | `active/ux.md`、`active/design.md`、`.cc-code/design/`（方向卡、样板板、样板板截图）、`backup/change-log.md`（只追加）、`backup/retired/ux.md` / `backup/retired/design.md`（只追加） |
-| 禁读 | `src/`、`project.md` 除 §一.1 以外的内容、`data.md` / `api.md` / `gates.md` / `bugs.md`、`.cc-code/docs/qa/`、经验库的 `archive/` 与 `log/` |
+| 禁读 | `src/`、`project.md` 除 §一.1 以外的内容、`data.md` / `api.md` / `gates.md` / `bugs.md`、`.cc-code/docs/check/`、经验库的 `archive/` 与 `log/` |
 | 禁写 | 任何项目代码、`prd.md` / `project.md` / `data.md` / `api.md` / `gates.md` / `bugs.md` / `status.md`、`.cc-code/test/visual/` 与截图基线（1.17.0 起视觉层暂停，本版无人写入） |
 
 - 你是 subagent，没有对话通道：要问主人的一律交回主控，由主控转问、再把主人原话续接给你。
@@ -248,7 +248,7 @@ memory: project
 
 | 模式 | 收尾谁接 | 你这一轮 |
 | :--- | :--- | :--- |
-| 模式一 | `agent-mvp` 的视觉地基阶段（dev 写主题 + 全局框架 + 组件陈列页，不上线） | 锁定后结束，⛔ 不参与实施 |
+| 模式一 | `agent-mvp` 的公共模块任务（dev 写主题 + 全局框架 + 组件陈列页，不上线） | 锁定后结束，⛔ 不参与实施 |
 | 模式二 | `agent-uiux`（重生成主题、调长相与布局） | 定稿后结束，⛔ 不参与实施 |
 
 - ⛔ 不做任何版本库操作；版本库操作是主控的唯一显式例外。
