@@ -91,8 +91,6 @@ const REDUCE_SCHEMA = {
       },
     },
     suspended: { type: 'array', items: { type: 'string' } },
-    suspects: { type: 'array', items: { type: 'string' } },
-    extras: { type: 'array', items: { type: 'string' } },
     unverified: { type: 'array', items: { type: 'string' } },
     gatesUpdated: { type: 'boolean' },
   },
@@ -132,16 +130,16 @@ function detectPrompt(s, recheck) {
 你是 qa（检测员）。片：${s.name}。${head}
 ${planTxt}
 读：断言 ${ids || '（空）'} 的原文请自己去 ${ACTIVE}/prd.md、ux.md、api.md、data.md 读（本次规格新增 / 改写断言清单：${ASSERTIONS}）；工单：${BUGS_TXT}；改动清单 ${CHANGED}（只看本片文件：${(s.files || []).join('、') || '（未归属，读全表）'}）；依赖面清单 ${DEPS}（只作稳定性读材料）；硬证据：${EVIDENCE}。
-做：检测脚本落 ${ROOT}/test/check/${s.slug}/，每片一个入口 run.sh（退出码 0 = 全过；非 0 时每行打印失败的断言号和一句原因），生成项目代码零注释；接口真请求；前端浏览器真点击，核对 ux.md 的 testid 与五态；结论只认脚本结果，读代码才判出的标「疑似」；代码里有、规格没有的记「多做」。
+做：检测脚本落 ${ROOT}/test/check/${s.slug}/，每片一个入口 run.sh（退出码 0 = 全过；非 0 时每行打印失败的断言号和一句原因），生成项目代码零注释；接口真请求；前端浏览器真点击，核对 ux.md 的 testid 与五态；结论只认脚本结果，只判断言原文写了的内容（⛔ 加码、⛔ 代码印象出判词）。
 ${BROWSER_RULE}
-判定词只用：通过 / 不符合（kind：没做·做一半·做反）/ 挂起 / 疑似 / 多做 / 未验证。⛔ 不改业务代码、不改规格、不写 gates.md（汇总者才写）。`
+判定词只用：通过 / 不符合（kind：没做·做一半·做反）/ 挂起 / 未验证。⛔ 不改业务代码、不改规格、不写 gates.md（汇总者才写）。`
 }
 
 function reducePrompt(reports, note) {
   return `${COMMON}
 你是 qa（检测员），模式：汇总。${note}
 把下面各片报告原样汇总，就地更新 ${ACTIVE}/gates.md（本次检测明细，结构见 $CLAUDE_PLUGIN_ROOT/templates/gates.md；只留最新态，保留「连续 / 回归」「根因类别」两列）。
-统计：total（本次范围断言总数）、failed（不符合项逐条，带 shard / kind / expected / actual / evidence / repro / files）、suspended、suspects、extras、unverified。
+统计：total（本次范围断言总数）、failed（不符合项逐条，带 shard / kind / expected / actual / evidence / repro / files）、suspended、unverified。
 你是本次最后一个用浏览器的角色：全部写完后关闭浏览器实例（规则同 parallel-lanes.md §九），实例不存在则跳过。
 各片报告（JSON）：
 ${JSON.stringify(reports)}`
@@ -153,7 +151,7 @@ function fixPrompt(s) {
 输入：下面是检测员交来的「不符合清单」（原样），断言原文请自己去 ${ACTIVE}/prd.md、ux.md、api.md、data.md 读，尺子只认它们。
 ${JSON.stringify(s.failures || [])}
 ${s.plan && s.plan.length ? `诊断结论（原因 / 方案，原样，按方案修）：${JSON.stringify(s.plan)}` : ''}
-只准写：${(s.owned || s.files || []).join('、') || '读 tasks.md 本片泳道的「只准写」'}；超出范围的改动不要做，写进完成报告「越界需求」。
+只准写：${(s.owned || s.files || []).join('、') || '读 tasks.md 本片泳道的「只准写」'}；超出范围的改动不要做；确需改动才能修好的，写进完成报告「挂起」段（归 architect 调泳道）。
 ⛔ 只改代码，不改断言 / 规格 / 检测脚本；⛔ 不读 gates.md；⛔ 不测不自检（复判由检测员做）；规格矛盾或缺口 → 挂起该条，写进 suspended（一句业务语言问题 + 推荐答案）。
 完成报告：文件清单 + 已处理的断言号 + 挂起。`
 }
