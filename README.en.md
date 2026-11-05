@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.19.0** ｜ English ｜ [简体中文](./README.md)
+> Version: **1.20.0** ｜ English ｜ [简体中文](./README.md)
 
 > A minimalist development workflow system — puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
 > Constitutional principle: **own the result, not the process** (whether the result meets the requirements is the only yardstick).
@@ -217,6 +217,8 @@ Details: `skills/cc-code/references/parallel-lanes.md` (single source).
 ```
 
 **1.15.0:** zero comments in generated code. The technical constitution (`project.md` §2) gains rule 6: code explains itself, intent is carried by naming and structure. Source and test code may not contain comments, commented-out code, `TODO` markers, redundant branches or dead code — only the shortest, most accurate implementation of the requirement. Tool-read directives (shebang, lint / type-check / compiler directives) do not count as comments. dev checks every touched file once before delivery and strips any hit.
+
+**1.20.0:** planning completeness — "clear enough" in plan-mvp / plan-feature now has one definition (`Agent.md` §4 item 10): every section pm / uiux / architect own that this change touches must carry a concrete conclusion. The yardstick is what the system already holds — project type (`prd.md` §0 + `project.md` §1), feature modules (`prd.md` §1 module list) and experience (the project / personal / team INDEX). Each section is concluded in four steps, stopping at the first hit: the owner already said it → write it; an experience entry matches → follow its constraint (experience beats the common default); a common default exists → use it without asking and list it under "I chose this for you — say if you want it changed"; only what is specific to the owner's need and has no default is asked, one question at a time. pm and uiux may now read the three experience INDEX files (read-only) and report an "adopted experience" line like architect. No new script, no new file. Not synced to Codex in this release. Skills 19, agents 6 unchanged.
 
 **1.19.0:** team collaboration — several people each hold one task branch in parallel: isolate by card, converge by project, record people by git. Before writing to disk, `plan-feature` / `plan-debug` update the local trunk and cut a task branch `author/type/topic-yymmdd` (e.g. `rongyeliu/feature/order-filter-261103`; the card IS the branch, no card file). If the previous task is not delivered yet it does not cut — the same branch continues and several commits go into one `pr`. `status.md` and `gates.md` become local files outside git, ending multi-person merge conflicts. Assertion / task / page numbers carry a module code (`A-LG-3`, `T-LG-1`, `U-LG.1.e`); existing numbers stay as they are; a collision only bumps what THIS branch added, and the start of `pr` checks it against the latest trunk with the zero-LLM script `scripts/team-check.sh`. New roster `.cc-code/team.md` (maintainer / design owner / release owner, git emails; absent = no guard). `init` is upgrade-only: if the project version stamp is newer than the local plugin it refuses and touches nothing. New `/cc-code:version` compares plugin / project / online versions. Execution hand-off reports gain a "current branch + suggested next step" section. Not synced to Codex in this release. Skills 18 → 19, agents 6 unchanged. See "Team Collaboration" below.
 
@@ -603,7 +605,7 @@ $cc-code:plan-mvp fires
 - Claude's `allowed-tools` allowlist has no Codex equivalent; role sandboxes (`sandbox_mode`) carry the main permission boundary.
 - Claude tool names like `EnterPlanMode` mentioned in skill bodies are ignored by Codex — write safety is backstopped by the guard above; flow safety relies on following the sequence.
 - The 19 skill descriptions may be auto-shortened by Codex's context budget (slightly weaker implicit triggering; explicit `$` invocation is unaffected). The new `pr` command's explicit gate is produced by the generation chain, and `verify-codex.sh` checks gate coverage for every command.
-- `check-fix` (added in 1.17.0), the inspector refit, the 1.18.0 task list (tasks.md) / scripted scheduling / Workflow lane concurrency, and the 1.19.0 team collaboration (task branches, `team.md`, `version`) are not synced to Codex in this release.
+- `check-fix` (added in 1.17.0), the inspector refit, the 1.18.0 task list (tasks.md) / scripted scheduling / Workflow lane concurrency, the 1.19.0 team collaboration (task branches, `team.md`, `version`) and the 1.20.0 planning completeness (the "clear enough" definition, pm / uiux reading the experience INDEX) are not synced to Codex in this release.
 
 ## Optional Enhancement: codegraph
 
@@ -792,7 +794,7 @@ Experience libraries are maintained by the **curator** agent, automatically and 
 | **qa (inspector)** | In the check-fix fix loop, marks consecutive / regression and the root-cause category on A/U assertion rows in `gates.md` (the two columns curator relies on); never files lessons itself |
 | **Orchestrator** | Only dispatches and forwards reports verbatim; never writes a library |
 | **architect / dev** | Read experience as reference questions; the completion report must carry one "adopted experience" line |
-| **pm / uiux** | Read no experience library |
+| **pm / uiux** | During planning, read the three INDEX files only; matched constraints become conclusions in their own sections; the landing summary carries one "adopted experience" line |
 
 ```
  Stage / increment completes
@@ -881,11 +883,12 @@ Entry files are only appended to - never overwritten or deleted - by appending a
 
 | Who | When | Reads |
 | --- | --- | --- |
+| pm / uiux | First dispatch in plan-mvp / plan-feature | The project / personal / team INDEX (read-only), opening a topic only when it matches the project type or a module in scope; matched constraints become conclusions in the corresponding `prd` / `ux` sections |
 | architect | First dispatch at step 6 of plan-mvp / plan-feature; when plan-debug routes a contract error to it | The project / personal / team INDEX (skipped if absent), opens a topic only on a hit. Project level feeds the design directly; personal / team level is written into `project.md` §5 special constraints when the plan lands |
 | dev | When the executor's dispatch explicitly lists it | Project `references/INDEX.md` + `project.md` (including cross-project experience transcribed by architect) |
-| pm / uiux | — | No experience library |
+| qa | — | No experience library |
 
-Both architect's and dev's completion reports must carry one line "adopted experience: <entry title> / none / not applicable: <entry title>"; the orchestrator asks dev to supplement if it is missing and forwards these lines verbatim to curator (dispatched when a stage or increment completes; after an architect lands a plan in plan-*, a separate adoption-only background curator run); adoptions are logged, "not applicable" is archived immediately.
+The landing summaries of pm / uiux / architect and dev's completion report must each carry one line "adopted experience: <entry title> / none / not applicable: <entry title>"; the orchestrator asks for it if it is missing and forwards these lines verbatim to curator (dispatched when a stage or increment completes; after an architect lands a plan in plan-*, a separate adoption-only background curator run); adoptions are logged, "not applicable" is archived immediately.
 
 Priority: active files > project > personal > team; conflicts between experiences are reported on that line, never auto-resolved; experience is a reference question, never the acceptance yardstick.
 
