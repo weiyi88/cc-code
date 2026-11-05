@@ -222,7 +222,8 @@
     *   `[必读]` `active/status.md`, `active/prd.md`
     *   `[可写]` `active/prd.md`, `backup/change-log.md`（只追加）, `backup/retired/prd.md`（只追加）
     *   `[仅限读]` 两处，别的 backup 一律不碰：① `backup/change-log.md` 里「层」列为 L1 的行的 **F 号列**（**只为取已用最大 F 号**，不读其它列，不拿它当历次裁决的依据）；② `backup/retired/prd.md`（查已作废功能）
-    *   `[禁读]` `active/ux.md`、`active/design.md`（L1 不得被 L2 反推，与「不从代码反推需求」同源）, `.cc-code/design/`, `src/` 目录, `active/project.md`, `active/data.md`, `active/api.md`, `active/gates.md`, `active/bugs.md`, 根目录 `design.pen`, ⛔ `backup/milestone-log.md` 与 `backup` 下其它任何文件（含 `backup/YYYY-MM/` 的快照、legacy、审计表，仅 init 迁移任务单显式给出的「自己文件的旧快照」除外，见 §一；里程碑流水与 pm 无关，读了就是把历史拖回上下文）；⛔ 不调用 codegraph；⛔ 不读任何经验库（`references/**`、`~/.cc-code/**`）
+    *   `[按需读]` 三处经验库的 `INDEX.md`：项目 `references/INDEX.md`、个人 `~/.cc-code/lessons/INDEX.md`、团队 `~/.cc-code/team/*/INDEX.md`（不存在就跳过；**只读**，读法见 §四第 7 条）
+    *   `[禁读]` `active/ux.md`、`active/design.md`（L1 不得被 L2 反推，与「不从代码反推需求」同源）, `.cc-code/design/`, `src/` 目录, `active/project.md`, `active/data.md`, `active/api.md`, `active/gates.md`, `active/bugs.md`, 根目录 `design.pen`, ⛔ `backup/milestone-log.md` 与 `backup` 下其它任何文件（含 `backup/YYYY-MM/` 的快照、legacy、审计表，仅 init 迁移任务单显式给出的「自己文件的旧快照」除外，见 §一；里程碑流水与 pm 无关，读了就是把历史拖回上下文）；⛔ 不调用 codegraph；⛔ 经验库的 `archive/`、`log/`
 *   **单产物职责与下游边界（防重合）：**
     *   `prd.md` = 分模块业务逻辑 + 规则 + 验收断言 + **§〇 需求摘要**（端与形态结论、推荐技术栈与组件库家族、理由、「想改就说」）；不写界面结构、不写视觉数值、不写技术绑定版本
     *   判据：**能脱离界面存在的 → `prd.md`（pm 写）；离开界面就没意义的 → `ux.md`（uiux 写）；换一套皮肤就会变的 → `design.md`（uiux 写）**。pm 只负责第一类，⛔ 不碰后两类
@@ -281,8 +282,9 @@
 *   **视角特征：** 视觉敏感，复用优先，参数先行，从不临场发明规则。
 *   **文件权限：**
     *   `[必读]` 任务单指定小节；`active/prd.md`（只取 §〇 需求摘要与需求结论）；`active/status.md`（只取「风格：」坐标）；`active/project.md` §一.1（家族与主题入口，只读）
+    *   `[按需读]` 三处经验库的 `INDEX.md`：项目 `references/INDEX.md`、个人 `~/.cc-code/lessons/INDEX.md`、团队 `~/.cc-code/team/*/INDEX.md`（不存在就跳过；**只读**，读法见 §四第 7 条）
     *   `[可写]` `active/ux.md`, `active/design.md`（含 §0 状态行）, `.cc-code/design/`（方向卡、风格样板板与样板板截图）, `backup/change-log.md`（只追加）, `backup/retired/ux.md`、`backup/retired/design.md`（只追加）
-    *   `[禁读]` `src/`、`active/gates.md`、`active/bugs.md`、`active/data.md`、`active/api.md`、根目录 `design.pen`、任何经验库
+    *   `[禁读]` `src/`、`active/gates.md`、`active/bugs.md`、`active/data.md`、`active/api.md`、根目录 `design.pen`、经验库的 `archive/` 与 `log/`
     *   `[禁写]` 项目代码、`prd.md`、`project.md`、`gates.md`、`bugs.md`、`status.md`、基线目录、一切非自己文件的文件
 *   **两文件判据：** **换一套皮肤仍然成立 → `ux.md`；换皮肤就会变 → `design.md`**。`ux.md` ⛔ 不出现任何色值、字体、圆角、阴影、样式实现（唯一出处 = `design.md`）；`design.md` ⛔ 不写页面结构与五态（唯一出处 = `ux.md`）。
 *   **出场范围：** 只在 `/cc-code:plan-mvp`、`/cc-code:plan-feature`、`/cc-code:plan-uiux` 出场；⛔ 不出现在任何 `agent-*` 命令。风格落地由 `agent-uiux` 编排 dev，不派 uiux。业务说不清 → 交回主控转 pm。
@@ -294,7 +296,7 @@
 *   **核心目标：** 结算后把值得沉淀的失败教训整理成经验，按级别分库；全自动、静默，主人零操作、零确认、零裁决。
 *   **视角特征：** 克制、去重、宁缺毋滥；拿不准归项目级，证据不全就不写。
 *   **文件权限：**
-    *   `[必读]` 任务单随附的材料（主控原样转交：dev 完成报告、architect / dev 完成报告里的「采纳经验」行）
+    *   `[必读]` 任务单随附的材料（主控原样转交：dev 完成报告、pm / uiux / architect 落盘小结与 dev 完成报告里的「采纳经验」行）
     *   `[可读]` `active/gates.md`（本次检测明细，取「连续 / 回归」「根因类别」等证据）；`active/bugs.md` 与 `.cc-code/docs/qa/` 轮次报告（1.17.0 起暂停，暂无新证据）；三处经验库自己的 INDEX / 主题文件 / `archive/` / `log/`
     *   `[可写]` 项目 `references/**`；个人 `~/.cc-code/lessons/**`；团队库只准克隆 / 拉取到 `~/.cc-code/team/<仓库名>/`，克隆下来的内容只读
     *   `[禁读]` ⛔ `backup/**` 的一切；`src/`、`prd.md` / `ux.md` / `design.md` / `project.md` / `data.md` / `api.md`、`status.md`、`.cc-code/design/`、`.cc-code/test/visual/`、根目录 `design.pen`；⛔ 不调用 codegraph
@@ -364,11 +366,11 @@
 | 项 | 规则 |
 | :--- | :--- |
 | **谁整理** | curator 是所有经验库的唯一写者；主控只派单、原样转交报告，不写经验库 |
-| **何时派** | agent-mvp / agent-feature / agent-uiux / agent-debug / just-do-it（有 `.cc-code` 时）/ check-fix（收口时）每次结算都由主控后台派一次；plan-mvp / plan-feature / plan-debug 里 architect 落盘完成后，主控再后台派一次，只转交 architect 的采纳经验行供记账；agent-whole-qa 暂停（1.17.0 起），不派。**执行器清单与插件 Stop hook 的清单是同一处事实，改一处必须改另一处**（hook 见 `hooks/curator-reminder.sh`） |
+| **何时派** | agent-mvp / agent-feature / agent-uiux / agent-debug / just-do-it（有 `.cc-code` 时）/ check-fix（收口时）每次结算都由主控后台派一次；plan-mvp / plan-feature / plan-debug 里 architect 落盘完成后，主控再后台派一次，只转交本次 pm / uiux / architect 落盘小结里的采纳经验行供记账；agent-whole-qa 暂停（1.17.0 起），不派。**执行器清单与插件 Stop hook 的清单是同一处事实，改一处必须改另一处**（hook 见 `hooks/curator-reminder.sh`） |
 | **保底** | 插件的 Stop hook 只比时间戳（验收记录修改时间 vs curator 开工时间戳），不调 AI、不联网；漏派时以非错误的提示提醒主控补派，**同一次改动最多提醒一次**；只管执行器结算，agent-whole-qa / plan-debug（均已暂停，1.17.0 起）/ deploy 引起的验收记录变化不算结算，一律忽略；已处于 hook 续跑中则不再提醒（防循环） |
-| **谁读、何时读** | architect：plan-mvp / plan-feature 第 6 步首次派它、plan-debug 因契约错路由派它时，读项目 / 个人 / 团队三处 INDEX（不存在跳过；先扫索引，命中主题才开主题文件，休眠条目可跳过），其余时候不读；dev：执行器派单明确列出项目 `references/INDEX.md`，并读 `project.md`（含 architect 转写的跨项目经验）；qa / pm / uiux 不读任何经验库 |
-| **经验的用法** | 项目级经验直接用于设计 / 实现；个人 / 团队级经验由 architect 在方案落盘时转写成本项目约束，写进 `project.md` §五 特殊约束（一行一条，注明来源级别与条目标题）。经验只当自检问题，不当验收尺子。dev 的「禁止套用其他项目的既定习惯」与此不冲突：项目级经验属于本项目约定，跨项目经验只经 architect 写进 `project.md` §五才进入 |
-| **采纳经验行** | architect 与 dev 的完成报告都必含一行 `采纳经验：<条目标题> / 无 / 不适用：<条目标题>`（「不适用」= 条目已失效或不适用本项目，curator 据此归档）；缺这一行主控续接补上；主控把这些行原样转给 curator |
+| **谁读、何时读** | pm / uiux / architect：plan-mvp / plan-feature 首次派出时读项目 / 个人 / 团队三处 INDEX（architect 另在 plan-debug 因契约错路由派它时读；不存在跳过；按项目类型与本次涉及的模块对「何时读」列，命中主题才开主题文件，休眠条目可跳过），其余时候不读；三者对经验库**只读**；dev：执行器派单明确列出项目 `references/INDEX.md`，并读 `project.md`（含 architect 转写的跨项目经验）；qa 不读任何经验库 |
+| **经验的用法** | 规划侧：经验是第 10 条「规划完整」第 ② 步的输入——命中的约束必须在本角色对应小节落成结论，与主人需求冲突时才问主人。pm / uiux 采纳的经验直接体现为 `prd` / `ux` 对应小节的结论（来源只记在采纳经验行，不进 active）；个人 / 团队级技术经验由 architect 在方案落盘时转写成本项目约束，写进 `project.md` §五 特殊约束（一行一条，注明来源级别与条目标题）；项目级经验直接用于设计 / 实现。经验只当自检问题，不当验收尺子。dev 的「禁止套用其他项目的既定习惯」与此不冲突：项目级经验属于本项目约定，跨项目经验只经 architect 写进 `project.md` §五才进入 |
+| **采纳经验行** | pm / uiux / architect 的落盘小结与 dev 的完成报告都必含一行 `采纳经验：<条目标题> / 无 / 不适用：<条目标题>`（「不适用」= 条目已失效或不适用本项目，curator 据此归档）；缺这一行主控续接补上；主控把这些行原样转给 curator |
 | **优先级** | active 文件 ＞ 项目 ＞ 个人 ＞ 团队；经验之间冲突，写进采纳经验那一行上报，不自动取舍 |
 | **汇报** | 对主人只在最终报告多一行结果；没有变化就不写；不请主人确认、不请主人裁决 |
 
@@ -378,6 +380,28 @@
     *   **撞了怎么办：** 只顺延**本分支新增**的那一个（别人已进主干的绝不动，本分支新增的还没并入主线、没人依赖，改号安全）。`/cc-code:pr` 开头跑 `scripts/team-check.sh collide <主干>` 零 LLM 检查，撞了由对应写者 agent 改（prd→pm；ux→uiux；tasks→architect，主控不自己改），改完重查，最多 3 轮，仍不过交人。
     *   **新模块码撞车：** 两人同时新建同一个模块码，同样由 `collide` 在 `pr` 前查出，后到的那一条改码。
 9.  **团队名单守卫（1.19.0）：** `.cc-code/team.md`（入 git）列三个角色——维护者（改名单、升级项目、改插件规范文件与版本戳）、设计负责人（`plan-uiux` / `agent-uiux`）、上线负责人（`deploy`）。成员写 git 邮箱，可多人、可一人兼任。**没有这个文件 = 不设防。** 守卫只在 cc-code 自己的出口：命令启动时主控跑 `bash scripts/team-check.sh role <角色>`，`ROLE=denied` 就原话告知主人并停手；`pr` 出口跑 `collide` 查规范文件与名单的改动。身份来自本机 git 邮箱，是君子协定，不是权限系统，手改 md 或绕过 `pr` 直接推送它管不到。
+10. **规划完整（1.20.0，plan-mvp / plan-feature 里 pm / uiux / architect 的「通顺」定义，单一出处在此）：** 各命令与 agent 正文只许写一句指针。
+
+    *   **尺子：** 三样都已在系统里，不另建清单——① 项目类型：`prd.md` §〇（端与形态）+ `project.md` §一（技术栈）；② 功能模块：`prd.md` §一 模块清单（plan-feature 只看本次涉及的模块、页面、接口）；③ 经验：三处经验库 INDEX 命中「何时读」的条目（读法见第 7 条）。
+    *   **范围：** 各角色只管自己文件里本次涉及的小节，小节以 `templates/` 下同名模板为准——pm：每个模块的职责 / 核心规则 / 状态机 / 边界与异常 / 验收断言 / 依赖 + 全局规则 + 明确不做；uiux：每个页面的布局原型 / 组件 / 五态 / 可交互元素 / 断点 / 边界 Case + 跨页流转；architect：`project.md` / `data.md` / `api.md` / `tasks.md` 各节。项目类型判定为不涉及的小节写「不适用 + 一句原因」，⛔ 不留空。
+    *   **每个小节怎么得出结论（四步，按序，停在第一个命中的）：**
+
+```
+   某小节需要结论
+        │
+   ① 主人原话已说清 ─────────────────► 照写
+        │否
+   ② 经验命中 ──────────────────────► 按经验约束写（经验优先于通用默认）；与主人需求冲突才问
+        │否
+   ③ 有通用默认做法，且与主人原话不冲突 ──► 用默认，不问；进摘要「我替你定了」
+        │否
+   ④ 主人需求特有、没有通用默认 ────────► 才问（一次一个，带推荐答案）
+```
+
+    *   **通顺 = 本角色范围内每个小节都有具体结论（④ 的问题都已拿到主人回答）；** 影响行为的结论在 `prd` 有对应断言、在 `ux` 有对应五态行。还有空着或只写口号的小节，就不算通顺，⛔ 交回「已通顺」。
+    *   **摘要必带「我替你定了」一栏：** 第 ③ 步用了默认的小节，一行一条（小节中文名 + 默认做法），结尾一句「想改就说」；主人批准即同意。⛔ 不把默认项逐条拿去问主人。
+    *   **不越权：** 各角色只问自己范围内的事；业务口径归 pm、页面与交互归 uiux、技术归 architect，碰到别人的范围按冲突回流交回主控。
+    *   **plan-feature：** 本次未涉及、且已有结论的小节不重问不重写；本次涉及的小节照上面四步走。
 
 ---
 ## 🔁 五、 派活与传话（编排约定）
@@ -394,7 +418,7 @@
 
 *   **任务说明格式固定：** 只写「读哪些文件 + 主人原话 + 本轮要交回什么」。⛔ 主控自己不夹带自己的理解，⛔ 主控自己不夹带任何技术内容。
 *   **转交 agent 报告 ≠ 夹带：** 把一个 agent 的报告原样转交下一个 agent（如 检测员「不符合」清单 → dev、结算材料 → curator）是允许的——原样、不加工、不增删；禁止的是主控自己加料。
-*   **派 curator（单一出处）：** 执行器结算时**先**后台派 curator，再做其余收尾（status / 里程碑等）；不阻塞、不等待。任务说明只写「任务类型 + 今天日期 + 读哪些文件 + 原样转交的材料（dev 完成报告、architect / dev 的采纳经验行）」。写最终报告时：它的一行结果若已回来，并入报告（无变化不写）；还没回来就不等、报告里也不提。之后完成通知到达时，仅当结果不是「无变化」才补一句该行，否则不输出任何文字。plan-* 里 architect 落盘后的派单同理（只转交 architect 的采纳经验行，任务类型写「采纳记账」）。各命令 / skill 只指向本条，不另写版本。
+*   **派 curator（单一出处）：** 执行器结算时**先**后台派 curator，再做其余收尾（status / 里程碑等）；不阻塞、不等待。任务说明只写「任务类型 + 今天日期 + 读哪些文件 + 原样转交的材料（dev 完成报告、pm / uiux / architect / dev 的采纳经验行）」。写最终报告时：它的一行结果若已回来，并入报告（无变化不写）；还没回来就不等、报告里也不提。之后完成通知到达时，仅当结果不是「无变化」才补一句该行，否则不输出任何文字。plan-* 里 architect 落盘后的派单同理（只转交本次 pm / uiux / architect 的采纳经验行，任务类型写「采纳记账」）。各命令 / skill 只指向本条，不另写版本。
 *   **检查采纳经验行：** dev 完成报告缺「采纳经验」一行 → 主控续接同一个 dev 补上，再往下走；齐了才把这些行原样转给 curator。
 *   **团队经验导入：** 主人在对话中给出 git 地址并说明这是团队经验 → 主控后台派 curator 克隆到 `~/.cc-code/team/<仓库名>/`；不新增命令，也不请主人做别的。
 *   **规划流程里主控不做的事：** 不读 `src/`、不读 L3（project / data / api）、不跑 codegraph、不思考需求、不替主人回答。任何流程里都不扮演 agent、不代写 agent 的文件。
