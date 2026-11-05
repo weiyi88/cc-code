@@ -1,21 +1,31 @@
 #!/usr/bin/env bash
-# cc-code Plugin - tasks.md 调度与归属（零 LLM，只读）
+# cc-code Plugin - tasks.md 调度与归属（零 LLM）
+# 数据契约（1.23.0 单一任务表）：
+#   tasks.md   | 任务号 | 功能 | 模块 | 内容 | 覆盖断言 | 状态 |   功能 ∈ MVP | F-n | 改版：<范围>；状态 ∈ 待做|进行中|完成|挂起
+#              头部一行 `* **并发上限：** 3`（数字可变，缺省 3）
+#   project.md 模块归属表 | 模块码 | 模块 | 只准写（目录/文件/glob） | 依赖模块 |（「公共」= 共享文件模块，依赖为空）
 # 用法:
-#   bash tasks-plan.sh plan <选择器> [--done <已完成任务号>] [--file <tasks.md>]
-#       选择器 = 阶段名（phase2）/ 增量号（F-3）/ 改版（匹配所有「改版：…」行）
-#       --done  逗号分隔的任务号，可写区间（T1-T5 或 T1–T5；1.19.0 起带模块码的新任务号写 T-LG-1~T-LG-3）；泳道的任务全在其中 → 该泳道 done（续跑跳过）
-#       输出（每行一个事实，主控照抄进派单，不自己推理）：
-#         STATE=ok|none|invalid     none = 该选择器下没有泳道（单线程合法）；invalid = 体检不过（附 ERROR 行）
-#         SELECTOR= LANES= CONCURRENCY= LAYERS= PARALLEL=yes|no ALLDONE=yes|no
-#         LAYER <n> | 泳道甲 ; 泳道乙
-#         LANE <名> | LAYER <n> | DEPS <…> | WRITE <…> | ASSERT <…> | TASKS <T…> | STATUS todo|done
+#   bash tasks-plan.sh plan <选择器> [--file <tasks.md>]
+#       选择器 = MVP | F-<n> | 改版 | 改版：<范围>（「改版」按前缀匹配所有改版行）
+#       过滤 tasks.md 功能列 → 各模块任务；读 project.md 归属表得依赖 → 按归属表序输出（每行一个事实，主控照抄）：
+#         MODULE <模块码> | DEPS <模块码,…|-> | WRITE <路径,…|-> | ASSERT <断言,…|-> | TASKS <T…|-> | STATUS <待做|进行中|完成|挂起>
+#         末行 PLAN=ok selector=<选择器> modules=N ready=M concurrency=<上限>
+#       STATUS 按该模块本选择器任务聚合：全完成=完成；有进行中=进行中；只有挂起=挂起；否则=待做
+#       ready = 依赖已全部完成（按该依赖模块 tasks.md 全部任务判定；无任务视同完成）且自身状态 ≠ 完成的模块数，
+#       供主控直接喂 Workflow args.modules；--done 参数已删除（状态列自带进度）
+#       无该选择器任务 → PLAN=none … exit 2；体检不过（与本选择器相关）→ PLAN=invalid + ERROR 行 exit 1
 #   bash tasks-plan.sh owners <changed.list> [--file <tasks.md>]
-#       读 check-scope.sh 产出的 changed.list（状态<TAB>路径），按各泳道「只准写」归属（最长前缀优先）
-#         SHARD <阶段/增量> | <泳道> | ASSERT <…> | FILES <f1,f2>
-#         UNOWNED <文件>              不属于任何泳道
-#         ESCALATE <阶段/增量>        改到了「地基」泳道的文件 → 该阶段范围升级为全部断言
-# 退出码: 0 ok / 1 invalid / 2 none（无泳道）/ 3 用法错误 / 4 找不到 tasks.md
-# 体检规则唯一出处 = tasks-lint.sh；本脚本先调它，只把与选择器相关的 ERROR 当作 invalid。
+#       改读 project.md 模块归属表按最长前缀归属（不再用它管模块；断言展示取 tasks.md 各模块覆盖断言）：
+#         SHARD <模块码> | ASSERT <断言,…|-> | FILES <f1,f2>
+#         UNOWNED <文件>              不属于任何模块
+#         ESCALATE <模块码,…>         改到「公共」路径 → 升级为全部依赖公共的模块（即除公共外的全部模块）
+#         末行 OWNERS=ok shards=N unowned=N escalate=<0|1>
+#   bash tasks-plan.sh done <任务号...> [--file <tasks.md>]
+#       把 tasks.md 对应行状态列改成「完成」（原地改，只动该列）；任务号不存在 → 报错 exit 1
+#   bash tasks-plan.sh archive [--file <tasks.md>]
+#       状态=完成的整行原文追加进 backup/retired/tasks.md（无则建）后从 tasks.md 删除；输出 ARCHIVE=ok moved=N
+# 退出码: 0 ok / 1 invalid 或任务号不存在 / 2 none / 3 用法错误 / 4 找不到 tasks.md
+# 体检规则唯一出处 = tasks-lint.sh；plan 先调它，只把与本选择器相关的 ERROR 当 invalid。
 set -euo pipefail
 export LC_ALL=C
 
@@ -23,22 +33,23 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SUB="${1:-}"
 [ $# -gt 0 ] && shift
 
-ARG1="${1:-}"
-[ $# -gt 0 ] && shift
 FILE="$(pwd)/.cc-code/active/tasks.md"
-DONE=""
+ARG1=""
+EXTRA=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --file) FILE="${2:-}"; shift 2 ;;
-    --done) DONE="${2:-}"; shift 2 ;;
-    *) echo "用法: tasks-plan.sh plan <选择器> [--done …] | owners <changed.list> [--file …]"; exit 3 ;;
+    *) if [ -z "$ARG1" ]; then ARG1="$1"; else EXTRA="$EXTRA$1"$'\n'; fi; shift ;;
   esac
 done
-
+[ -d "$FILE" ] && FILE="$FILE/tasks.md"
 if [ ! -f "$FILE" ]; then
-  echo "STATE=none（没有 ${FILE}）"
+  echo "PLAN=none（没有 ${FILE}）"
   exit 4
 fi
+DIR="$(cd "$(dirname "$FILE")" && pwd)"
+PROJECT="$DIR/project.md"
+[ -f "$PROJECT" ] || PROJECT=/dev/null
 
 PARSE='
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
@@ -50,123 +61,135 @@ function normpath(p,   i) {
   sub(/\/+$/, "", p)
   return p
 }
-function hasnonascii(s) { return match(s, /[^ -~]/) > 0 }
 function splitlist(s, arr,   t) { t = s; gsub(/、|，|;|；/, ",", t); return split(t, arr, ",") }
-function readtables(   n, i, c, h1, h2, key, lk, np, nd, toks, p, d, tid) {
+function readtables(   line, n, i, c, mode, np, nd, toks, p, d, tid, tok) {
   mode = ""
   while ((getline line < FILE) > 0) {
-    if (line !~ /^[ \t]*\|/) { if (line !~ /^[ \t]*$/) mode = ""; continue }
-    n = split(line, c, "|")
-    for (i = 1; i <= n; i++) c[i] = trim(c[i])
-    h1 = c[2]; h2 = c[3]
-    if (h1 ~ /^:?-+:?$/) continue
-    if (h1 == "阶段" && h2 ~ /^目标/) { mode = "phase"; continue }
-    if (h1 ~ /^阶段 \/ 增量/ && h2 == "泳道") { mode = "lane"; continue }
-    if (h1 == "任务号") { mode = "task"; continue }
-    if (mode == "") continue
+    if (line !~ /^[ \t]*\|/) { mode = ""; continue }
+    n = split(line, c, "|"); for (i = 1; i <= n; i++) c[i] = trim(c[i])
+    if (c[2] ~ /^:?-+:?$/) continue
+    if (c[2] == "任务号") { mode = "task"; continue }
+    if (mode != "task") continue
     if (line ~ /\[[^]]*\]/) continue
-    split(h1, kk, " "); key = kk[1]
-    if (h1 ~ /^改版/) key = h1
-    if (mode == "lane") {
-      lk = key SUBSEP c[3]
-      if (!(lk in lanerow)) { nl++; lanelist[nl] = lk }
-      lanerow[lk] = 1; lkey[lk] = key; lname[lk] = c[3]; lassert[lk] = c[4]
-      np = splitlist(c[5], toks); lwrite[lk] = ""; lpn[lk] = 0
-      for (i = 1; i <= np; i++) {
-        p = normpath(toks[i]); if (p == "") continue
-        q = toks[i]; gsub(/`/, "", q); lwrite[lk] = lwrite[lk] (lwrite[lk] == "" ? "" : ",") trim(q)
-        if (hasnonascii(p)) continue
-        lpn[lk]++; lpath[lk, lpn[lk]] = p
-      }
-      nd = splitlist(c[6], toks); ldeps[lk] = ""; ldn[lk] = 0
-      for (i = 1; i <= nd; i++) { d = trim(toks[i]); if (nodash(d) || d == "") continue; ldn[lk]++; ldep[lk, ldn[lk]] = d; ldeps[lk] = ldeps[lk] (ldeps[lk] == "" ? "" : ",") d }
-    } else if (mode == "task") {
-      tid = c[2]; split(c[3], kk2, " "); tk = kk2[1]; if (c[3] ~ /^改版/) tk = c[3]
-      tl = tk SUBSEP c[4]
-      ttasks[tl] = ttasks[tl] (ttasks[tl] == "" ? "" : ",") tid
-      tcount[tl]++
+    tid = c[2]; if (tid == "") continue
+    ntask++
+    tfeat[tid] = c[3]; tmod[tid] = c[4]; tstat[tid] = c[7]
+    nt = splitlist(c[6], toks)
+    for (i = 1; i <= nt; i++) {
+      tok = toks[i]; gsub(/`/, "", tok); tok = trim(tok)
+      if (nodash(tok) || tok == "") continue
+      if (tassseen[tid SUBSEP tok] != 1) { tass[tid] = tass[tid] (tass[tid] == "" ? "" : ",") tok; tassseen[tid SUBSEP tok] = 1 }
+      if (massseen[c[4] SUBSEP tok] != 1) { massall[c[4]] = massall[c[4]] (massall[c[4]] == "" ? "" : ",") tok; massseen[c[4] SUBSEP tok] = 1 }
     }
   }
   close(FILE)
+  mode = ""
+  while ((getline line < PROJ) > 0) {
+    if (line !~ /^[ \t]*\|/) { mode = ""; continue }
+    n = split(line, c, "|"); for (i = 1; i <= n; i++) c[i] = trim(c[i])
+    if (c[2] ~ /^:?-+:?$/) continue
+    if (c[2] == "模块码" && c[4] ~ /^只准写/) { mode = "own"; continue }
+    if (mode != "own") continue
+    if (line ~ /\[[^]]*\]/) continue
+    code = c[2]; if (code == "") continue
+    if (!(code in ownseen)) { nown++; ownlist[nown] = code; ownseen[code] = 1 }
+    np = splitlist(c[4], toks)
+    for (i = 1; i <= np; i++) {
+      p = normpath(toks[i]); if (p == "") continue
+      q = toks[i]; gsub(/`/, "", q); mwrite[code] = mwrite[code] (mwrite[code] == "" ? "" : ",") trim(q)
+      mpath[code, ++mpn[code]] = p
+    }
+    nd = splitlist(c[5], toks)
+    for (i = 1; i <= nd; i++) {
+      d = trim(toks[i]); if (nodash(d) || d == "") continue
+      mdep[code, ++mdn[code]] = d
+      mdeptxt[code] = mdeptxt[code] (mdeptxt[code] == "" ? "" : ",") d
+    }
+  }
+  close(PROJ)
 }
 '
 
 case "$SUB" in
   plan)
     SEL="$ARG1"
-    [ -n "$SEL" ] || { echo "用法: tasks-plan.sh plan <选择器> [--done …]"; exit 3; }
+    [ -n "$SEL" ] || { echo "用法: tasks-plan.sh plan <选择器> [--file <tasks.md>]"; exit 3; }
     LINT_OUT="$(bash "$HERE/tasks-lint.sh" "$FILE" 2>&1 || true)"
-    LINT_OUT="$LINT_OUT" awk -v FILE="$FILE" -v SEL="$SEL" -v DONE="$DONE" '
+    LINT_OUT="$LINT_OUT" awk -v FILE="$FILE" -v PROJ="$PROJECT" -v SEL="$SEL" '
     '"$PARSE"'
-    function matches(key) { return (SEL == "改版") ? (key ~ /^改版/) : (key == SEL) }
+    function featmatch(f) {
+      if (SEL == "MVP") return (f == "MVP")
+      if (SEL ~ /^F-[0-9]+$/) return (f == SEL)
+      if (SEL == "改版") return (index(f, "改版") == 1)
+      if (index(SEL, "改版") == 1) return (f == SEL)
+      return 0
+    }
     BEGIN {
-      FS = "|"; nl = 0
+      FS = "|"
       conc = 3
       while ((getline line < FILE) > 0) if (match(line, /并发上限[^0-9]*[0-9]+/)) { t = substr(line, RSTART, RLENGTH); match(t, /[0-9]+/); conc = substr(t, RSTART, RLENGTH) + 0; break }
       close(FILE)
       readtables()
-      gsub(/–/, "-", DONE); nd0 = split(DONE, dl, /[,，、 ]+/)
-      for (i = 1; i <= nd0; i++) {
-        d = trim(dl[i]); if (d == "") continue
-        if (d ~ /^T[0-9]+-T?[0-9]+$/) {
-          split(d, rr, "-"); a = substr(rr[1], 2) + 0; b = rr[2]; sub(/^T/, "", b); b = b + 0
-          for (x = a; x <= b && x - a < 2000; x++) donetask["T" x] = 1
-        } else if (index(d, "~") > 0) {
-          split(d, rr, "~"); ra = trim(rr[1]); rb = trim(rr[2])
-          if (match(ra, /[0-9]+$/)) {
-            pre = substr(ra, 1, RSTART - 1); a = substr(ra, RSTART) + 0
-            if (rb ~ /^[0-9]+$/) b = rb + 0
-            else if (match(rb, /[0-9]+$/)) b = substr(rb, RSTART) + 0
-            else b = a
-            for (x = a; x <= b && x - a < 2000; x++) donetask[pre x] = 1
-          } else donetask[d] = 1
-        } else donetask[d] = 1
+      nm = 0
+      for (i = 1; i <= nown; i++) {
+        code = ownlist[i]; m = 0
+        for (tid in tmod) if (tmod[tid] == code && featmatch(tfeat[tid])) {
+          m++; mtask[code] = mtask[code] (mtask[code] == "" ? "" : ",") tid; sid[tid] = 1
+          nt = split(tass[tid], at, ",")
+          for (y = 1; y <= nt; y++) if (at[y] != "" && massseen2[code SUBSEP at[y]] != 1) { mass[code] = mass[code] (mass[code] == "" ? "" : ",") at[y]; massseen2[code SUBSEP at[y]] = 1 }
+        }
+        if (m > 0) { nm++; selm[nm] = code }
       }
       nerr = 0; nlines = split(ENVIRON["LINT_OUT"], ll, "\n")
       for (i = 1; i <= nlines; i++) if (ll[i] ~ /^ERROR \[/) {
-        if (index(ll[i], "[" SEL "]") == 7 || index(ll[i], "[*]") == 7 || (SEL == "改版" && ll[i] ~ /^ERROR \[改版/)) { errs[++nerr] = ll[i] }
+        k = ll[i]; sub(/^ERROR \[/, "", k); sub(/\].*$/, "", k)
+        rel = (k == "*")
+        for (j = 1; j <= nm && !rel; j++) if (k == selm[j]) rel = 1
+        if (!rel && k in sid) rel = 1
+        if (rel) errs[++nerr] = ll[i]
       }
-      m = 0
-      for (i = 1; i <= nl; i++) { lk = lanelist[i]; if (matches(lkey[lk])) { m++; sel[m] = lk } }
       if (nerr > 0) {
-        print "STATE=invalid"; print "SELECTOR=" SEL
+        print "PLAN=invalid"
+        print "SELECTOR=" SEL
         for (i = 1; i <= nerr; i++) print errs[i]
         exit 1
       }
-      if (m == 0) { print "STATE=none"; print "SELECTOR=" SEL; print "LANES=0"; print "CONCURRENCY=" conc; print "PARALLEL=no"; print "ALLDONE=no"; exit 2 }
-      for (i = 1; i <= m; i++) layer[sel[i]] = 1
-      changed = 1; guard = 0
-      while (changed && guard < 100) {
-        changed = 0; guard++
-        for (i = 1; i <= m; i++) {
-          lk = sel[i]
-          for (x = 1; x <= ldn[lk]; x++) {
-            dk = lkey[lk] SUBSEP ldep[lk, x]
-            if ((dk in layer) && layer[dk] + 1 > layer[lk]) { layer[lk] = layer[dk] + 1; changed = 1 }
-          }
+      if (nm == 0) { printf "PLAN=none selector=%s modules=0 ready=0 concurrency=%d\n", SEL, conc; exit 2 }
+      for (i = 1; i <= nm; i++) {
+        code = selm[i]
+        done = 1; doing = 0; hold = 0; todo = 0
+        nt = split(mtask[code], tl, ",")
+        for (y = 1; y <= nt; y++) {
+          s = tstat[tl[y]]
+          if (s != "完成") done = 0
+          if (s == "进行中") doing = 1
+          if (s == "挂起") hold = 1
+          if (s == "待做") todo = 1
         }
+        st = "待做"
+        if (done) st = "完成"
+        else if (doing) st = "进行中"
+        else if (hold && !todo) st = "挂起"
+        mstatus[code] = st
       }
-      maxl = 0
-      for (i = 1; i <= m; i++) if (layer[sel[i]] > maxl) maxl = layer[sel[i]]
-      parallel = "no"; alldone = "yes"
-      for (L = 1; L <= maxl; L++) {
-        names = ""; cnt = 0
-        for (i = 1; i <= m; i++) { lk = sel[i]; if (layer[lk] == L) {
-          st = "todo"
-          if (tcount[lk] > 0) { st = "done"; nt = split(ttasks[lk], tl2, ","); for (y = 1; y <= nt; y++) if (!(tl2[y] in donetask)) st = "todo" }
-          lstat[lk] = st
-          if (st == "todo") { cnt++; alldone = "no" }
-          names = names (names == "" ? "" : " ; ") lname[lk]
-        } }
-        lline[L] = "LAYER " L " | " names
-        if (cnt >= 2) parallel = "yes"
+      for (i = 1; i <= nown; i++) {
+        code = ownlist[i]; any = 0; complete = 1
+        for (tid in tmod) if (tmod[tid] == code) { any = 1; if (tstat[tid] != "完成") complete = 0 }
+        gdone[code] = (any ? complete : 1)
       }
-      print "STATE=ok"; print "SELECTOR=" SEL; print "LANES=" m; print "CONCURRENCY=" conc; print "LAYERS=" maxl
-      print "PARALLEL=" parallel; print "ALLDONE=" alldone
-      for (L = 1; L <= maxl; L++) print lline[L]
-      for (i = 1; i <= m; i++) { lk = sel[i]
-        printf "LANE %s | LAYER %d | DEPS %s | WRITE %s | ASSERT %s | TASKS %s | STATUS %s\n", lname[lk], layer[lk], (ldeps[lk] == "" ? "-" : ldeps[lk]), (lwrite[lk] == "" ? "-" : lwrite[lk]), (lassert[lk] == "" ? "-" : lassert[lk]), (ttasks[lk] == "" ? "-" : ttasks[lk]), lstat[lk]
+      ready = 0
+      for (i = 1; i <= nm; i++) {
+        code = selm[i]
+        if (mstatus[code] == "完成") continue
+        ok = 1
+        for (x = 1; x <= mdn[code]; x++) if (!gdone[mdep[code, x]]) ok = 0
+        if (ok) ready++
       }
+      for (i = 1; i <= nm; i++) {
+        code = selm[i]
+        printf "MODULE %s | DEPS %s | WRITE %s | ASSERT %s | TASKS %s | STATUS %s\n", code, (mdeptxt[code] == "" ? "-" : mdeptxt[code]), (mwrite[code] == "" ? "-" : mwrite[code]), (mass[code] == "" ? "-" : mass[code]), (mtask[code] == "" ? "-" : mtask[code]), mstatus[code]
+      }
+      printf "PLAN=ok selector=%s modules=%d ready=%d concurrency=%d\n", SEL, nm, ready, conc
       exit 0
     }
     ' </dev/null
@@ -174,49 +197,112 @@ case "$SUB" in
 
   owners)
     CL="$ARG1"
-    [ -f "$CL" ] || { echo "用法: tasks-plan.sh owners <changed.list>"; exit 3; }
-    awk -v FILE="$FILE" -v CL="$CL" '
+    [ -n "$CL" ] || { echo "用法: tasks-plan.sh owners <changed.list> [--file <tasks.md>]"; exit 3; }
+    [ -f "$CL" ] || { echo "ERROR 找不到 changed.list：$CL"; exit 3; }
+    awk -v FILE="$FILE" -v PROJ="$PROJECT" -v CL="$CL" '
     '"$PARSE"'
     BEGIN {
-      FS = "|"; nl = 0
+      FS = "|"
       readtables()
-      nk = 0
+      nu = 0; nsh = 0; esc = 0
       while ((getline line < CL) > 0) {
         n = split(line, f, "\t"); st = f[1]; path = f[2]
         if (st == "S" || path == "" || path ~ /^\.cc-code\//) continue
-        owned = 0
-        delete bestlen; delete bestlane
-        for (i = 1; i <= nl; i++) {
-          lk = lanelist[i]
-          for (x = 1; x <= lpn[lk]; x++) {
-            p = lpath[lk, x]
+        bestlen = -1; bestcode = ""
+        for (i = 1; i <= nown; i++) {
+          code = ownlist[i]
+          for (x = 1; x <= mpn[code]; x++) {
+            p = mpath[code, x]
             if (path == p || index(path, p "/") == 1) {
-              g = lkey[lk]
-              if (!(g in bestlen) || length(p) > bestlen[g]) { bestlen[g] = length(p); bestlane[g] = lk }
+              if (length(p) > bestlen) { bestlen = length(p); bestcode = code }
             }
           }
         }
-        any = 0
-        for (g in bestlane) {
-          any = 1; lk = bestlane[g]
-          if (!(lk in shardseen)) { ns++; shardlist[ns] = lk; shardseen[lk] = 1 }
-          shardfiles[lk] = shardfiles[lk] (shardfiles[lk] == "" ? "" : ",") path
-          if (lname[lk] == "地基") esc[g] = 1
-        }
-        if (!any) { nu++; unowned[nu] = path }
+        if (bestcode == "") { unowned[++nu] = path; continue }
+        if (!(bestcode in shardseen)) { nsh++; shardlist[nsh] = bestcode; shardseen[bestcode] = 1 }
+        shardfiles[bestcode] = shardfiles[bestcode] (shardfiles[bestcode] == "" ? "" : ",") path
+        if (bestcode == "公共") esc = 1
       }
-      for (i = 1; i <= ns; i++) { lk = shardlist[i]
-        printf "SHARD %s | %s | ASSERT %s | FILES %s\n", lkey[lk], lname[lk], (lassert[lk] == "" ? "-" : lassert[lk]), shardfiles[lk] }
+      for (i = 1; i <= nsh; i++) {
+        code = shardlist[i]
+        printf "SHARD %s | ASSERT %s | FILES %s\n", code, (massall[code] == "" ? "-" : massall[code]), shardfiles[code]
+      }
       for (i = 1; i <= nu; i++) print "UNOWNED " unowned[i]
-      for (g in esc) print "ESCALATE " g
-      if (ns == 0 && nu == 0) print "OWNERS=empty"
+      if (esc) {
+        list = ""
+        for (i = 1; i <= nown; i++) { code = ownlist[i]; if (code != "公共") list = list (list == "" ? "" : ",") code }
+        if (list != "") print "ESCALATE " list
+      }
+      printf "OWNERS=ok shards=%d unowned=%d escalate=%d\n", nsh, nu, (esc ? 1 : 0)
       exit 0
     }
     ' </dev/null
     ;;
 
+  done)
+    IDS="$ARG1"$'\n'"$EXTRA"
+    [ -n "$(printf '%s' "$IDS" | tr -d '[:space:]')" ] || { echo "用法: tasks-plan.sh done <任务号...>"; exit 3; }
+    TMP="$FILE.tmp.$$"
+    IDS="$IDS" awk -v FILE="$FILE" -v OUT="$TMP" '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    BEGIN {
+      FS = "|"; mode = ""
+      n = split(ENVIRON["IDS"], w0, "\n")
+      for (i = 1; i <= n; i++) { w = trim(w0[i]); if (w != "") wantid[w] = 1 }
+      while ((getline line < FILE) > 0) {
+        if (line !~ /^[ \t]*\|/) { mode = ""; print line > OUT; continue }
+        m = split(line, c, "|")
+        h = c[2]; gsub(/^[ \t]+|[ \t]+$/, "", h)
+        if (h ~ /^:?-+:?$/ || h == "任务号") { mode = "task"; print line > OUT; continue }
+        if (mode != "task" || line ~ /\[[^]]*\]/) { print line > OUT; continue }
+        tid = h
+        if (tid in wantid) {
+          if (m < 8) { print line > OUT; next }
+          c[7] = " 完成 "
+          out = ""
+          for (i = 1; i <= m; i++) out = out (i > 1 ? "|" : "") c[i]
+          print out > OUT
+          wantid[tid] = 2
+        } else print line > OUT
+      }
+      close(FILE)
+      miss = 0
+      for (w in wantid) if (wantid[w] == 1) { print "ERROR 任务号不存在：" w; miss = 1 }
+      if (miss) { exit 9 }
+    }
+    ' && mv "$TMP" "$FILE" || { rm -f "$TMP"; exit 1; }
+    exit 0
+    ;;
+
+  archive)
+    TMP="$FILE.tmp.$$"
+    RET="$(dirname "$DIR")/backup/retired/tasks.md"
+    mkdir -p "$(dirname "$RET")"
+    MOVED="$(awk -v FILE="$FILE" -v RET="$RET" -v OUT="$TMP" '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    BEGIN {
+      FS = "|"; mode = ""; moved = 0
+      while ((getline line < FILE) > 0) {
+        keep = 1
+        if (line !~ /^[ \t]*\|/) { mode = "" }
+        else {
+          m = split(line, c, "|"); for (i = 1; i <= m; i++) c[i] = trim(c[i])
+          if (c[2] ~ /^:?-+:?$/ || c[2] == "任务号") mode = "task"
+          else if (mode == "task" && line !~ /\[[^]]*\]/ && c[7] == "完成") { keep = 0; print line >> RET; moved++ }
+        }
+        if (keep) print line > OUT
+      }
+      close(FILE)
+      printf "%d\n", moved
+    }
+    ')"
+    mv "$TMP" "$FILE"
+    echo "ARCHIVE=ok moved=$MOVED"
+    exit 0
+    ;;
+
   *)
-    echo "用法: tasks-plan.sh plan <选择器> [--done …] | owners <changed.list>"
+    echo "用法: tasks-plan.sh plan <选择器> | owners <changed.list> | done <任务号...> | archive"
     exit 3
     ;;
 esac

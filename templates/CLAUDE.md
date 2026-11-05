@@ -35,7 +35,7 @@
    最新   ── 同一对象只有一处描述且是当前态 ⛔禁新开「增量 F-n」章节, 就地改写
    最完整 ── 每个待验维度都有稳定编号: A(prd §1.5) 管逻辑/链路/接口,
              U(ux §2.3) 管 UI/五态；视觉 V 编号随视觉层暂停，gates.md 已无 V 段
-   最纯净 ── 只答「现在是什么」; 过程不落盘(change-log 留痕), 逐轮验收→.cc-code/docs/qa/
+   最纯净 ── 只答「现在是什么」; 过程不落盘(change-log 留痕), 交付前检测→gates.md, 机器产物→.cc-code/docs/check/
              过期内容 → backup/retired/<源文件名>.md（原文整段搬走, 一字不丢）
 ```
 
@@ -73,17 +73,17 @@ pm ──► uiux ──► architect ──► dev（一次完整实现，无�
 | **L3** | `active/project.md` | 技术宪法（架构 / 选型 / 目录 / §一.1 前端组件库家族 / §六 视觉检查基建 / 测试基建契约 / 部署契约） |
 | | `active/data.md` | 数据契约（interface ↔ DB 列） |
 | | `active/api.md` | 接口契约（method/path/入参/出参/错误码） |
-| | `active/tasks.md` | 阶段 / 泳道 / 任务清单（architect 写；进度在 `status.md`「任务进度」） |
+| | `active/tasks.md` | 本机任务清单：功能×模块×任务×状态（一张表；本机文件不入 git，architect 写；状态列由脚本改，pr 时脚本归档「完成」行） |
 | **L4** | `active/gates.md` | check-fix 的本次检测明细（范围 + 结论 + 不符合清单；检测员写，就地更新只留最新态） |
-| **L4** | `active/bugs.md` | 错误工单（检测员唯一写者；一个错误从确认到修好的结论，常态为空，入 git） |
+| **L4** | `active/bugs.md` | 错误工单（检测员唯一写者；一个错误从确认到修好的结论，常态为空；**本机文件不入 git**，复现脚本仍入 git 永久留作回归） |
 | — | `.cc-code/design/` | 方向卡、风格样板板与样板板截图（`plan-uiux` 产物，不是项目代码；uiux 写） |
 | — | `.cc-code/test/visual/` | 未来视觉版目录——**暂停层，不再新建** |
 | — | `.cc-code/test/check/` | check-fix 检测脚本（检测员写、入 git） |
-| — | `.cc-code/docs/qa/artifacts/check/` | check-fix / pr / team-check 的机器产物（范围 / 断言 / 工单 / 状态 / 已交付标记），不进 git，唯一写者 = 脚本 |
+| — | `.cc-code/docs/check/artifacts/check/` | check-fix / pr / team-check 的机器产物（范围 / 断言 / 工单 / 状态 / 已交付标记），不进 git，唯一写者 = 脚本 |
 | — | `backup/` | 冷数据归档：change-log.md / milestone-log.md / `retired/` 退役原文（人看历史，AI 工作时禁读；格式见 `active/Agent.md` 归档规范） |
 | — | `references/` | 项目级经验资料库（INDEX 渐进式披露 + 主题文件 + `archive/` + `log/`；curator 结算后全自动整理，architect / dev 按需读，规则见 `active/Agent.md` §四第 7 条） |
 | — | `README.md` | 🧭 使用手册（每次 init 自动刷新到最新版，新手指南） |
-| — | `docs/` | 活跃文档（规格 / 指南 / 全量验收报告） |
+| — | `docs/` | 活跃文档（规格 / 指南） |
 | — | `images/` · `scripts/` | 截图（扁平存放）· 散落脚本归档 |
 | — | `.cc-code_version` | 场域版本戳（决定 init 是否升级迁移） |
 
@@ -94,7 +94,7 @@ pm ──► uiux ──► architect ──► dev（一次完整实现，无�
 ```
    L1 意图 ──► L2 表现 ──► L3 实现 ──► 代码
     ▲                                   │
-    └───────── L4 验收 ◄────────────────┘
+    └───────── L4 检测（A + U） ◄────────┘
 
   L4 只拿 L1 / L2 当尺子（L2 含 ux.md 与 design.md）；codegraph 只准校准 L3，永不生成 L1 / L2 / design / L4
 ```

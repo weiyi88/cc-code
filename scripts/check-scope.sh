@@ -7,11 +7,16 @@
 #   assertions       从规格文件 diff 抽本次新增 / 改写的断言号（写 assertions.list，检测点的「新需求」来源）
 #   bugs             读 active/bugs.md：数「待修复」工单，输出 BUGS_PENDING 与工单清单
 #   deps [深度]      读 changed.list，用 codegraph node 逐层扩出依赖这些文件的文件（缺省 2 层，写 deps.list）
-#   rerun            重跑 .cc-code/test/check/ 下全部 run.sh（零 LLM）；任一失败退出码 1（deploy 的主干重跑用）
+#   rerun            重跑 .cc-code/test/check/ 下全部 run.sh（find 递归，兼容模块目录与 bug-* 子目录）；任一失败退出码 1（deploy 的主干重跑用）
+#   covers [清单]    读断言号清单（缺省 assertions.list），对照 test/check/<模块码>/covers.list 的指纹：
+#                    REUSE（断言原文没变，脚本可复用）/ STALE（断言原文已改，脚本要复判）/ NEW（无记录）
+#                    指纹 = 该断言号在 active/prd|ux|api/data.md 原文行串（排序拼接）的 md5，脚本现算
+#   covers-write <模块码> <断言号> <脚本相对路径>
+#                    对 test/check/<模块码>/covers.list 就地追加/更新一行（断言号	指纹	脚本路径），指纹现算
 #   pass [范围说明]  检测符合：基线前移到当前，写入状态
 #   fail <n> [说明]  检测不符合（n 项）：写入状态，不动基线
 #   verify           核对：状态 + 指纹；退出码 0 符合且一致 / 1 未检测 / 2 不符合 / 3 过期 / 4 非 cc-code 项目
-# 产物只落 .cc-code/docs/qa/artifacts/check/（该目录被 init 忽略，不进 git）：
+# 产物只落 .cc-code/docs/check/artifacts/check/（该目录被 init 忽略，不进 git）：
 #   baseline.manifest  上次「检测符合」时的文件清单（路径 → 内容哈希；无远端时的回退基线）
 #   manifest.now       本次文件清单
 #   changed.list       本次改动（A 新增 / M 修改 / D 删除 / S 规格文件变了），制表符分隔
@@ -28,7 +33,7 @@ SUB="${1:-}"
 
 ROOT="$(pwd)"
 CC="$ROOT/.cc-code"
-RUN="$CC/docs/qa/artifacts/check"
+RUN="$CC/docs/check/artifacts/check"
 TAB="$(printf '\t')"
 
 if [ ! -d "$CC" ]; then
@@ -49,6 +54,25 @@ hash_stdin() {
 
 in_git() {
   command -v git >/dev/null 2>&1 && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1
+}
+
+md5_stdin() {
+  if command -v md5sum >/dev/null 2>&1; then
+    md5sum | awk '{print $1}'
+  elif command -v md5 >/dev/null 2>&1; then
+    md5 -q
+  else
+    cksum | awk '{print $1 "-" $2}'
+  fi
+}
+
+# 断言指纹 = 该断言号在 active/prd|ux|api/data.md 原文行串（LC_ALL=C 排序后拼接）的 md5；
+# 同一指纹两处现算（covers 与 covers-write），断言原文一变指纹即变。
+fingerprint_of() {
+  local id="$1" f
+  { for f in prd ux api data; do
+      if [ -f "$CC/active/$f.md" ]; then grep -hF "$id" "$CC/active/$f.md" || true; fi
+    done; } | LC_ALL=C sort | md5_stdin
 }
 
 # 远端主干引用：有则输出 origin/<主干>，无则输出空
@@ -309,8 +333,8 @@ case "$SUB" in
   rerun)
     TOTAL=0
     FAILED=0
-    shopt -s nullglob
-    for R in "$CC"/test/check/*/run.sh "$CC"/test/check/bugs/*/run.sh; do
+    find "$CC/test/check" -type f -name run.sh 2>/dev/null | LC_ALL=C sort > "$RUN/.rerun.tmp" || true
+    while IFS= read -r R; do
       [ -f "$R" ] || continue
       TOTAL=$((TOTAL + 1))
       NAME="${R#"$CC"/test/check/}"
@@ -322,12 +346,63 @@ case "$SUB" in
         echo "=== $NAME FAIL"
         printf '%s\n' "$OUT"
       fi
-    done
-    shopt -u nullglob
+    done < "$RUN/.rerun.tmp"
+    rm -f "$RUN/.rerun.tmp"
     echo "RERUN total=$TOTAL failed=$FAILED"
     if [ "$FAILED" -gt 0 ]; then
       exit 1
     fi
+    exit 0
+    ;;
+
+  covers)
+    AL="${1:-$RUN/assertions.list}"
+    if [ ! -f "$AL" ]; then
+      echo "用法: check-scope.sh covers [断言号清单]（缺省 $RUN/assertions.list）；清单不存在，先跑 scope+assertions"
+      exit 3
+    fi
+    TOTAL=0; N_REUSE=0; N_STALE=0; N_NEW=0
+    while IFS= read -r ID; do
+      ID="$(printf '%s' "$ID" | tr -d '[:space:]')"
+      [ -n "$ID" ] || continue
+      TOTAL=$((TOTAL + 1))
+      MOD="$(printf '%s' "$ID" | sed -nE 's/^[A-Za-z]+-([A-Za-z0-9]+)-[0-9]+$/\1/p')"
+      [ -n "$MOD" ] || MOD=UNKNOWN
+      CV="$CC/test/check/$MOD/covers.list"
+      LINE=""
+      [ -f "$CV" ] && LINE="$(awk -F'\t' -v id="$ID" '$1 == id { print $2 "\t" $3; exit }' "$CV")"
+      if [ -z "$LINE" ]; then
+        N_NEW=$((N_NEW + 1))
+        echo "NEW $ID"
+      else
+        SFP="${LINE%%"$TAB"*}"
+        SCRIPT="${LINE#*"$TAB"}"; SCRIPT="${SCRIPT#*"$TAB"}"
+        if [ "$SFP" = "$(fingerprint_of "$ID")" ]; then
+          N_REUSE=$((N_REUSE + 1))
+          echo "REUSE $ID $SCRIPT"
+        else
+          N_STALE=$((N_STALE + 1))
+          echo "STALE $ID $SCRIPT 断言原文已改"
+        fi
+      fi
+    done < "$AL"
+    echo "COVERS=ok total=$TOTAL reuse=$N_REUSE stale=$N_STALE new=$N_NEW"
+    exit 0
+    ;;
+
+  covers-write)
+    MOD="${1:-}"; ID="${2:-}"; SCRIPT="${3:-}"
+    if [ -z "$MOD" ] || [ -z "$ID" ] || [ -z "$SCRIPT" ]; then
+      echo "用法: check-scope.sh covers-write <模块码> <断言号> <脚本相对路径>"
+      exit 3
+    fi
+    D="$CC/test/check/$MOD"
+    mkdir -p "$D"
+    CV="$D/covers.list"
+    FP="$(fingerprint_of "$ID")"
+    { [ -f "$CV" ] && awk -F'\t' -v id="$ID" '$1 != id' "$CV"; printf '%s\t%s\t%s\n' "$ID" "$FP" "$SCRIPT"; } | LC_ALL=C sort > "$CV.tmp"
+    mv "$CV.tmp" "$CV"
+    echo "COVERS-WRITE $ID → $MOD/covers.list 指纹=$FP 脚本=$SCRIPT"
     exit 0
     ;;
 
@@ -371,7 +446,7 @@ case "$SUB" in
     ;;
 
   *)
-    echo "用法: bash check-scope.sh scope | assertions | bugs | deps [深度] | rerun | pass [范围] | fail <n> [说明] | verify"
+    echo "用法: bash check-scope.sh scope | assertions | bugs | deps [深度] | rerun | covers [清单] | covers-write <模块码> <断言号> <脚本> | pass [范围] | fail <n> [说明] | verify"
     exit 64
     ;;
 esac

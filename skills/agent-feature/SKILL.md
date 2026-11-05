@@ -1,27 +1,27 @@
 ---
 name: agent-feature
-description: 只写新功能涉及的代码，dev 一次完整实现，又快又稳；有泳道则同角色并发
+description: 只写新功能涉及的代码，dev 一次完整实现，又快又稳；模块依赖驱动异步并发
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdate, TaskList, mcp__codegraph__codegraph_explore
 ---
 
 # agent-feature — dev agent × cc-code 驱动功能增量执行编排器
 
-> **纯执行器**：只执行增量需求，**不规划**。需求与契约由 `/cc-code:plan-feature` 商讨定稿落盘，本命令读定稿文档直接开发，**运行中零提问**：撞上需求 / 契约缺口的部分挂起，其余照跑，结尾一次交人（唯一出处 = `../cc-code/references/dev-qa-loop.md` §九）。
+> **纯执行器**：只执行增量需求，**不规划**。需求与契约由 `/cc-code:plan-feature` 商讨定稿落盘，本命令读定稿文档直接开发，**运行中零提问**：撞上需求 / 契约缺口的部分挂起，其余模块照跑，结尾一次交人（唯一出处 = `../cc-code/references/handoff.md` §九）。
 > **主控是编排者，不扮演任何角色**：派哪个 agent 就是哪个角色，角色权限唯一出处 = `active/Agent.md` §三；主控的写权限见 `active/Agent.md` §一，⛔ 不写 L1~L3 文件。
 > **增量铁律**：只做 status「下一步」点名的 F-n 断言，绝不重推存量需求、绝不扩范围；重复开工的防护 = 结算时主控清空 status 的 F-n 指向。
 > **与 agent-mvp 的分工**：mvp 是「盖整栋楼」；feature 是「在楼里加一个房间」（无全量清算）。交付闸门 = `/cc-code:check-fix`（人手动，不在本命令流水线内）。
-> **视觉门**：与 `agent-mvp` 完全同一套（判据唯一出处 = `skills/agent-mvp/SKILL.md` 前置检查第 6 条），本命令不另立判据、不另设豁免。⛔ 本命令不派 uiux。
+> **视觉门（开工判定）**：有前端且本功能涉及页面时，`design.md` 状态必须「已锁定」——判据与 `agent-mvp` 完全同一套（判据唯一出处 = `skills/agent-mvp/SKILL.md` 前置检查第 6 条），本命令不另立判据、不另设豁免。⛔ 本命令不派 uiux。
 > **风格延用铁律**：新页只沿用已锁定的 `design.md` 数值 / 已锁组件 / 已知构图范式；⛔ 不现场发明新数值、新组件、新视觉母题——那属 `plan-uiux`（两档规则唯一出处 = `/cc-code:plan-feature` 命令正文）。
-> **并行泳道（1.18.0）**：增量 / 泳道拆分来源 = `active/tasks.md`（⛔ 不再读 `project.md` §九，也不自行拆）；开工前主控按下方「调度」表跑 `tasks-plan.sh plan <status 点名的 F 号> --done <已完成任务号>` 取调度，**照抄脚本输出做调度，不自己推理**。细则唯一出处 = `../cc-code/references/parallel-lanes.md`（本 skill 目录的同级，插件内单一出处）。
+> **依赖驱动模块（1.23.0）**：模块划分与依赖唯一出处 = `active/project.md`「模块归属」表，任务行 = `active/tasks.md` 单表（⛔ 不自行拆）；开工前主控跑 `tasks-plan.sh plan <status 点名的 F 号> --done <已完成任务号>` 取模块清单与依赖序，**照抄输出做调度，不自己推理**。细则唯一出处 = `../cc-code/references/modules.md`（本 skill 目录的同级，插件内单一出处）。
 
 ## 前置检查（启动时一次性）
 1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
 2. 确认 `dev` agent 可用（⛔ 不派 uiux）。
 3. **增量定位（⭐第一动作，见下节）**——定位失败即拒跑，后续检查全免。
-4. **视觉门（按本次增量判定）**：判据与 `agent-mvp` 前置检查第 6 条完全同一套，**先读 `status.md`「风格：」**（`design.md` §0 只在 status 缺失时兜底）——`已定未实现` → ⛔ 拒跑，指路 `/cc-code:agent-uiux`；本次增量涉及页面且 `未锁`（或 status 缺失而 `design.md` §0 = 草稿 / 缺失）→ ⛔ 拒跑，指路 `/cc-code:plan-uiux`；`已锁` → 放行（`design.md` §0 仍写「改版待实现」属 uiux 尚未补写的滞后，以 status 为准）；`无前端` / 纯后端 → 放行并标「不适用」；`未锁（冷启动豁免）` → 放行，范围仅存量未改页面（⛔ 不再二次豁免）；冷启动豁免的判定与发放流程同 `agent-mvp`。
-5. 读 `project.md` §七「日志契约」：不存在或未填实（老项目常见）→ ⛔ 拒跑，按 `dev-qa-loop.md` §九 出交人报告（下一步 `/cc-code:plan-feature`，补契约归 `architect`）；契约已填实但基建未落地 → 把「按契约搭日志基建」并入 Dev 段首个任务。
+4. **视觉门（开工判定）**：判据与 `agent-mvp` 前置检查第 6 条完全同一套，**先读 `status.md`「风格：」**（`design.md` §0 只在 status 缺失时兜底）——本次功能涉及页面时 `design.md` 状态必须「已锁定」：`已定未实现` → ⛔ 拒跑，指路 `/cc-code:agent-uiux`；`未锁 / 草稿 / 缺失` → ⛔ 拒跑，指路 `/cc-code:plan-uiux`；`已锁` → 放行（`design.md` §0 仍写「改版待实现」属 uiux 尚未补写的滞后，以 status 为准）；`无前端` / 纯后端 → 放行并标「不适用」。
+5. 读 `project.md` §七「日志契约」：不存在或未填实（老项目常见）→ ⛔ 拒跑，按 `handoff.md` §九 出交人报告（下一步 `/cc-code:plan-feature`，补契约归 `architect`）；契约已填实但基建未落地 → 把「按契约搭日志基建」并入 Dev 段首个任务。
    视觉契约前三项与缺项处置同 `agent-mvp` 前置检查第 4 条（`ux.md` §1.1 / `project.md` §一.1 / `design.md` §0）。
-6. 执行 `/cc-code:cc-code` 完成会话开启协议，锁定当前阶段与坐标。
+6. 执行 `/cc-code:cc-code` 完成会话开启协议，锁定当前坐标。
 
 ## ⭐ 增量定位（第一动作，纯查表，零推理）
 
@@ -56,7 +56,10 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ## 生命周期总览
 
 ```
-启动 → 增量定位 → ①Dev（一次完整实现）→ 校准 → 增量结算 → 结束
+启动 → 增量定位 → 取调度（tasks-plan.sh plan <F 号> → 模块清单与依赖序照抄）
+     → ①依赖驱动并发开发（modules.workflow.js 一次调用跑完整个功能；
+       每模块完成：tasks-plan.sh done 落账 + git 归属核对 + 校准）
+     → 增量结算 → 结束
                               （⛔ 无全量清算）
 ```
 
@@ -67,51 +70,50 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ```
  读 status.md「任务进度」取已完成任务号
     → 跑 tasks-plan.sh plan <F 号> --done <已完成任务号>
-    → 按 STATE / PARALLEL 分支（照抄输出）
+    → 照抄输出分支
 ```
 
 | 输出 | 动作 |
 | :--- | :--- |
-| `ok` + `ALLDONE=yes` | 本增量任务已全部完成 → 跳过 |
-| `ok` + `PARALLEL=yes` | 按 `LAYER` 逐层调 Workflow（`$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/lanes.workflow.js`，一次调用一层）；层间做栅栏归属核对并更新 `status.md`「任务进度」；Workflow 不可用 → 回退同层单条消息并发派多个 Agent（任务单与口径完全相同） |
-| `ok` + `PARALLEL=no` | 按 `LAYER` 顺序，每条 `todo` 泳道各派一次 dev，串行（泳道模式任务单；只剩一条 `todo` 就派一次） |
-| `none` | 单线程派 dev，开工前报一行「本增量单线程（无泳道）」 |
+| 全部完成 | 本功能任务已全部完成 → 跳过 |
+| `ok` | 模块清单与依赖序照抄进 Workflow（`$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/modules.workflow.js`），**一次调用跑完整个功能**；每模块完成跑 `tasks-plan.sh done <该模块任务号>` 落账 + git 归属核对；Workflow 不可用 → 唯一回退：单条消息并发派多个 Agent（任务单与口径完全相同，按同一依赖顺序与并发上限推进） |
+| `none` | 单线程派 dev，开工前报一行「本增量单线程（无模块）」 |
 | `invalid` | **响亮降级**：单线程跑完，交人报告第一行写明「本次未并发：\<ERROR 的人话\>；修表走 /cc-code:plan-feature」，并在 `status.md` 卡点写一行；⛔ 不修表、⛔ 不静默 |
 
-> 栅栏归属核对、Workflow 编排与回退细则唯一出处 = `../cc-code/references/parallel-lanes.md`。
+> 每模块完成时的落账、归属核对、Workflow 编排与回退细则唯一出处 = `../cc-code/references/modules.md`。
 
-## 阶段执行规范
+## 功能执行规范
 
 ### ① Dev 段（agent: dev）
 | 项 | 内容 |
 | --- | --- |
-| 范围 | prd 只读 F-n 命中模块小节 + §1.5 命中断言；ux 只读命中 U 项；design 只读本次新页 / 改动页的构图与已锁数值（不整份改，⛔ 不写）；data / api 只读命中契约小节（读写权限以 `Agent.md` §三 为准）；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
+| 范围 | prd 只读 F-n 命中模块小节 + §1.5 命中断言；ux 只读命中 U 项；design 只读本次新页 / 改动页的构图与已锁数值（不整份改，⛔ 不写）；data / api 只读命中契约小节（读写权限以 `Agent.md` §三 为准）；模块归属以 `project.md`「模块归属」表为准；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` §四第 7 条） |
 | 做 | 只按增量范围实现：改写命中模块；遵循 project.md 约定；⛔ 不重构无关代码；实现细节缺信息可自行决定并写进报告。有页面时只引用已锁主题数值、只用 `project.md` §一.1 登记的一个家族与一套图标；需要新数值 → 挂起该页 / 该元素（§九，下一步 `plan-uiux`），其余照做 |
-| 挂起 | 需求或契约（prd / ux / design / api / data）有缺口或冲突 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；主控按 `dev-qa-loop.md` §九 记进挂起清单，⛔ 运行中不问主人。视觉规格矛盾同样挂起，改规格归 `uiux`（`plan-uiux`），⛔ dev 不自改数值 |
-| 跑 | Agent(dev) |
+| 挂起 | 需求或契约（prd / ux / design / api / data）有缺口或冲突 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；主控按 `handoff.md` §九 记进挂起清单，⛔ 运行中不问主人。视觉规格矛盾同样挂起，改规格归 `uiux`（`plan-uiux`），⛔ dev 不自改数值 |
+| 跑 | Agent(dev)，一条模块一个 subagent（调度细节 = `../cc-code/references/modules.md`） |
 | 输出 | 增量代码 + 完成报告（文件清单 + 「完成任务号」+ 「采纳经验」一行，格式见 `Agent.md` §四第 7 条） |
-| ✅ 完成后 | 执行 `/cc-code:cc-code` 校准（静默） |
+| ✅ 每模块完成后 | 主控跑 `tasks-plan.sh done <该模块任务号>` + git 归属核对，再执行 `/cc-code:cc-code` 校准（静默） |
 
-## 增量结算（Dev 段完成即结束，⛔ 无全量清算）
+## 增量结算（全部模块完成或挂起即结束，⛔ 无全量清算）
 
-- **主控**在 `backup/milestone-log.md` 追加一行（格式见 `active/Agent.md` 归档规范），⛔ 不写进 `status.md`。
-- **任务进度**：主控在每层栅栏后与结算时更新 `status.md`「任务进度」（已完成任务号 · 进行中泳道）；本次增量全部交付后写「无」。
+- **主控**跑统一归属核对（全部 git 改动 vs 全部模块「只准写」），在 `backup/milestone-log.md` 追加一行（格式见 `active/Agent.md` 归档规范），⛔ 不写进 `status.md` 的里程碑位。
+- **任务进度**：主控在每模块完成处与结算时更新 `status.md`「任务进度」（已完成任务号 · 进行中模块）；本次功能全部交付后写「无」。
 - 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」，并把「开发」行写成「完成 · F-n · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期；下一步清空 F-n 指向，或指向遗留待办）。
-- **后台派 `curator`**（阶段 / 增量完成即派，每次结算都派；规则见 `active/Agent.md` §四第 7 条，派发与结果并入方式见 §五「派 curator」）。
-- 报告：按 `dev-qa-loop.md` §九 四段出（结果 = 已实现的断言清单；待你补答 = 挂起清单；下一步命令 + 完整 prompt，下一步含交付前人手动 `/cc-code:check-fix`；当前分支 + 建议，1.19.0 起），下一步同步写进 `status.md`。
+- **后台派 `curator`**（功能完成即派，每次结算都派；规则见 `active/Agent.md` §四第 7 条，派发与结果并入方式见 §五「派 curator」）。
+- 报告：按 `handoff.md` §九 四段出（结果 = 已实现的断言清单；待你补答 = 挂起清单；下一步命令 + 完整 prompt，下一步含交付前人手动 `/cc-code:check-fix`；当前分支 + 建议，1.19.0 起），下一步同步写进 `status.md`。
 - **不跑全量验收、不做全量回归** —— 交付闸门 = `/cc-code:check-fix`（人手动，只比对本次改动，通过后才许 pr / deploy）。
 
 > ⭐ **写 active 前必过「就地更新 + 搬运归档」**（规则单一出处 = `active/Agent.md` §四第 5 条），各写者只动自己负责的文件。
 
 ## 编排器行为准则
 
-- **你是编排器**：按阶段派对应 agent，不在主控里替角色思考，不扮演任何角色。
-- **纯执行定位**：发现增量文档缺漏 / 自相矛盾 / 断言查无内容 → 挂起该部分（§九），其余照跑，⛔ 绝不现场发明需求（那是 `/cc-code:plan-feature` 的职责）。主人结尾补答后经下一步命令按文件路由：契约问题 `architect` 改 L3、需求问题 `prd` 归 `pm`、`ux` 归 `uiux`、视觉规格走 `plan-uiux` 改 `design.md`；主控自己不改。
-- **视觉门不可绕**：本次增量涉及页面而风格未锁 → 拒跑并指路 `plan-uiux`；`已定未实现` → 拒跑并指路 `agent-uiux`；⛔ 不用「先做再说」放行；冷启动豁免只发一次。
+- **你是编排器**：按依赖序派对应 agent，不在主控里替角色思考，不扮演任何角色。
+- **纯执行定位**：发现增量文档缺漏 / 自相矛盾 / 断言查无内容 → 挂起该部分（§九），其余模块照跑，⛔ 绝不现场发明需求（那是 `/cc-code:plan-feature` 的职责）。主人结尾补答后经下一步命令按文件路由：契约问题 `architect` 改 L3、需求问题 `prd` 归 `pm`、`ux` 归 `uiux`、视觉规格走 `plan-uiux` 改 `design.md`；主控自己不改。
+- **视觉门不可绕**：本功能涉及页面而风格未锁定 → 拒跑并指路 `plan-uiux`；`已定未实现` → 拒跑并指路 `agent-uiux`；⛔ 不用「先做再说」放行。
 - **三种增量不串线**：风格落地 → `agent-uiux`；缺陷 → `plan-debug`；已规划未开发 → 本命令。⛔ 抢别的命令的活。
-- **运行中零提问**：dev 不能问用户，主控运行中也不问；要人的事一律按 `dev-qa-loop.md` §九 挂起、结尾一次交人。
+- **运行中零提问**：dev 不能问用户，主控运行中也不问；要人的事一律按 `handoff.md` §九 挂起、结尾一次交人。
 - **dev 完成报告缺「采纳经验」一行** → 续接同一个 dev 补（规则见 `active/Agent.md` §五）。
-- **每次切阶段前必须 `/cc-code:cc-code` 校准**，禁止凭记忆推进；校准静默，不打扰人。
+- **每模块完成与结算前必须 `/cc-code:cc-code` 校准**，禁止凭记忆推进；校准静默，不打扰人。
 - **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc-code/active/project.md`，不替它假设。
 - 进度以 `status.md` 为准。
 - 不向用户报告归档细节；只在结尾交人报告里报结果、待你补答与下一步。
