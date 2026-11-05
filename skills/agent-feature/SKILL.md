@@ -32,7 +32,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
        │     → ⛔ 拒跑：「这是风格落地，走 /cc-code:agent-uiux」
        ├─ 风格：已锁 → 忽略 design.md §0 的「改版待实现」（uiux 尚未补写，以 status 为准），继续往下
        ├─ 主人在说「某功能坏了 / 显示不对 / 行为不符」，且能落到某页某断言
-       │     → ⛔ 拒跑：「这是缺陷，先走 /cc-code:plan-debug，再走 /cc-code:agent-debug」
+       │     → ⛔ 拒跑：「这是缺陷，走 /cc-code:plan-debug（它会自动接 check-fix）」
        └─ 都不是 → ①
 
  ① 读 status.md「下一步」
@@ -51,7 +51,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ```
 
 > 断言编号永久稳定（A 序列不重排不复用），本次范围天然精确——就是 F-n 点名清单本身。
-> 三种增量不串线：风格落地 → `agent-uiux`；缺陷 → `agent-debug`；已规划未开发 → 本命令。
+> 三种增量不串线：风格落地 → `agent-uiux`；缺陷 → `plan-debug`；已规划未开发 → 本命令。
 
 ## 生命周期总览
 
@@ -108,7 +108,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 - **你是编排器**：按阶段派对应 agent，不在主控里替角色思考，不扮演任何角色。
 - **纯执行定位**：发现增量文档缺漏 / 自相矛盾 / 断言查无内容 → 挂起该部分（§九），其余照跑，⛔ 绝不现场发明需求（那是 `/cc-code:plan-feature` 的职责）。主人结尾补答后经下一步命令按文件路由：契约问题 `architect` 改 L3、需求问题 `prd` 归 `pm`、`ux` 归 `uiux`、视觉规格走 `plan-uiux` 改 `design.md`；主控自己不改。
 - **视觉门不可绕**：本次增量涉及页面而风格未锁 → 拒跑并指路 `plan-uiux`；`已定未实现` → 拒跑并指路 `agent-uiux`；⛔ 不用「先做再说」放行；冷启动豁免只发一次。
-- **三种增量不串线**：风格落地 → `agent-uiux`；缺陷 → `agent-debug`；已规划未开发 → 本命令。⛔ 抢别的命令的活。
+- **三种增量不串线**：风格落地 → `agent-uiux`；缺陷 → `plan-debug`；已规划未开发 → 本命令。⛔ 抢别的命令的活。
 - **运行中零提问**：dev 不能问用户，主控运行中也不问；要人的事一律按 `dev-qa-loop.md` §九 挂起、结尾一次交人。
 - **dev 完成报告缺「采纳经验」一行** → 续接同一个 dev 补（规则见 `active/Agent.md` §五）。
 - **每次切阶段前必须 `/cc-code:cc-code` 校准**，禁止凭记忆推进；校准静默，不打扰人。

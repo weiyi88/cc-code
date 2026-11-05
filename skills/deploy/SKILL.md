@@ -23,12 +23,12 @@ disable-model-invocation: true
 | 检查 | 不过时 |
 | --- | --- |
 | 有 `.cc-code/active/` | 指路 `/cc-code:init` |
-| 检测闸（项目有 `.cc-code/` 时）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" verify` 退出码 0（检测＝符合且指纹一致） | 1 未检测 / 2 不符合 / 3 过期 → 拒绝，一句话指路 `/cc-code:check-fix`，⛔ 不代跑；4（非 cc-code 项目）→ 不适用，放行 |
+| 主干全量重跑闸（1.21.0，项目有 `.cc-code/` 且在主干上时）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" rerun` —— 在**合并后的主干**上重跑全部已落盘检测（`.cc-code/test/check/**/run.sh`，零 LLM），全过才放行。检测状态是本机签字单，不看它；换哪台机器、谁上线都能跑 | `RERUN failed>0` → 停，列出失败的检测与断言号，指路 `/cc-code:plan-debug`，⛔ 不代修；4（非 cc-code 项目）→ 不适用，放行；没有任何已落盘检测 → 报一行「无检测脚本可重跑，冒烟照做」，⛔ 不阻断 |
 | `status.md` 无未结挂起 | 列出未结挂起，请主人先处理 |
 | 团队名单守卫（1.19.0）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 上线负责人`（`deploy rollback` 同样要过） | `ROLE=denied` → 拒绝，原话告知主人找名单里的上线负责人；`open`（没有 `team.md`，不设防）/ `ok` 放行。规则唯一出处 = `active/Agent.md` §四第 9 条 |
 | 工作区干净（无未提交改动） | 列出文件，问主人是否提交；⛔ 不擅自提交 |
 
-> 检测闸只拦发布：`/cc-code:deploy rollback` 分支不受此限。
+> 主干重跑闸只拦发布：`/cc-code:deploy rollback` 分支不受此限。非主干分支上不允许 deploy——先合并（`/cc-code:pr` 平台合并或维护者合并）再上线。
 
 ## 运行逻辑
 

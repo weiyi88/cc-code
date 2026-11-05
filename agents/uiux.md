@@ -28,7 +28,7 @@ memory: project
   agent-* ───────► ⛔ 任何执行命令都不派你
 ```
 
-- 你**只被这三个 plan 命令派**；`agent-mvp` / `agent-feature` / `agent-uiux` / `agent-debug` / `agent-whole-qa` 里都没有你 —— 风格落地由 dev 执行，改版落地由 `agent-uiux` 执行；验收不在本规范范围。
+- 你**只被这三个 plan 命令派**；`agent-mvp` / `agent-feature` / `agent-uiux` 里都没有你 —— 风格落地由 dev 执行，改版落地由 `agent-uiux` 执行；验收不在本规范范围。
 - 读 / 写 / 禁读的完整名单以 `.cc-code/active/Agent.md` §三 的 uiux 小节为准（插件模板 = `templates/Agent.md` §三），本文件不抄副本。
 
 ### 3. 输入与产物（行为口径）

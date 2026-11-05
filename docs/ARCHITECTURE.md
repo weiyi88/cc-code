@@ -11,9 +11,9 @@
 
 ```
 skills/      19 个目录  → /cc-code:<name> 显式调用 或 自然语言自动触发
-agents/       6 个 .md → pm / architect / dev / qa / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 双文件写者，只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者；qa 自 1.17.0 起改造为检测员——只比对本次改动，check-fix 使用；agent-whole-qa 与 debug 链暂停，待重新设计）
+agents/       6 个 .md → pm / architect / dev / qa / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 双文件写者，只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者；qa 自 1.17.0 起改造为检测员——check-fix 检测 / 汇总 / 复判、plan-debug 诊断，bugs.md 工单唯一写者；agent-whole-qa 与 agent-debug 已于 1.21.0 删除）
 hooks/        hooks.json + curator-reminder.sh（唯一的 Stop hook：经验整理保底提醒，只比时间戳，不调 AI、不联网；日常执行已不写验收记录，hook 仅在验收记录变化时触发）
-scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）+ check-scope.sh（check-fix 的范围 / 指纹 / 依赖面 / 检测状态，零 LLM）+ tasks-lint.sh（tasks.md 体检，零 LLM）+ team-check.sh（团队协作：任务分支判定 / 编号撞车与名单守卫 / 版本比较，零 LLM）+ tasks-plan.sh（plan / owners 调度：分层 / 并发 / 已完成 / 泳道文件归属，零 LLM）
+scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）+ check-scope.sh（check-fix 的范围 / 指纹 / 依赖面 / 检测状态，零 LLM）+ tasks-lint.sh（tasks.md 体检，零 LLM）+ team-check.sh（团队协作：任务分支判定 / 编号撞车与名单守卫 / 版本比较，零 LLM）+ takeover-*（1.20.0 旧项目接管取证全家桶，零 LLM）+ tasks-plan.sh（plan / owners 调度：分层 / 并发 / 已完成 / 泳道文件归属，零 LLM）
 templates/   11 个 .md 骨架（L0~L4 十件（含 design.md / tasks.md）+ bugs.md debug 施工便签；1.19.0 起另有 team.md 团队名单骨架）+ references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
 skills/cc-code/references/  共用参考（parallel-lanes.md 泳道协议唯一出处 + lanes.workflow.js 泳道 Workflow 脚本（1.18.0，一次调用一层）等，执行器正文一行指针引用）
 assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→ init.sh --codex 落用户项目
@@ -25,12 +25,14 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 > 1.10.0 起重新引入**唯一的 Stop hook**（`hooks/`，经验整理保底：只比 `gates.md` 与 curator 开工时间戳，不调 AI、不联网、同一次改动最多提醒一次）；0.5.0 的废除沿革保留，该 hook 不写任何文件内容。
 > 1.11.0 起新增**前端与视觉子系统**：`plan-uiux` ⇄ `agent-uiux` 一对新命令、`templates/design.md`、四份共用参考（`ui-gates` / `frontend-forms` / `dev-qa-loop` / `assertions`，后者由 agent-whole-qa 参考迁址）；pen 主链降级为方向卡可选介质。
 > 1.12.0 起新增**交付命令** `pr`（与 `deploy` 同为出口命令，配 `skills/pr/references/mr-template.md` 格式唯一出处）；主控的唯一显式例外改称「版本库操作」，交付只限该命令内；qa 新增「提交证据」一节。外部审查平台与 cc-code 的边界：pr 是唯一出口，打回与线上 bug 照常走 debug / feature 链。
-> 1.13.0 起 **plan 批准后自动开工**：`agent-mvp` / `agent-feature` / `agent-debug` / `agent-uiux` 四个执行命令去掉触发闸门，由对应 plan 命令在批准（或「定了」）后直接调起；没批准的规划由执行命令自己的入口检查拒跑。plan / 出口（`deploy` / `pr`）/ `just-do-it` / `init` / `agent-whole-qa` 等其余命令闸门不变。Codex 侧 plan 结束不再回锁，放开给执行命令写盘。
+> 1.13.0 起 **plan 批准后自动开工**：`agent-mvp` / `agent-feature` / `agent-uiux` 执行命令去掉触发闸门（1.21.0 起 plan-debug 亦自动调起 check-fix；`agent-debug` 已删除），由对应 plan 命令在批准（或「定了」）后直接调起；没批准的规划由执行命令自己的入口检查拒跑。plan / 出口（`deploy` / `pr`）/ `just-do-it` / `init` / `agent-whole-qa` 等其余命令闸门不变。Codex 侧 plan 结束不再回锁，放开给执行命令写盘。
 > 1.14.0 起 **执行命令运行中零提问**：plan-mvp / plan-feature 收尾加「开工前断言体检」（编排 = `templates/Agent.md` §五，判据 = `agents/qa.md`），缺口趁主人在场问完才开工；agent-* 运行中的规格缺口一律挂起（不问、不发明，其余照跑），结尾一份交人报告附下一步命令与可直接粘贴的完整 prompt（单一出处 = `skills/cc-code/references/dev-qa-loop.md` §九；能自己定 / 必须挂起的分界只在 `agents/dev.md`）。
 > 1.15.0 起 **零注释铁律**：生成项目的源码与测试代码一律不写注释（唯一出处 = `templates/project.md` §二第 6 条），dev 交付前自查一行只指向该条（`agents/dev.md` Step 4），qa 不新增审查职责。
 > 1.16.0 起 **执行去验收**：plan 断言之后 dev 一次完整实现，取消除 `agent-whole-qa` 外全部 qa 参与（规划、执行、出口命令）、自检、自修与 dev↔qa 回环——plan-mvp / plan-feature 的「开工前断言体检」（1.14.0 引入）与 plan-uiux 模式二的现状体检整步删除，日常链收敛为 pm → uiux → architect → dev；执行命令不写测试、不跑检查、无轮次、无回归，规格缺口仍按 `dev-qa-loop` §九挂起、结尾一次交人。agent-whole-qa、bug 链（plan-debug / agent-debug / bugs.md）、gates.md、qa agent（`agents/qa.md`）、curator 失败教训通道、截图基线暂缓，原样保留，待另行安排；deploy / pr 出口已去 qa。
 > 1.17.0 起 **交付前闸门 check-fix**：新增 `/cc-code:check-fix`（人手动触发，出口侧与 `pr` / `deploy` 同组、排在其前）——主链收敛为 plan（人批准）→ agent-*（dev 一次完整实现）→ check-fix（人手动）→ pr / deploy（只认「检测＝符合」）。开发状态与检测状态在 `status.md` 分开记，出口命令只认检测状态；检测指纹绑定当前代码，改动后由 `check-scope.sh verify` 判「过期」。范围 / 指纹 / 依赖面由 `scripts/check-scope.sh` 机械产出（零 LLM）。qa 改造为**检测员**（agent 不变）：只比对本次改动、写脚本跑脚本取证。`agent-whole-qa`、bug 链（plan-debug / agent-debug / bugs.md）由「暂缓」改标「暂停」，原样保留待重新设计；Codex 端本版未同步（流程图见下节）。
 > 1.18.0 起 **任务清单 + 脚本化调度 + Workflow 泳道并发**：新增 `templates/tasks.md`（L3，architect 唯一写者，阶段 / 泳道 / 任务三张表 + 并发上限与五条铁律），`project.md` §九 就地改成一句指针（原文迁 backup/retired/）；新增零 LLM 脚本 `scripts/tasks-lint.sh`（体检，architect 落盘前必过）与 `tasks-plan.sh`（`plan` 出分层 / 并发 / 已完成，`owners` 按「只准写」归属 check-fix 分片），主控照抄输出不推理；新增 `skills/cc-code/references/lanes.workflow.js`（泳道 Workflow 脚本，一次调用一层，一条泳道一个 dev subagent；Workflow 不可用回退单条消息并发 Agent）；泳道表不合规规划期拦截、执行期**响亮降级**（单线程跑完，报告首行明说「本次未并发」）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 泳道、可跨会话；旧项目升级缺 tasks.md 由 init 补建、§九 有实质内容则派 architect 迁入；Codex 端本版未同步（调度图见「并行泳道」节）。
+
+> 1.20.0 起 **旧项目接管取证（takeover）**：`/cc-code:init` 的 Track A/Track D 在脚手架完成后走「第 2T 步接管取证」——全部事实由脚本从代码确定性取得（零 LLM）：`takeover-env.sh`（环境检查与降级说明）→ `takeover-buckets.mjs`（文件分桶恒等式）→ `takeover-static.mjs`（接口/页面/数据表/设计变量/环境变量/命令/依赖，规则+字面两路并集）→ `takeover-graph.mjs`（依赖图/模块聚类/循环依赖）→ `takeover-runtime.mjs`（只加载应用读框架路由表与 SQLite 只读内省，失败带原因降级）‖ `takeover-ux.mjs`（系统 Chrome 逐页三断点四态截图与实际样式，写请求全拦截）→ `takeover-accounts.mjs`（方案 A 建号）→ `takeover-merge.mjs`（多路并集）→ `takeover-write.mjs`（事实区块，区块内唯一写者=脚本，规则唯一出处=Agent.md §一）→ `takeover-audit.sh`（写回/幽灵项/占位）→ `takeover-docs-build.mjs`（六页自包含静态文档站）+ `takeover-serve.sh` + `takeover-report.sh`（收尾结果表）。`check-fix` 判「符合」后 `takeover-run.sh refresh` 重建。探针在 `scripts/takeover-probes/`。Codex 端本版未同步。
 
 > 1.19.0 起 **团队协作（按卡隔离、按项目汇合、按 git 记人）**：`plan-feature` / `plan-debug` 落盘前由主控（`Agent.md` §一 新增的第三个 git 例外）更新本地主干并切出任务分支 `作者码/类型/内容-年月日`，上一任务未交付则不切、同分支继续、多个提交最后一起 `pr`；卡就是这条分支，不新增卡片文件。分支判定、编号撞车与名单守卫、版本比较全部是零 LLM 的 `scripts/team-check.sh`。`status.md` 与 `gates.md` 改为本机文件（init 追加 `.gitignore` 并把已跟踪的从索引摘除，文件保留）。断言 / 任务 / 页面编号带模块码，存量编号原样保留（唯一出处 = `Agent.md` §四第 8 条）；新增团队名单 `.cc-code/team.md` 与三处出口守卫（`Agent.md` §四第 9 条，君子协定非权限系统）；`init` 只升不降；新增只读 skill `version`。**选型**：不新增卡片目录或卡片文件（分支名即看板，少一个要同步的账本）；不把 `active/` 拆成每功能一份（会拆掉「同一对象只有一处描述」与 active 三判据）；撞号不靠合并解决，只在 `pr` 前对照主干零 LLM 查出并顺延本分支新增的一个。Codex 端本版未同步。
 
@@ -78,14 +80,14 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 
 映射规则：`disable-model-invocation: true` → `allow_implicit_invocation: false`，无闸门的命令 → `allow_implicit_invocation: true`（显式写出）；model 档位 haiku/sonnet/opus → gpt-5.3-codex-spark / gpt-5.4-mini / gpt-5.4(+effort high)，`inherit` 不写 model 行（继承父会话；本版不重设计 Codex 模型映射）。uiux 自 1.11.0 起为 **opus** 档（L2 双文件 + 方向卡与样板板），Codex 侧即 gpt-5.4 + effort high。角色沙箱 pm/architect/dev/qa/uiux/curator 六个一律 workspace-write（都要落盘）。源 `agents/*.md` 删除后，sync 清掉对应旧 toml，`init.sh --codex` 也会把用户项目里残留的旧 toml 搬走（零 rm）。
 
-**闸门覆盖（1.11.0，1.13.0 修订）**：除协议体 `cc-code` 外，每个命令都必须在 frontmatter 显式声明 `disable-model-invocation: true`，并由 sync 生成 `skills/<name>/agents/openai.yaml`；唯一例外是 `verify-codex.sh` 里 `GATE_OPEN` 登记的四个执行命令（`agent-mvp` / `agent-feature` / `agent-debug` / `agent-uiux`）——它们必须**没有**闸门、Codex 配置必须放开隐式调用。`verify-codex.sh` 逐个命令核对，不符即 FAIL —— 漏写闸门会让 Codex 端可被隐式调用，误放开名单外的命令同样拦下。
+**闸门覆盖（1.11.0，1.13.0 修订）**：除协议体 `cc-code` 外，每个命令都必须在 frontmatter 显式声明 `disable-model-invocation: true`，并由 sync 生成 `skills/<name>/agents/openai.yaml`；唯一例外是 `verify-codex.sh` 里 `GATE_OPEN` 登记的执行命令（1.21.0 起为 `agent-mvp` / `agent-feature` / `agent-uiux` 三个）——它们必须**没有**闸门、Codex 配置必须放开隐式调用。`verify-codex.sh` 逐个命令核对，不符即 FAIL —— 漏写闸门会让 Codex 端可被隐式调用，误放开名单外的命令同样拦下。
 
 **codex 插件不分发 custom agents 与 hooks** → 由 `init.sh --codex` 落盘到用户项目 `.codex/`（AGENTS.md 软链 + gate.sh plan 护栏 + agents toml）。plan 笼子全自动：plan-mvp / plan-feature 首行「引擎分支」条款（plan-debug 不进 plan 模式，不开护栏）让 AI 自查有无 `EnterPlanMode`——Claude 走原路，Codex 自己 `touch plan-lock` 开护栏（1.1.1 起，用户零额外操作）；另可敲内建 `/plan` 双层加固；`--yolo` 亦不可击穿（实测 0.149.0）。
 
 ## 寻址约定
 
 - 插件内文件引用统一用 `$CLAUDE_PLUGIN_ROOT/...`。
-- skill 内部配套文件用相对路径（如 `agent-whole-qa` 的 `references/*.md`）。
+- skill 内部配套文件用相对路径（如 `cc-code` 的 `references/*.md`）。
 
 ## 前端与视觉子系统（1.11.0）
 
@@ -102,14 +104,14 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
           （只在规划侧）          （不读 design.md）        （禁手改）
 ```
 
-> 1.16.0 起日常链到 dev 为止（原「五段链路」第 5 段 qa 暂缓）；视觉规则库与截图基线保留为 agent-whole-qa（手动、暂缓）的资产。
+> 1.16.0 起日常链到 dev 为止；视觉规则库保留为 plan-uiux 锁前自检资产，视觉检测层暂停（1.21.0 随 agent-whole-qa 删除收口）。
 
 | 边界 | 唯一出处 |
 | :--- | :--- |
 | 十种形态、默认栈、家族决策、三旋钮、翻译表 | 插件 `skills/cc-code/references/frontend-forms.md` |
 | 视觉判词、规则号、阈值、允许值集合、基线纪律、`gates.md` V 段写法 | 插件 `skills/cc-code/references/ui-gates.md` |
 | 一轮定义、按失败项计轮、≤3 轮、升级包、任务单最小字段 | 插件 `skills/cc-code/references/dev-qa-loop.md` |
-| 页面 / 五态 / 断点 / 转场的断言写法 | 插件 `skills/cc-code/references/assertions.md`（1.11.0 起从 agent-whole-qa 迁址，语义未变） |
+| 页面 / 五态 / 断点 / 转场的断言写法 | 插件 `skills/cc-code/references/assertions.md`（检测员最小必测集） |
 | 设计规格章节 | `templates/design.md`（生成项目 `.cc-code/active/design.md`） |
 
 ### 两个模式与一个视觉门
@@ -132,8 +134,8 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 ### 视觉地基与基线
 
 - `tasks.md` 阶段表首个阶段固定为**视觉地基**（1.18.0 起阶段表在 tasks.md，`project.md` §九 只留指针）：主题入口 + 全局框架 + 组件陈列页（不上线路由）；业务页面泳道在视觉门过之前不开工。
-- 视觉测试 `.cc-code/test/visual/`、截图基线 `.cc-code/test/visual/baseline/`、允许值集合：保留为 **agent-whole-qa（手动调用，暂缓）的资产**，日常执行不写、不冻结基线；`init.sh` 只建目录并写忽略注释，⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。
-- 运行时视觉检查（浏览器层）1.16.0 起日常不跑；该条款仅 agent-whole-qa（暂缓）使用。
+- 视觉测试 `.cc-code/test/visual/`、截图基线：**暂停层**（1.17.0 起，1.21.0 不再新建目录）；`.cc-code/design/` 必须入库，⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。
+- 运行时视觉检查（浏览器层）1.16.0 起日常不跑；视觉检测层暂停。
 
 ---
 
@@ -170,11 +172,11 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 | subagent 自带纪律 | `agents/{pm,architect,dev,qa,uiux,curator}.md` | 该 subagent | 系统提示词 |
 | 产物格式纪律 | 该文件模板头部 | 写它的角色 | 写前必读该文件 |
 | 编排纪律（串行 / 拒跑 / 增量定位） | `skills/*/SKILL.md` 正文 | 编排器主控自己 | 命令本体 |
-| 多个执行器共用的编排纪律（并行泳道） | `skills/cc-code/references/parallel-lanes.md` | agent-mvp / agent-feature / agent-uiux / agent-whole-qa 主控 | 执行器正文一行指针，⛔ 不复述 |
-| 前端视觉判词 / 规则号 / 阈值 / 允许值集合 / 基线纪律 / `gates.md` V 段写法（1.11.0；1.16.0 起兼作 agent-whole-qa（手动、暂缓）资产） | `skills/cc-code/references/ui-gates.md` | pm / uiux / architect / dev 与全部执行器 | 各文件一行指针，⛔ 不复述规则内容 |
+| 多个执行器共用的编排纪律（并行泳道） | `skills/cc-code/references/parallel-lanes.md` | agent-mvp / agent-feature / agent-uiux / check-fix 主控 | 执行器正文一行指针，⛔ 不复述 |
+| 前端视觉判词 / 规则号 / 阈值 / 允许值集合 / 测量口径（1.11.0；1.21.0 起为暂停层，服务 plan-uiux 锁前自检） | `skills/cc-code/references/ui-gates.md` | uiux（锁前自检）；其余角色不读 | 各文件一行指针，⛔ 不复述规则内容 |
 | 十种形态 / 默认栈 / 家族决策 / 三旋钮 / 格调范式卡 / 灵感配额 / 片段五步 / 原话→数值翻译（1.11.0） | `skills/cc-code/references/frontend-forms.md` | pm / uiux / architect / dev | 各文件一行指针 |
-| 开发 → 测试循环协议（一轮定义 / 按失败项计轮 / ≤3 轮 / 升级包 / 任务单字段）（1.11.0；1.16.0 起 §一~§八 服务暂缓 debug 链） | `skills/cc-code/references/dev-qa-loop.md` | 全部执行命令主控 / dev（日常只用 §九挂起交人）；§一~§八 仅 agent-debug（暂缓） | 执行器一行指针 |
-| 页面五态 / 元素 9 类 / 接口 5 类 / 全局断言（1.11.0 从 agent-whole-qa 参考迁入共享参考，语义未变） | `skills/cc-code/references/assertions.md` | dev；qa 仅 agent-whole-qa（手动、暂缓） | agent-whole-qa 内的旧位置退役，其余命令引用新路径 |
+| 挂起与交人报告协议（运行中零提问；旧 dev↔qa 回环 §一~§八 已于 1.21.0 删除） | `skills/cc-code/references/dev-qa-loop.md` | 全部执行命令 / check-fix / plan-debug 主控 | 一行指针 |
+| 页面五态 / 元素 9 类 / 接口 5 类 / 全局断言最小必测集 | `skills/cc-code/references/assertions.md` | 检测员（check-fix 检测、plan-debug 复现） | 一行指针 |
 | 触发闸门 | frontmatter `disable-model-invocation` | Claude Code 引擎 | 引擎强制 |
 
 **角色隔离靠「角色 = agent」（独立上下文），不靠开关、也不靠拆文件** —— 主控是编排者、不扮演任何角色，
@@ -213,7 +215,6 @@ codegraph MCP server **只暴露 `codegraph_explore` 一个工具**。
 | 栅栏 / 响亮降级 / 写回纪律 / Workflow 编排 | `skills/cc-code/references/parallel-lanes.md` | 三个执行器主控 |
 | 泳道 Workflow 脚本（一次调用一层） | `skills/cc-code/references/lanes.workflow.js` | 执行器主控传 args · Workflow 引擎执行；不可用回退单条消息并发 Agent |
 | dev 泳道纪律（只准写 / 自检范围 / 文件清单列全） | `agents/dev.md`「泳道模式」 | dev subagent |
-| whole-qa fan-out 的 Workflow 脚本 | `skills/agent-whole-qa/references/whole-qa.workflow.js` | agent-whole-qa 主控传 args · Workflow 引擎执行（手动调用，暂停） |
 
 ```
  tasks.md 没写泳道（STATE=none） ──► 单线程（合法答案，报一行「本阶段单线程」；老项目零影响）
@@ -249,7 +250,7 @@ codegraph MCP server **只暴露 `codegraph_explore` 一个工具**。
  下一层 … 全部层完成 ──► 阶段 / 增量结算（curator 后台整理）
 ```
 
-> 选型：栅栏同步（不选各泳道各跑各的，后者会让进度坐标与写者出现多头）；同一工作区 + 只准写边界（不选每泳道一个 git worktree，免合并步骤；冲突多了再升级）。`agent-debug` / `just-do-it` 不并行。泳道只服务 `agent-mvp` / `agent-feature` / `agent-uiux`，1.16.0 起只 dev 并发 + 栅栏归属核对，1.18.0 起一泳道一个 dev subagent、⛔ 不一任务一 subagent；`agent-whole-qa` 按功能模块 fan-out、不读 tasks.md（手动调用，暂停）。进度不写进 tasks.md，只记 status.md「任务进度」一行，续跑粒度 = 泳道。
+> 选型：栅栏同步（不选各泳道各跑各的，后者会让进度坐标与写者出现多头）；同一工作区 + 只准写边界（不选每泳道一个 git worktree，免合并步骤；冲突多了再升级）。`just-do-it` 不并行。泳道只服务 `agent-mvp` / `agent-feature` / `agent-uiux`，1.16.0 起只 dev 并发 + 栅栏归属核对，1.18.0 起一泳道一个 dev subagent、⛔ 不一任务一 subagent。进度不写进 tasks.md，只记 status.md「任务进度」一行，续跑粒度 = 泳道。
 
 ## 散落物迁移（init.sh 的判定链）
 
