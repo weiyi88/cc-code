@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.19.0** ｜ English ｜ [简体中文](./README.md)
+> Version: **1.20.0** ｜ English ｜ [简体中文](./README.md)
 
 > A minimalist development workflow system — puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
 > Constitutional principle: **own the result, not the process** (whether the result meets the requirements is the only yardstick).
