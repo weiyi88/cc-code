@@ -314,7 +314,21 @@ function tables() {
     for (const m of t.matchAll(/class\s+(\w+)\s*\([^)]*(?:Base|db\.Model|Model|DeclarativeBase)[^)]*\)\s*:([\s\S]*?)(?=\nclass\s|\n\S|$)/g)) {
       const tn = (m[2].match(/__tablename__\s*=\s*["'](\w+)["']/) || [])[1];
       if (!tn) continue;
-      const cols = [...m[2].matchAll(/^\s+(\w+)\s*(?::[^=]+)?=\s*(?:mapped_column|Column|db\.Column)\(([^\n]*)/gm)].map((c) => ({ name: c[1], type: (c[2].match(/^(\w+(?:\([^)]*\))?)/) || [])[1] || '', pk: /primary_key\s*=\s*True/.test(c[2]), ref: (c[2].match(/ForeignKey\(\s*["']([\w.]+)["']/) || [])[1] }));
+      const body = m[2];
+      const cols = [];
+      for (const c of body.matchAll(/^[ \t]+(\w+)[ \t]*(?::[^=\n]+)?=[ \t]*(?:mapped_column|Column|db\.Column)\(/gm)) {
+        let i = c.index + c[0].length, depth = 1;
+        while (i < body.length && depth > 0) { const ch = body[i]; if (ch === '(') depth++; else if (ch === ')') depth--; i++; }
+        const args = body.slice(c.index + c[0].length, i - 1);
+        const ann = (body.slice(c.index, c.index + c[0].length).match(/:\s*Mapped\[([^\]=]+)\]/) || [])[1];
+        cols.push({
+          name: c[1],
+          type: (args.match(/^\s*(\w+(?:\([^)]*\))?)/) || [])[1] || (ann || '').trim(),
+          pk: /primary_key\s*=\s*True/.test(args),
+          notnull: /nullable\s*=\s*False/.test(args) || /primary_key\s*=\s*True/.test(args),
+          ref: (args.match(/ForeignKey\(\s*["']([\w.]+)["']/) || [])[1],
+        });
+      }
       add(tn, cols, f, lineOf(t, m.index), 'rule', { model: m[1] });
     }
   }

@@ -31,7 +31,7 @@ const degraded = [];
 
 const AUTO = /^\/(docs(\/oauth2-redirect)?|redoc|openapi\.json|static\/.*|_next\/.*)$/;
 const norm = (p) => {
-  let s = String(p).replace(/:(\w+)/g, '{$1}').replace(/\[\.\.\.(\w+)\]/g, '{$1}').replace(/\[(\w+)\]/g, '{$1}').replace(/\{(\w+):\w+\}/g, '{$1}').replace(/<(?:\w+:)?(\w+)>/g, '{$1}');
+  let s = String(p).replace(/\{(\w+):[\w.]+\}/g, '{$1}').replace(/:(\w+)/g, '{$1}').replace(/\[\.\.\.(\w+)\]/g, '{$1}').replace(/\[(\w+)\]/g, '{$1}').replace(/\{(\w+):\w+\}/g, '{$1}').replace(/<(?:\w+:)?(\w+)>/g, '{$1}');
   if (s.length > 1) s = s.replace(/\/+$/, '');
   return s || '/';
 };
