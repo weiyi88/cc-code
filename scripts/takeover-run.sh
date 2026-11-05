@@ -21,17 +21,24 @@ mkdir -p "$OUT"
 ts() { python3 -c 'import time;print(int(time.time()))' 2>/dev/null || date +%s; }
 log() { echo "[takeover] $*"; }
 
-# 超时子进程：bash 3.2 与 macOS 都没有 timeout，用后台进程 + 看门狗实现
+# 超时子进程：bash 3.2 与 macOS 都没有 timeout。
+# 不用「看门狗后台进程」：它会继承 stdout 管道，脚本执行完管道也不关，外层要等到看门狗自然醒来（实测拖 260s）。
+# 改为轮询：前台循环每 0.5s 查一次目标进程是否还活着，到点先 TERM 后 KILL，再顺带清掉它可能带起的整个进程组。
 run_limited() {  # run_limited <秒> <日志文件> <命令...>
   local secs="$1" logf="$2"; shift 2
   "$@" >"$logf" 2>&1 &
-  local pid=$!
-  ( sleep "$secs"; kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null ) &
-  local dog=$!
+  local pid=$! waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$secs" ]; then
+      kill -TERM "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+      sleep 2
+      kill -KILL "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
+      break
+    fi
+    sleep 1; waited=$((waited + 1))
+  done
   wait "$pid" 2>/dev/null
-  local rc=$?
-  kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
-  return $rc
+  return $?
 }
 
 if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -lt 18 ]; then
