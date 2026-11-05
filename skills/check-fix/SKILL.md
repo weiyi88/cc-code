@@ -165,8 +165,10 @@ Workflow 的 `args`：
 
 | 结果 | 主控做的事 |
 | :--- | :--- |
-| 符合 | `check-scope.sh pass "<范围说明>"` → 把 `STATUS_LINE=` 原样写入 `status.md` 检测行（有「未验证」则行尾注明 n 项）→ `milestone-log.md` 一行 → 后台派 `curator`（规则 `Agent.md` §四第 7 条）→ 报告 |
+| 符合 | `check-scope.sh pass "<范围说明>"` → 把 `STATUS_LINE=` 原样写入 `status.md` 检测行（有「未验证」则行尾注明 n 项）→ **重建事实**（见下）→ `milestone-log.md` 一行 → 后台派 `curator`（规则 `Agent.md` §四第 7 条）→ 报告 |
 | 不符合 / 挂起未清 | `check-scope.sh fail <n> "<范围说明>"`（n = 不符合 + 挂起项数）→ 原样写检测行 → `milestone-log.md` 一行 → 后台派 `curator` → 交人报告 |
+
+**重建事实（1.20.0，仅「符合」时，且项目存在 `.cc-code/.takeover/` 即做过旧项目接管才做）**：代码改了，`active/` 里的事实区块与静态文档站就该跟着变。主控 Bash 调 `bash "$CLAUDE_PLUGIN_ROOT/scripts/takeover-run.sh" refresh "$(pwd)"`——脚本重跑静态取证与合并，只改写事实区块（规则唯一出处 = `Agent.md` §一「事实区块」）并重建 `.cc-code/docs-site/`；这是纯脚本，⛔ 不派任何 agent，不向主人报数量。事实区块之外的业务语义由对应写者在下一次 `plan-*` 时更新，本步不碰。
 
 **交人报告**（格式 = `dev-qa-loop.md` §九三段：结果 / 待你补答 / 下一步，去编号、说人话），额外列出「疑似」「多做」「未验证」三类，不隐去：
 
