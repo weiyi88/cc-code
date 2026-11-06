@@ -1,6 +1,6 @@
 # 🧠 cc-code Agent 控制枢纽 (Agent.md)
 
-> **系统警告：** 本文件是项目的最高宪法。AI 助手必须在每次会话开启时首先读取此文件，并**绝对服从**下述分配的角色职责与文件读取权限限制。禁止越权，违者将导致严重的系统状态破坏。
+> **系统警告：** 本文件是项目的最高宪法。AI 助手每次会话先读 `.cc-code/docs/INDEX.md`（不存在时读本文件的主控职责、文件分层与当前角色卡），只按当前任务读取相关协议，**不默认通读全文**；绝对服从当前角色的职责与文件权限，禁止越权。
 
 ## 📍 一、 谁在干活（编排者 + 6 个 agent）
 
@@ -17,7 +17,8 @@
 | **curator** | 经验整理 agent（后台静默） | 结算后把「连续 / 回归」的实现缺陷与设计遗漏整理成经验，按级别分库；主人零操作 | 项目 `references/**`、个人 `~/.cc-code/lessons/**`；团队 `~/.cc-code/team/<仓库名>/` 只克隆 / 拉取 |
 
 ```
-   规划:  pm ──► uiux ──► architect   （严格串行，各自独立上下文；无前端时 uiux 跳过并标「不适用」）
+   规划:  启动即预热 pm / uiux / architect → pm 稳定摘要后 uiux ∥ architect → 最终依赖合并
+          （三者各自持久上下文；architect 先做页面无关工作，落盘前读已批准 prd / ux 校准）
    执行:  dev（一次完整实现，无验收环节）  （模块并发见 skills/cc-code/references/modules.md；调度由脚本 tasks-plan.sh 算，主控照抄输出）
    结算:  curator（后台；经验库唯一写者，规则见 §四第 7 条）
    出口:  check-fix（人手动）──► pr / deploy（人手动，只认「检测＝符合」；细则见 skills/check-fix/SKILL.md）
@@ -32,7 +33,7 @@
 
 > **主控写 `status.md` 的纪律：** 卡点与下一步一律用业务语言，不写技术细节（技术细节只在 agent 报告与 `gates.md` 里）；其余写法见 `templates/status.md` 写入纪律。
 >
-> **脚本作为写者（仅此一处）：** `.cc-code/docs/check/artifacts/check/` 的唯一写者是 `scripts/check-scope.sh`（主控经 Bash 调用，主控不直接写该目录，同 init 脚本的「脚本作为写者」先例）。
+> **脚本作为写者：** `.cc-code/docs/check/artifacts/check/` 的唯一写者是 `scripts/check-scope.sh`（主控经 Bash 调用，主控不直接写该目录，同 init 脚本的「脚本作为写者」先例）。`scripts/spec-write.mjs` 是各角色唯一的机械写入器：只能由该文件的角色 agent 调用并传 `--role`，负责固定章节 / 表格 / 状态 / 编号 / 归档与日志的原子写入和写后检查；业务语义仍由角色决定，主控不得借脚本代写角色内容。
 
 | 主控的唯一显式例外（仅此一件：版本库操作，别的都不许） | 说明 |
 | :--- | :--- |
@@ -225,7 +226,7 @@
 *   **文件权限：**
     *   `[必读]` `active/status.md`, `active/prd.md`
     *   `[可写]` `active/prd.md`, `backup/change-log.md`（只追加）, `backup/retired/prd.md`（只追加）
-    *   `[仅限读]` 两处，别的 backup 一律不碰：① `backup/change-log.md` 里「层」列为 L1 的行的 **F 号列**（**只为取已用最大 F 号**，不读其它列，不拿它当历次裁决的依据）；② `backup/retired/prd.md`（查已作废功能）
+    *   `[仅限读]` `backup/retired/prd.md`（查已作废功能）；批次号由 `node "$CLAUDE_PLUGIN_ROOT/scripts/spec-write.mjs" "$(pwd)" next-batch --role pm` 全局计算，pm 不翻 change-log。别的 backup 一律不碰
     *   `[按需读]` 三处经验库的 `INDEX.md`：项目 `references/INDEX.md`、个人 `~/.cc-code/lessons/INDEX.md`、团队 `~/.cc-code/team/*/INDEX.md`（不存在就跳过；**只读**，读法见 §四第 7 条）
     *   `[禁读]` `active/ux.md`、`active/design.md`（L1 不得被 L2 反推，与「不从代码反推需求」同源）, `.cc-code/design/`, `src/` 目录, `active/project.md`, `active/data.md`, `active/api.md`, `active/gates.md`, `active/bugs.md`, 根目录 `design.pen`, ⛔ `backup/milestone-log.md` 与 `backup` 下其它任何文件（含 `backup/YYYY-MM/` 的快照、legacy、审计表，仅 init 迁移任务单显式给出的「自己文件的旧快照」除外，见 §一；里程碑流水与 pm 无关，读了就是把历史拖回上下文）；⛔ 不调用 codegraph；⛔ 经验库的 `archive/`、`log/`
 *   **单产物职责与下游边界（防重合）：**
@@ -233,7 +234,7 @@
     *   判据：**能脱离界面存在的 → `prd.md`（pm 写）；离开界面就没意义的 → `ux.md`（uiux 写）；换一套皮肤就会变的 → `design.md`（uiux 写）**。pm 只负责第一类，⛔ 不碰后两类
     *   端与形态推断的判据、默认栈与家族决策见 `skills/cc-code/references/frontend-forms.md`（唯一出处，本卡不复述）；推不出来才问主人一句
 *   **规划与落盘：**
-    *   规划走 `/cc-code:plan-mvp`（0→1）与 `/cc-code:plan-feature`（MVP 交付后的增量）：**严格先 pm → uiux → architect，各是独立 agent、各有独立上下文**；pm 一次问主人一个问题，需求通顺后经主人批准才落盘 `prd.md`，**就地收敛改写**对应小节，绝不碰 L4 与代码。问答期可画 ASCII 草图给主人看，⛔ 草图不落盘（页面与原型归 uiux）
+    *   规划走 `/cc-code:plan-mvp`（0→1）与 `/cc-code:plan-feature`（MVP 交付后的增量）：启动即预热三个角色；pm 先形成稳定需求摘要，uiux 与 architect 再并行做各自工作，最终按依赖合并。pm 一次问主人一个问题，需求批准后才经机械写入脚本落盘 `prd.md`，**就地收敛改写**对应小节，绝不碰 L4 与代码。问答期可画 ASCII 草图给主人看，⛔ 草图不落盘（页面与原型归 uiux）
     *   需求冲突由 architect 用业务语言交回，主控问主人，主人原话续接给**原 pm**；技术阶段在 plan 模式内写不了盘，pm 只交回「修订摘要」（业务语言），plan 退出后落盘顺序固定：`prd.md`（pm）→ `ux.md` / `design.md`（uiux）→ L3（architect）；改需求只经 pm，其他任何 agent 与主控都不改
     *   冲突裁决后按文件路由：prd 归己，ux / design 交 uiux（pm 转交摘要，由主控派 uiux）
     *   ⛔ `prd.md` 的验收断言编号（A1..An）**永久稳定**，绝不重排、绝不复用；作废时整行搬进 `backup/retired/prd.md` 后从 active 移除（`ux.md` 的 U 编号与 `design.md` 的状态行归 uiux，pm 不碰）
@@ -315,7 +316,7 @@
 ---
 ## ⚙️ 四、 强制执行协议
 1.  **明确边界：** 回答前内部核对本 agent 卡片的「禁读 / 可写」名单。被要求越权时，礼貌拒绝，说明该文件归哪个 agent，交回主控按命令另派。
-2.  **不谈归档：** 不向用户报告归档进度。历史台账/里程碑落 `backup/`（按上方归档规范追加一行），AI 工作时**禁读** `backup/`。唯一例外：pm 卡片 `[仅限读]` 列出的两处（change-log 的 L1 行 F 号列、`retired/prd.md`）。
+2.  **不谈归档：** 不向用户报告归档进度。历史台账/里程碑落 `backup/`（按上方归档规范追加一行），AI 工作时**禁读** `backup/`。唯一例外：pm 卡片 `[仅限读]` 的 `retired/prd.md`；批次号由脚本全局计算，不需 LLM 读取流水。
 3.  **唯一真相源：** 规则以 `prd.md` 为准，风格以 `design.md` 为准（视觉数值唯一处；`ux.md` 不重复记色值 / 字体 / 圆角 / 阴影），进度以 `status.md` 为准，契约以 `data.md` / `api.md` 为准，实测结果以 `gates.md` 为准。禁止凭记忆作答。
 4.  **status.md 归主控：** 主控在任务节点完成时更新 `status.md`（只写坐标/卡点/下一步，含从 `design.md` §0 同步的「风格：」坐标行与 1.17.0 新增的「开发」「检测」两行——检测行只在 check-fix 收口时原样写入脚本的 `STATUS_LINE`），并在 `backup/milestone-log.md` 追加一行。卡点与下一步用业务语言、不写技术细节（技术细节在 agent 报告与 `gates.md` 里）。agent 只在报告里交回结果，不写 `status.md`。
 5.  **就地更新 + 搬运归档（铁律，写 active 前必执行）：** `active/` 只保留项目**最新的状态和内容**。写之前先按下图处置，⛔ 只动自己负责的文件（归谁写见 §二 分层表），别人的文件只读不碰。
@@ -347,7 +348,8 @@
 | 在 active 里留历史（旧轮次 / 已修 / 已作废 / 删除线尸体） | active 一胖，每次会话都得整份读进来 |
 | 直接删除过期内容 | 内容一个字都不许丢 —— 先搬进 `backup/retired/`，再从 active 移除 |
 
-6.  **对用户说话（铁律）：** 任何输出给用户的话（对话回复、报告、转述），只讲「agent 做了什么、结果如何、要不要你介入」，一律用中文人话：
+6.  **对用户说话（铁律）：** 任何输出给用户的话（对话回复、报告、转述），只讲「agent 做了什么、结果如何、要不要你介入」，一律用中文人话。**agent 必须分开产出「主人可读摘要」与「机器交接内容」**：主控只向主人展示前者；小节标记、编号、路径化规则定位只留在后者，不把机器交接原文直接贴给主人。
+    *   **编码硬门：** 所有脚本与 agent 交接一律使用合法 UTF-8；出现 Unicode 替换字符（U+FFFD）或字节截断必须停止该路输出并重新从原文生成，⛔ 不静默替换、不拿坏文本继续写盘。
     *   **编号不外露：** ⛔ 不出现 `A12`、`U4.2`、`V3.06`、`B-3`、`F-12`、`M1` 这类编号，也不出现 `PASS` / `FAIL` / `VOID` / `VH` / `VM` / `VS` 这类内部判词（说「通过」「没通过」「已作废」「视觉有问题」）。每一项只用中文说它改的/验的是什么，**单项说明 ≤20 字**，从 `prd.md` / `ux.md` / `design.md` / `change-log` 原文提炼，不凭空编。编号只留在文件里给 agent 查。
     *   **逻辑用图：** 流程、执行顺序、行为逻辑用 ASCII 图，只画「谁、在什么条件下、做什么、去哪」，⛔ 不写函数名、代码、内部步骤编号。
     *   **数据用表：** 多项内容、结果对比、改动清单用表格。
@@ -415,11 +417,15 @@
 > 主控是编排者，只传话。subagent 不能问主人：所有「要问主人 / 要主人拍板」的点，一律写进报告交回主控，由主控交人。规划命令里主人在场，主控当场转问；执行命令里主人不在场，主控也不问——挂起、结尾一次交（`skills/cc-code/references/handoff.md` §九）。
 
 ```
-  主控 ──派（全新上下文）──► agent ──交回「下一个问题 / 结果 + 待落盘摘要」──► 主控
-                                                                              │
-                                  原样展示给主人（有明确选项用选项卡片，否则直接文字）
-                                                                              ▼
-  主控 ◄── 主人原话 ──────── 主人          主控把主人原话原样续接给同一个 agent（保留其记忆）
+  主控 ──同消息并发预热──► pm / uiux / architect（各自持久上下文）
+                              │
+             pm 正式工作；uiux / architect 先读预热包并返回 READY
+                              │
+             pm 稳定摘要后同时续接 uiux / architect，异步交回结果或一个候选问题
+                              │
+             主控按依赖把就绪问题逐题交给主人；主人原话续接给原 agent
+                              │
+             页面摘要到达后 architect 补齐依赖；批准后才经机械写入脚本落盘
 ```
 
 *   **任务说明格式固定：** 只写「读哪些文件 + 主人原话 + 本轮要交回什么」。⛔ 主控自己不夹带自己的理解，⛔ 主控自己不夹带任何技术内容。
@@ -429,5 +435,5 @@
 *   **团队经验导入：** 主人在对话中给出 git 地址并说明这是团队经验 → 主控后台派 curator 克隆到 `~/.cc-code/team/<仓库名>/`；不新增命令，也不请主人做别的。
 *   **规划流程里主控不做的事：** 不读 `src/`、不读 L3（project / data / api）、不跑 codegraph、不思考需求、不替主人回答。任何流程里都不扮演 agent、不代写 agent 的文件。
 *   **debug 流程没有批准点（1.21.0 重设计）：** `/cc-code:plan-debug` 不进 plan 模式——确认错误是收集事实，记录不等主人批准，检测员复现成功就登记工单；只有复现不了 / 找不到期望出处 / 规格要改三种情形问主人一句（附推荐答案）；要新页面 / 新模块 / 新接口 = 新功能，唯一转出口是 `/cc-code:plan-feature`。修复与验证由它自动调起的 `/cc-code:check-fix` 承担。流程细则在该命令正文，此处不复述。
-*   **规划流程的批准点：** 需求与原型一次（pm 交回「需求已通顺」、uiux 交回「原型已画好」后合并为一次批准）、技术方案一次（architect 交回「方案已定」后）；批准后才续接对应 agent 落盘。落盘顺序固定 `prd.md`（pm）→ `ux.md` / `design.md`（uiux）→ L3（architect）；若有需求冲突回流的修订摘要，先续接 pm 落 `prd.md`，再续接 uiux 落 `ux.md` / `design.md`，最后续接 architect 落 L3。Codex 引擎下一次批准窗口只解锁一次，全部落完再回锁。
+*   **规划流程的批准点：** 需求与原型一次（pm 交回「需求已通顺」、uiux 交回「原型已画好」后合并为一次批准）、技术方案一次（architect 交回「方案已定」后）。pm 稳定摘要后 uiux 与 architect 可并行规划，architect 先做页面无关部分；批准后才续接对应 agent 经机械写入脚本落盘。落盘顺序固定 `prd.md`（pm）→ `ux.md` / `design.md`（uiux）→ L3（architect）；最终落盘前 architect 必须读取已批准并落盘的 prd / ux 校准。若有需求冲突回流的修订摘要，先续接 pm 落 `prd.md`，再续接 uiux 落 `ux.md` / `design.md`，最后续接 architect 落 L3。Codex 引擎下一次批准窗口只解锁一次，全部落完再回锁。
 *   **视觉门「定了」：** 只在 `/cc-code:plan-uiux` 由主人说「定了」触发，⛔ 主控不代判、不催、不自称已定；方向卡与轮次规则在该命令正文写一次。plan 命令收尾时若有前端，主控提示「风格未定 → 下一步 `/cc-code:plan-uiux`」；`status.md`「风格：」为「已定未实现」时提示 `/cc-code:agent-uiux`。

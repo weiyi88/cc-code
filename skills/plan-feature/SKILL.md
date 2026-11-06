@@ -13,7 +13,7 @@ disable-model-invocation: true
 > **本命令的主控只是传话员**：问需求、判冲突的是 `pm` agent；问页面、布局与已锁视觉规格的是 `uiux` agent；读代码、算爆炸半径、问技术的是 `architect` agent。主控不读代码、不读技术文档、不跑 codegraph、不思考需求、不替主人回答。
 > **主人批准两次**：需求与原型一次、技术方案一次。批准即定稿，落盘后无二次验收。
 
-## ⛔ 六条铁律（违反任一即本次规划无效）
+## ⛔ 七条铁律（违反任一即本次规划无效）
 
 ### 铁律 1：第一动作 call EnterPlanMode
 触发后，在 call `EnterPlanMode` 之前，**不许做任何动作**：
@@ -34,28 +34,18 @@ disable-model-invocation: true
 ### 铁律 4：契约漂移禁沉默
 architect 撞出「代码 ≠ `active/api.md` / `active/data.md` 契约」时，**立即交回主控，逐条请主人二选一**：改代码回归契约 / 修契约并记录。禁止默默按代码算、也禁止默默按契约算。
 
-### 铁律 5：禁批量决策清单，一次一个问题
-⛔ 禁止「全量输出决策清单，可全量接受 / 逐项修订 / 否决某项」。
-pm / uiux / architect 每轮只交回**一个**模糊点或**一条**冲突；主控不合并、不拆分、不追加。
+### 铁律 5：异步产出，单队列逐题
+pm / uiux / architect 可异步工作并各自交回**一个**模糊点或**一条**冲突；主控按依赖放入 `.cc-code/.runtime/context/questions.json`，每次只向主人提出一个。未就绪的问题缓存，前提改变时作废受影响的条目；主控不轮询、不同步等待其他 agent。
+
+队列机械操作只用 `scripts/plan-queue.mjs`：候选问题 `offer`，需求稳定 `ready-prd`，页面摘要就绪 `ready-ux`，取下一问 `next`，主人回答后 `answer`，局部作废 `invalidate`，需求基线改变时先 `reset` 清空旧问题与依赖状态；主控不手编 JSON。
 
 ### 铁律 6：禁塞单一文件，越权红线
-⛔ 禁止把所有产出一股脑写进 `active/prd.md`。必须按内容性质路由到对应层的文件，**一层一文件一个 agent**（见「五、落盘路由表」）。
+⛔ 禁止把所有产出一股脑写进 `active/prd.md`。按内容性质路由到对应层文件；每个 active 文件的唯一写者与禁写边界只看 `active/Agent.md` §二、§三，本命令不抄副本。主控只写 `status.md`，不改 `Agent.md`、`gates.md`、`bugs.md`、src 或测试目录；已锁 `design.md` 只能按本命令免门档补构图，其余视觉修改回 `plan-uiux`。
 
-```
-⛔ active/gates.md、active/bugs.md —— 本命令绝不写
-⛔ src/ 与测试目录                  —— dev 唯一域，本命令绝不写
-⛔ active/Agent.md                  —— 插件规范文件（唯一写者 = init 脚本），本命令一个字不许动
-⛔ active/design.md 已锁定后         —— 只能经 /cc-code:plan-uiux（模式二）改；本命令只在免门档补 §十 构图
-✅ active/status.md                 —— 主控唯一落盘动作（坐标 / 卡点 / 下一步 / 「风格：」行）
+### 铁律 7：启动预热，pm 后双轨
+进入规划模式并做完规范预检后，同一条消息并发创建 pm / uiux / architect 三个持久 agent：pm 正式工作，uiux 与 architect 只读预热包并返回 READY。pm 稳定摘要后同时续接两者；architect 先做不依赖页面的侦察与技术工作，收到页面摘要后补齐依赖，最终落盘前读取已批准的 prd / ux 校准。
 
-每个 active 文件只有一个写者：pm → prd；uiux → ux / design；
-architect → project / tasks / data / api；dev → src；
-curator → references/（经验库）。任何阶段无例外：
-主控绝不自己 Write / Edit 这些文件（含「顺手补一行」「体检后补救」「落到实际文件」），
-要改一律派对应写者 agent。
-```
-
-> **视觉门两端同源**：本命令的批准条件 = 执行器（agent-*）开工检查的同源判据——有前端项目 agent-* 开工时检查 `design.md`「已锁定」，按 `status.md`「风格：」行判（该行缺失时回退看 `design.md` §0）：「已定未实现」→ 先走 `agent-uiux`；「未锁」（无冷启动豁免）→ 本次涉及页面就停下先走 `plan-uiux`；「已锁」→ 放行；「纯后端」→ 放行并标视觉不适用。判据只在本命令 §三 与执行命令各写一次，⛔ 不各自另立。
+> **视觉门两端同源**：规划与执行器都按 `status.md`「风格：」行判，缺失时才回退 `design.md` §0；状态映射唯一出处 = `templates/design.md` §0.2，本命令只在 §三 写一次流程路由。
 
 ---
 
@@ -66,37 +56,33 @@ curator → references/（经验库）。任何阶段无例外：
   │
 Step0 ⭐ 进入规划模式（第一动作，写盘当场锁死）
   │ ═══════════ 需求与原型阶段（规划模式内，只读 + 文字）═══════════
-Step0.5 规范体检门（主控只看形态，不读内容）
+Step0.5 规范体检门（主控只跑脚本，不读内容）
+  │     node "$CLAUDE_PLUGIN_ROOT/scripts/spec-lint.mjs" "$(pwd)" --mode draft
   │     目录形态偏离 → ⛔停手，要求主人自己先跑 /cc-code:init（主控不代跑）
   │     宪法为旧版   → ⚠️只提醒主人自己跑 /cc-code:init，不阻断；⛔ 主控不代跑 init、不改任何 active 文件
   │     有前端但风格未锁 → ⚠️ 记一条提醒（不阻断）：本次若涉及页面，开工前按 `status.md`「风格：」补门（未锁 → plan-uiux；已定未实现 → agent-uiux）
   │
-Step1 派 pm（全新上下文）
-  │     读：status、prd、三处经验 INDEX ＋ 主人原话（新需求原文）
-  │     pm 自己锁基线：模块清单与状态、断言最大号、Out of Scope
+Step1 生成最小上下文包并同消息并发创建三个持久 agent
+  │     node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command plan-feature --role pm --stage requirements --mode feature --project "$(pwd)" --print
+  │     node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command plan-feature --role uiux --stage bootstrap --mode feature --project "$(pwd)" --print
+  │     node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command plan-feature --role architect --stage bootstrap --mode feature --project "$(pwd)" --print
+  │     pm：正式读需求包 + 新需求原文，锁模块与断言基线
+  │     uiux：读预热包与稳定现有 ux / design，返回 READY，不问主人
+  │     architect：读技术预热包与通用代码事实，返回 READY，不问主人
   │
-Step2 问答循环（主控只传话）
-  │   ┌─────────────────────────────────────────────────┐
-  │   │ pm 的问题 / 冲突 ──原样──► 主人                     │
-  │   │   有明确选项 → 选项卡片；没有 → 直接文字              │
-  │   │ 主人的话 ──原样──► 同一个 pm（续接，不新派）          │
-  │   └─────────────────────────────────────────────────┘
-  │   pm 在循环里完成：
-  │     ① 需求逐点三态判定（文档层，禁悬空）
-  │     ② 冲突逐条硬门控（冲突源 1~5，一次一条，四选一）
-  │     ③ 逻辑图 + 差异表（需求侧）
-  │     ④ 逐点定结论至通顺（定义见 `active/Agent.md` §四第 10 条：本次涉及的小节都有结论；常见做法用默认不问）
-  │   pm 交回「需求已通顺 + 待落盘摘要」才出循环
+Step2 pm 问答（主控只传话）
+  │   pm 完成需求三态、冲突源 1~5、逻辑图与差异表，逐题交主人裁决
+  │   等待期间 uiux / architect 后台预热，主控不空等
   │
-Step2.5 派 uiux（全新上下文；主控把 pm 的待落盘摘要原样转交）
-  │     读：status、prd、ux、design.md、三处经验 INDEX ＋ 主控转交的 pm 摘要
-  │     先判视觉门（与执行器开工条件同一判据，status 优先）：
-  │       ├─ 本次涉及页面 + status「风格：」未锁（无冷启动豁免）→ ⛔ 停下交回「先走 plan-uiux」；
-  │       ├─ 本次涉及页面 + status「风格：」已定未实现 → ⛔ 停下交回「先走 agent-uiux」；
-  │       │                                     本命令不落这部分
-  │       └─ 纯后端            → 交回「视觉不适用」，规划继续，摘要标「视觉：不适用（纯后端）」
-  │     再判页面侧：冲突源 6 / 9 一次一条；新页版式按「两档」（见第四节）
-  │     交回：下一个问题 / 冲突；或「原型与构图已通顺 + 待落盘摘要」
+Step2.5 pm 交回「需求已通顺 + 稳定摘要」→ 生成双轨包并同消息续接两个原 agent
+  │     node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command plan-feature --role uiux --stage layout --mode feature --project "$(pwd)" --input .cc-code/.runtime/context/pm-summary.md --print
+  │     node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command plan-feature --role architect --stage technical --mode feature --project "$(pwd)" --input .cc-code/.runtime/context/pm-summary.md --print
+  │   ├─ uiux：先判视觉门，再做页面冲突源 6 / 9、新页两档与原型构图
+  │   └─ architect：先做不依赖页面的代码侦察、数据 / 接口 / 架构工作
+  │   两者各自交回一个候选问题或摘要；主控按依赖逐题交给主人
+  │   uiux 页面摘要到达后，刷新 architect technical 包并续接原实例补页面相关技术部分：
+  │     node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command plan-feature --role architect --stage technical --mode feature --project "$(pwd)" --input .cc-code/.runtime/context/ux-summary.md --print
+  │   architect 最终方案不得早于页面摘要完成
   │
 Step3 ⭐ 退出规划模式，两份摘要原样交主人批准【批准一：需求与原型】
   │     不批 → 回 Step2 / Step2.5（需求问题回 pm、页面问题回 uiux）；批准 ↓
@@ -112,10 +98,9 @@ Step4 落盘（同一解锁窗口内按序）：pm 落 prd → uiux 落 ux
   │ ═══════════ 技术阶段 ═══════════
 Step5 ⭐ 重新进入规划模式
   │
-Step6 派 architect（全新上下文）
-  │     读：status、prd、ux、三处经验 INDEX（项目 / 个人 / 团队，不存在跳过）、代码索引与代码 ＋ 主人原话
-  │     （⛔ 不读 design.md；家族与形态从 prd §〇 与 ux §一 取）
-  │     architect 自己做代码侦察（见第三节），主控一个字不碰
+Step6 续接原 architect（⛔ 不新派）
+  │     读取已落盘 prd / ux 校准完整方案（⛔ 不读 design.md）
+  │     独立侦察与技术结论已在 pm 摘要后并行形成；此处只补依赖与最终校准
   │
 Step7 问答循环（对象换成 architect）
   │     契约漂移 / 契约冲突 / 技术问题，一次一条
@@ -129,7 +114,7 @@ Step9 落盘（同一解锁窗口内按序）：
   │     再续接 architect 落盘：project / tasks / data / api
   │     （project.md §六.1 模块归属表按新增 / 受影响模块就地改写；
   │       tasks.md 只写本 F-n 的任务行——pr 时脚本归档「完成」行，architect 不清旧行；
-  │       落盘后 architect 自己跑 tasks-lint.sh，到 LINT=ok 才交回，小结附 LINT 行）
+  │       落盘由对应角色调用 spec-write.mjs 原子写入并自动检查，只回违规项）
   │
 Step10 主控更新 status.md（下一步 = 「F-n 已规划未开发」，agent-feature 只认这一态）
   │      → 直接调用 /cc-code:agent-feature 自动开工（⛔ 不再停下等主人敲命令；入口检查不过它会自己拒跑；
@@ -330,7 +315,7 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 
 **判据速查：** 能脱离界面存在的 → L1；页面结构、交互与布局 → L2 `ux.md`；换一套皮肤就会变的视觉数值与长相 → L2 `design.md`（锁后只经 `plan-uiux` 改）；只有工程师关心的 → L3；**回答「当时怎么决定的」→ 不落盘（change-log 一行留痕）**。
 
-**增量批次号（F-n）：** pm 落盘时读 `backup/change-log.md` 已有最大 `F-n`，本次取 `F-(n+1)`（pm 卡片 `[仅限读]` 授权，见 `Agent.md` §三）；pm 把 F 号与新断言号回报主控，主控写进 `status.md`，uiux 与 architect 从 status 读到同一个 F 号。同一需求在所有命中文件用同一个 F 号，`change-log.md` 一行即跨文件追溯链。⭐1.19.0 起 `change-log.md` 与 `status.md` 都是本机文件，F 号只是**本机**把同一次落盘串起来的批次号，**不再承担跨人唯一性**；跨人的唯一标识是任务分支名与断言号 / 任务号里的模块码（见「任务分支」一节与 `Agent.md` §四第 8 条）。
+**增量批次号（F-n）：** pm 落盘前跑 `node "$CLAUDE_PLUGIN_ROOT/scripts/spec-write.mjs" "$(pwd)" next-batch --role pm`，由脚本读取 `backup/change-log.md` 的全局最大 `F-n` 并取下一号（⛔ 不再由 LLM 只扫 L1 行）；pm 把 F 号与新断言号回报主控，主控写进 `status.md`，uiux 与 architect 从 status 读到同一个 F 号。同一需求在所有命中文件用同一个 F 号，`change-log.md` 一行即跨文件追溯链。⭐1.19.0 起 `change-log.md` 与 `status.md` 都是本机文件，F 号只是**本机**把同一次落盘串起来的批次号，**不再承担跨人唯一性**；跨人的唯一标识是任务分支名与断言号 / 任务号里的模块码（见「任务分支」一节与 `Agent.md` §四第 8 条）。
 
 > ⚠️ **台账不是章节**：台账是 `backup/change-log.md` 全局流水表（列结构见 `Agent.md` 归档规范），每次增量只加**一行 / 每批**。
 
@@ -353,17 +338,15 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 
 | 轮次 | 读哪些文件 | 本轮要交回什么 |
 | --- | --- | --- |
-| 首派 pm | `active/status.md`、`active/prd.md`、三处经验索引（`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`，不存在则跳过）（`backup/retired/prd.md`、`backup/change-log.md` 由 pm 按自己卡片授权自行读，任务说明不列；pm ⛔ 不读 `ux.md`、⛔ 不读 `design.md`） | 下一个问题或一条冲突（一次一个）。每个需求点先落三态格（冲突源 1~5）；冲突按四选一摆给主人；通顺按 `active/Agent.md` §四第 10 条（本次涉及模块的各小节都有结论、断言可判真假、默认项进「我替你定了」）；通顺后交回待落盘摘要（逻辑图 + 差异表需求侧，每行含落盘文件与写者） |
-| 续接 pm | 同上 | 下一个问题 / 冲突；或「需求已通顺 + 待落盘摘要」 |
-| pm 落盘 | 同上 | 落盘 prd.md（就地改写，取 F 号，追加 change-log），回报落盘清单、F 号、新断言号与「采纳经验」一行 |
-| 首派 uiux | `active/status.md`、`active/prd.md`、`active/ux.md`、`active/design.md`、`active/project.md` §一.1（家族与主题入口）、三处经验索引（同上）、主控原样转交的 pm 摘要 | 先答视觉门（按 status「风格：」判：涉及页面且 `未锁`（无豁免）→ 停下交回走 `plan-uiux`；`已定未实现` → 停下交回走 `agent-uiux`；纯后端 → 交回「视觉不适用」）；再按冲突源 6 / 9 一次一条交回；判新页版式两档；通顺按 `active/Agent.md` §四第 10 条；通顺后交回待落盘摘要（页面清单、ASCII 原型、五态、断点、构图、我替你定了，每行含落盘文件与写者） |
-| 续接 uiux | 同上 | 下一个问题 / 冲突；或「原型与构图已通顺 + 待落盘摘要」 |
-| uiux 落盘 | 同上 | 落盘 ux.md（就地改写、新页追加在页章末尾；U 序列续编）；免门档同步补 design.md §十 构图；追加 change-log，回报落盘清单、档位（免门档 / 不适用）与「采纳经验」一行 |
-| 首派 architect | `active/status.md`、`active/prd.md`、`active/ux.md`、`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`（三处经验索引，不存在则跳过）、代码索引与代码（⛔ 不读 `design.md`） | 每个需求点的代码现状、爆炸半径、目录对账、测试影响；契约漂移与契约冲突一次一条交回；需求写不通就交回业务语言冲突；通顺后交回待落盘摘要（差异表技术列 + 技术方案要点） |
-| 续接 architect | 同上 | 下一个问题 / 冲突；或「技术方案已通顺 + 待落盘摘要」 |
-| architect 落盘 | 同上 | 落盘 project.md、tasks.md、data.md、api.md（就地改写；project.md §六.1 模块归属表按新增 / 受影响模块就地改写；tasks.md 只写本 F-n 的任务行，一张表：任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态——pr 时脚本归档「完成」行，architect 不清旧行；采纳的跨项目经验写进 project.md §五 特殊约束；追加 change-log；落盘后自己跑 tasks-lint.sh 到 LINT=ok 才交回），回报落盘清单、LINT 行与「采纳经验」一行 |
+| 启动 pm | 生成器产出的需求上下文包 + 新需求原文 | 一个问题 / 一条冲突；或「需求已通顺 + 稳定摘要」 |
+| 启动 uiux（预热） | 生成器产出的 uiux 预热包（含稳定现有 ux / design 的必要小节） | 一行 READY；不问主人、不写文件 |
+| 启动 architect（预热） | 生成器产出的技术预热包 + 通用代码事实 | 一行 READY；不问主人、不写文件 |
+| 续接 pm | 原上下文 + 主人原话 | 下一问题 / 冲突；或稳定摘要；批准后由机械写入脚本落 prd，附 F 号与新断言号 |
+| 续接 uiux（pm 摘要后） | 原预热上下文 + pm 稳定摘要 | 视觉门结果；一个页面问题 / 冲突；或「原型与构图已通顺 + 页面摘要」；批准后落 ux / design 构图 |
+| 续接 architect（pm 摘要后） | 原预热上下文 + pm 稳定摘要 | 页面无关的代码现状、爆炸半径、数据 / 接口 / 架构结论或一个技术问题 |
+| 续接 architect（页面摘要后） | 原上下文 + uiux 页面摘要；最终加读已落盘 prd / ux | 完整技术方案；批准后由机械写入脚本落 project / tasks / data / api，附 LINT 行 |
 
-> 经验的读法、转写、「采纳经验」行格式与优先级单一出处 = `active/Agent.md` §四第 7 条，本命令不复述。architect 落盘完成后，主控后台派一次 curator 记采纳，原样转交 pm / uiux / architect 三份落盘小结里的采纳经验行（派发方式见 `Agent.md` §五「派 curator」）。
+> 三个角色只在启动时各创建一次；预热完成后上下文保留，后续全部 SendMessage 续接原实例。经验读取与「采纳经验」规则见 `active/Agent.md` §四第 7 条；architect 落盘后按该协议后台派 curator。
 
 ---
 
@@ -390,36 +373,23 @@ pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此�
 | 契约漂移 | 不涉及 | 撞出即停，逐条二选一 |
 | 产出 | 覆写 `prd.md`（旧版归档 `backup/`） | **就地更新**命中层文件对应小节 + 过期内容搬 `backup/retired/` + `backup/change-log.md` 每批 1 行 |
 | 落盘层 | L1 + L2 + L3 全量 | L1 + L2 + L3 动态命中 |
-| 角色 | pm → uiux → architect | pm → uiux → architect（同样两次批准） |
+| 角色 | 启动预热三者，pm 后 uiux ∥ architect | 启动预热三者，pm 后 uiux ∥ architect（同样两次批准） |
 | 断言 | A1..An 全新；U 全新 | A 序列续编进 §1.5 主表；U 序列续编进 `ux.md` 对应页面的五态矩阵 |
 | 视觉 | ux 全量写；design 留给 `plan-uiux` | 新页版式两档（免门档登记 / 回门档转 `plan-uiux`） |
 | 出关 | 逻辑 + 配置通顺 | 通顺 **且** 冲突全裁决（落盘即定稿） |
 
 ---
 
-## 九、关键约束速查
+## 九、唯一出处
 
-| 约束 | 说明 |
+| 内容 | 出处 |
 | --- | --- |
-| ⭐ 第一动作 call EnterPlanMode | 触发后不许先做别的 |
-| 主控只传话 | 不读代码 / L3，不跑 codegraph，不思考需求，不替主人回答，不扮演任何角色 |
-| 串行顺序 | pm → uiux → architect；两次批准（需求与原型、技术方案） |
-| 续接不新派 | 同一阶段同一个 agent 一直续接，保留全部记忆；⛔ 不另派顶替 |
-| 规范唯一源 = 插件 | 项目 `.cc-code` 形态不作依据；落后即提醒主人自己重跑 `/cc-code:init`，⛔ 主控不代跑 init、不改任何 active 文件 |
-| 视觉门两端同源 | 按 `status.md`「风格：」行判（缺失时回退看 `design.md` §0）：本次涉及页面且 `未锁`（无豁免）→ 停，先走 `plan-uiux`；`已定未实现` → 停，先走 `agent-uiux`；`已锁` → 放行；纯后端 → 放行并标视觉不适用；老项目冷启动豁免由执行器发放、只用一次 |
-| 新页版式两档 | 只用已锁数值 / 组件 / 已知构图 → 免门档登记；引入新数值 / 组件 / 母题 → 回门档转 `plan-uiux` |
-| 单写者无例外 | prd = pm；ux / design = uiux；project / tasks / data / api = architect；src = dev；references = curator；主控只写 status.md（+ backup/retired/status.md、milestone-log / change-log 追加） |
-| codegraph 只校准 L3 | 只由 architect 用；永不生成 L1/L2/L4 |
-| 契约漂移禁沉默 | 逐条二选一 |
-| ⛔ 禁批量决策清单 | 一次一个模糊点 / 一条冲突 |
-| 冲突未裁决完禁出关 | 硬门控 |
-| ⛔ 禁塞单一文件 | 按层路由，一层一文件一个 agent |
-| ⛔ 禁追加增量章节 | 就地收敛改写对应小节；过程不落盘；`change-log` 每批 1 行留痕 |
-| 规划模式内只问答 | 一切写盘等 ExitPlanMode 之后 |
-| 角色权限 / 就地更新规则 | 单一出处 = `active/Agent.md` §三 / §四第 5 条，本命令不复述 |
-| 对主人说话 | 规则单一出处 = `active/Agent.md` §四第 6 条，本命令不复述 |
-| 不找 bug | bug 走 `/cc-code:plan-debug`（确认 → 诊断 → 自动接 check-fix，1.21.0）；本命令只管需求与规格 |
-| 不写代码 | 代码是 dev 职责 |
+| 主控权限、单写者、角色读写边界 | `active/Agent.md` §一、§二、§三 |
+| codegraph 权限 | `active/Agent.md` codegraph 权限矩阵 |
+| 任务格式与调度 | `templates/tasks.md`、`scripts/tasks-plan.sh`、`references/modules.md` |
+| 视觉状态映射 | `templates/design.md` §0.2（本命令 §三 只写流程路由） |
+| 任务分支判定 | `scripts/team-check.sh` |
+| 对主人说话与执行交人 | `active/Agent.md` §四第 6 条、`references/handoff.md` §九 |
 
 ---
 

@@ -72,8 +72,8 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ```
  补改版任务行（tasks.md 无改版行时）：主控派 architect 就地补写 tasks.md 改版任务行
    （功能列 = 改版：<范围>，模块划分对照 project.md「模块归属」表；补写后 architect 自己跑 tasks-lint.sh）
-    → 读 status.md「任务进度」取已完成任务号
-    → 跑 tasks-plan.sh plan 改版：<范围> --done <已完成任务号>
+    → 跑 tasks-plan.sh plan 改版：<范围>
+    （已完成状态由 tasks.md 状态列自带，脚本直接算，主控不读别的进度源）
     → 照抄输出分支
 ```
 
@@ -121,9 +121,9 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
     追加 backup/milestone-log.md 一行
     ▼
  ② 主控更新 status.md：「风格：」已定未实现 → 已锁；下一步清空本改版指向
-      「任务进度」写「无」（本次改版任务全部交付）
       「开发」行写成「完成 · 改版 · <日期>」（「检测」行不动——由脚本 verify
-      与 /cc-code:check-fix 决定，代码一变自然过期）
+      与 /cc-code:check-fix 决定，代码一变自然过期；任务进度无 status 行，
+      进度唯一出处 = active/tasks.md 状态列）
       ⛔ 本命令不改 design.md §0（uiux 唯一写者，且 uiux 不出场）
       主控在下一步留一句「design.md §0 待 uiux 下次出场补写已锁定」，补写前执行器以 status.md 为准
     ▼

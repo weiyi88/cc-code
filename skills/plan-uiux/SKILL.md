@@ -70,8 +70,11 @@ disable-model-invocation: true
 
 ```
 Step 0 入口
-   主控读 status（只看「风格：」与坐标）→ 派 uiux（全新上下文）
-   uiux 自己读：ux.md §一（形态表与页面清单）、project.md §一.1（家族与主题入口）
+   主控只跑下列脚本，得到 uiux 当前模式的最小上下文包：
+   node "$CLAUDE_PLUGIN_ROOT/scripts/spec-lint.mjs" "$(pwd)" --mode draft
+   node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command plan-uiux --role uiux --stage bootstrap --mode mvp --project "$(pwd)" --print
+   派一次 uiux（后续全程续接原实例，不重新创建）
+   uiux 只读包内 ux.md 形态与页面清单、project.md 家族与主题入口、现有 design 及锁前规则片段
      ↓
 Step 1 方向卡（有条件，见 5.1）
    营销 / 品牌类 且 主人没给方向 → 推荐 1 + 对照 2，原样给主人看
@@ -142,7 +145,8 @@ Step 7 分流：主控更新 status「风格：」= 已锁 → 直接调用 /cc-
 
 ### 5.4 锁定前自检
 
-- 谁查：uiux 自己；查什么、查哪些规则组、什么算过 = `ui-gates.md` 的「锁定前 · 自检」时机。
+- 谁查：uiux 自己；先跑 `node "$CLAUDE_PLUGIN_ROOT/scripts/spec-lint.mjs" "$(pwd)" --mode gate` 与 `node "$CLAUDE_PLUGIN_ROOT/scripts/ui-check.mjs" "$(pwd)" --mode gate`，机械项只读取违规清单，不替脚本通读阈值。需要运行时几何时，只使用 `project.md` §六 已登记的命令经 `ui-check --runtime-command` 执行，⛔ 不自带命令。
+- 锁前规则号、语义 / 审美人判项与修复原则 = `ui-gates.md` 的「锁定前 · 自检」时机；脚本未覆盖的语义项仍由 uiux 判断。
 - 检查对象：`design.md` + 风格样板板（含截图）。
 - 结果写进 `design.md` 的锁定记录 + 本轮设计报告；⛔ 阻断项未全过不交主人看。
 - 性能与截图基线**不在**本时机；执行器开工检查通过后先做「公共」任务（主题入口 + 全局框架 + 组件陈列页，不上线），做完即接着做业务任务，无复核无基线。
@@ -220,29 +224,18 @@ Step 6 改版任务行（开工前补写）
 
 ## 八、越权红线
 
-角色权限唯一出处 = `.cc-code/active/Agent.md` §三，此处只列本命令直接相关的几行。
+角色权限唯一出处 = `.cc-code/active/Agent.md` §三，本命令不抄副本。主控只写 `status.md` 的「风格：」行与坐标；uiux 写 `ux.md` 布局段、`design.md` 与 `.cc-code/design/`；任何角色都不在本命令做版本库操作。
 
-| 谁 | 可落盘 | 禁止 |
-| :--- | :--- | :--- |
-| `uiux` agent | `active/ux.md`（布局段）、`active/design.md`、`.cc-code/design/` 下的方向卡 / 样板板 / 截图 | 不写项目代码；不改 `prd.md` / `project.md`；不写 `gates.md`；不自行豁免规则 |
-| `pm` / `architect` | 不在本命令出场；模式二发现流转 / 接口问题由主控转派 | — |
-| 主控（编排器） | 仅 `active/status.md`（「风格：」行与坐标） | ⛔ 不写 `design.md` / `.cc-code/design/` / `gates.md`；⛔ 不做任何 git / 版本库操作；⛔ 不替主人选方向 |
+## 九、唯一出处
 
-## 九、关键约束速查
-
-| 约束 | 说明 |
-| :--- | :--- |
-| 唯一视觉门 | 主人说「定了」；没有它不锁、不开工 |
-| 首步 | 主控只读 `status.md`（「风格：」+ 坐标），然后派 uiux；uiux 自己读 `ux.md` §一 与 `project.md` §一.1 |
-| 两种模式 | 由 `status.md`「风格：」决定（对应 `design.md` §0）；模式一 → `agent-mvp`，模式二 → `agent-uiux` |
-| 主风格 skill | 全项目只 1 个；冲突一律以 `ui-gates.md` 为准 |
-| 轮次 | 同方向 ≤3 轮；换方向 1 次、重计 3 轮；再不定停机交人 |
-| 样板板 | 静态页、不上线、`.cc-code/design/`、五块内容齐全 |
-| 自检 | 锁定前由 uiux 做完，阻断项全过才交主人看；修复轮 ≤3 轮，超限交回问主人，⛔ 带瑕疵锁定 |
-| 落盘状态 | 模式一锁定 = 已锁定；模式二定了 = 改版待实现；两者都写日期 / 范围 |
-| 版本库 | 本命令 ⛔ 不跑任何 git 命令 |
-| 不发明编号 | A / U / V 各归其主 |
-| 对主人说话 | 规则单一出处 = `active/Agent.md` §四第 6 条，本命令不复述 |
+| 内容 | 出处 |
+| --- | --- |
+| 角色权限与对主人说话 | `active/Agent.md` §三、§四第 6 条 |
+| 风格状态映射 | `templates/design.md` §0.2 |
+| 锁前规则与阈值 | `references/ui-gates.md`（只含当前锁前活跃规则） |
+| 形态、旋钮、灵感配额、主风格清单 | `references/frontend-forms.md` |
+| 内部自检回路 | `agents/uiux.md` 第七节 |
+| 任务清单写入与检查 | `scripts/spec-write.mjs`、`scripts/tasks-lint.sh` |
 
 ## 十、与主线的关系
 
@@ -262,4 +255,4 @@ design.md + .cc-code/design/
 
 ## 十一、触发后首步动作
 
-⭐ **第一个动作：`Read` `.cc-code/active/status.md`（只看「风格：」行与当前坐标），然后按第二节分流派 `uiux`。** ⛔ 主控不先读 `ux.md` / `design.md` / `project.md` 内容、不先做任何设计判断。
+⭐ **第一个动作：运行上下文生成器与状态预检，取得当前模式所需的最小上下文包；随后按第二节分流创建一次 uiux。** 后续全部续接原实例，⛔ 主控不先读 `ux.md` / `design.md` / `project.md` 内容、不先做任何设计判断。

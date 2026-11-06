@@ -1,4 +1,4 @@
-# 🧭 .cc-code 使用手册（cc-code 1.19.0）
+# 🧭 .cc-code 使用手册（cc-code 1.24.0）
 
 > 本文件由 `/cc-code:init` 生成并随插件版本刷新，是**给「不熟悉 cc-code 的人」的上手说明书**。
 > 项目业务状态永远在 `active/`；本手册只讲「这套系统怎么用」。
@@ -13,23 +13,23 @@ cc-code 的处方：**把记忆、状态、规则全部外部寄存到 `.cc-code
 ```
 ① 记忆/逻辑/状态全外部寄存 ── 落 .cc-code/ 静态文件
 ② 责任垂直化 ── 每个 agent 只掌一层，禁止越权
-③ 决策串行 ── pm → uiux → architect → dev，一次只派一个 agent
+③ 调度异步 ── 启动预热 pm / uiux / architect，pm 后 uiux 与 architect 并发，dev 按模块依赖推进
 ```
 
 ---
 
-## 二、核心逻辑：agent 串行 + 文件分层
+## 二、核心逻辑：agent 异步 + 文件分层
 
 ### 角色 = agent（主控只传话）
 
 ```
-pm ──► uiux ──► architect ──► dev
-(需求)  (交互+长相)  (契约)      (编码，一次完整实现)
+启动即创建并预热 pm / uiux / architect（全程复用原实例）
+pm 稳定摘要 → uiux ∥ architect → 页面摘要补齐技术依赖 → dev（一次完整实现）
 
 旁路：curator（结算后静默整理经验）
 风格改版：agent-uiux（只接「已定未实现」，不派 uiux；uiux 只在规划侧出场）
 
-主控 = 编排者：派 agent、原样转问、原样续接你的回答；
+主控 = 编排者：派 agent、按依赖逐题转问、原样续接你的回答；
          不读代码、不替你回答、不代写任何角色的文件（含 init 升级迁移，要改一律派该文件的写者 agent），只记坐标（`status.md`）与里程碑（`backup/milestone-log.md`）
 ```
 
@@ -38,7 +38,7 @@ pm ──► uiux ──► architect ──► dev
 - **uiux 写两份**：`ux.md`（交互与布局：形态表 / 页面清单 / ASCII 原型 / testid / 五态 / 断点 / 流转）与 `design.md`（风格与长相：色彩 / 字体 / 间距栅格 / 形状深度 / 动效 / 组件长相 / 各端主题映射 / 页面构图）。判据一句话：**换一套皮肤仍然成立 → `ux.md`；换皮肤就会变 → `design.md`**。
 - **uiux 不写项目代码**，只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场；`agent-*` 命令里没有它。
 
-> **串行 ≠ 单线程**：`active/tasks.md` 把任务按模块拆开后，执行时同一角色可以多人同时干（Dev 一起写，模块归属与依赖见 `project.md` 模块归属表）。agent 顺序不变，每个文件仍只有一个写者。只拆出一条模块就照旧单线程。
+> **角色并发 ≠ 文件混写**：规划阶段三个角色可异步工作，但每个文件仍只有一个写者；执行阶段 `active/tasks.md` 把任务按模块拆开后，同一 dev 角色可多人同时干，模块归属与依赖见 `project.md` 模块归属表。只拆出一条模块就照旧单线程。
 
 ### 文件分层（先认层，再认谁写）
 
