@@ -323,3 +323,5 @@ codex plugin add cc-code@cc-code-marketplace
 ## License
 
 MIT
+
+Copyright (c) 2026 [rongye.liu](https://rongyeliu.com)

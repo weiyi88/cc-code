@@ -32,3 +32,5 @@ In any project root:
 ## License
 
 MIT
+
+Copyright (c) 2026 [rongye.liu](https://rongyeliu.com)
