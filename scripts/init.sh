@@ -473,6 +473,15 @@ update_gitignore() {
     } >> "$GI"
     log "已追加本机专属文件到 .gitignore"
   fi
+  # 1.26.0：运行时产物（规格写入备份、会话临时文件）不入库
+  if ! grep -qF '.cc-code/.runtime/' "$GI"; then
+    {
+      echo ""
+      echo "# cc-code 运行时产物（规格写入备份、会话临时文件），不入库"
+      echo ".cc-code/.runtime/"
+    } >> "$GI"
+    log "已追加 .cc-code/.runtime/ 到 .gitignore"
+  fi
   if ! grep -qF '.cc-code/backup/' "$GI"; then
     {
       echo ""
@@ -810,7 +819,7 @@ relocate_superseded() {
 # 子命令入口（供 AI 在升级 D6 / D7 阶段调用）
 #   bash init.sh --relocate <相对路径...>   冗余归位（mv 进 superseded/，零删除）
 #   bash init.sh --stamp                    盖场域版本戳
-#   bash init.sh --codex                    分发 codex 护栏: AGENTS.md 软链 + hooks(plan-lock 拦截) + agents(角色沙箱)
+#   bash init.sh --codex                    分发 codex 护栏: AGENTS.md 软链 + hooks(可选写盘护栏 plan-lock) + agents(角色沙箱)
 # ══════════════════════════════════════════════════════════════════════════
 case "$SUBCMD" in
   --codex)
@@ -820,7 +829,7 @@ case "$SUBCMD" in
     mkdir -p "$CODEX_DIR/hooks" "$CODEX_DIR/agents"
     # ① AGENTS.md 软链 → CLAUDE.md（零副本, codex 与 claude 共读同一宪法）
     ln -sfn CLAUDE.md "$PROJECT_ROOT/AGENTS.md"
-    # ② plan 护栏: PreToolUse 拦 Edit/Write/apply_patch（plan-lock 存在时）
+    # ② 可选写盘护栏: PreToolUse 拦 Edit/Write/apply_patch（仅当手动 touch 了 plan-lock；1.26.0 起 plan 命令不再自动开启）
     sed "s|__PROJECT_ROOT__|$PROJECT_ROOT|g" \
       "$PLUGIN_ROOT/assets/codex/hooks/hooks.json" > "$CODEX_DIR/hooks.json"
     cp "$PLUGIN_ROOT/assets/codex/hooks/gate.sh" "$CODEX_DIR/hooks/gate.sh"
@@ -841,11 +850,11 @@ case "$SUBCMD" in
     cp "$PLUGIN_ROOT"/assets/codex/agents/*.toml "$CODEX_DIR/agents/"
     log "已分发 codex 护栏:"
     log "  AGENTS.md → CLAUDE.md 软链（宪法双端同源）"
-    log "  .codex/hooks.json + hooks/gate.sh（plan-lock 写盘拦截）"
+    log "  .codex/hooks.json + hooks/gate.sh（可选写盘护栏，手动开启）"
     log "  .codex/agents/*.toml（pm/architect/dev/checker/uiux/curator 角色沙箱）"
     log "  命令闸门 skills/*/agents/openai.yaml（16 个命令，含新命令 agent-uiux）随插件分发，本命令只落角色沙箱与 hooks"
     warn "codex 首次运行会对 gate.sh 要求信任审查 —— /hooks 里 trust 一次即生效。"
-    warn "plan 模式用法: touch .cc-code/.runtime/plan-lock 开启; 出关向主人确认后 rm。"
+    warn "写盘护栏（可选，需要时才用）: touch .cc-code/.runtime/plan-lock 开启，rm 关闭；1.26.0 起 plan 命令不再自动开启它。"
     exit 0 ;;
   --relocate)
     [ -d "$TARGET" ] || { warn "无 .cc-code/，无处归位"; exit 1; }

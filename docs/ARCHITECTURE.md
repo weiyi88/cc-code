@@ -28,21 +28,23 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 > 1.11.0 起新增**前端与视觉子系统**：`plan-uiux` ⇄ `agent-uiux` 一对新命令、`templates/design.md`、四份共用参考（`ui-gates` / `frontend-forms` / `handoff` / `assertions`，后者由 agent-whole-qa 参考迁址）；pen 主链降级为方向卡可选介质。
 > 1.12.0 起新增**交付命令** `pr`（与 `deploy` 同为出口命令，配 `skills/pr/references/mr-template.md` 格式唯一出处）；主控的唯一显式例外改称「版本库操作」，交付只限该命令内；checker 新增「提交证据」一节。外部审查平台与 cc-code 的边界：pr 是唯一出口，打回与线上 bug 照常走 debug / feature 链。
 > 1.13.0 起 **plan 批准后自动开工**：`agent-mvp` / `agent-feature` / `agent-uiux` 执行命令去掉触发闸门（1.21.0 起 plan-debug 亦自动调起 check-fix；`agent-debug` 已删除），由对应 plan 命令在批准（或「定了」）后直接调起；没批准的规划由执行命令自己的入口检查拒跑。plan / 出口（`deploy` / `pr`）/ `just-do-it` / `init` / `agent-whole-qa` 等其余命令闸门不变。Codex 侧 plan 结束不再回锁，放开给执行命令写盘。
-> 1.14.0 起 **执行命令运行中零提问**：plan-mvp / plan-feature 收尾加「开工前断言体检」（编排 = `templates/Agent.md` §五，判据 = `agents/checker.md`），缺口趁主人在场问完才开工；agent-* 运行中的规格缺口一律挂起（不问、不发明，其余照跑），结尾一份交人报告附下一步命令与可直接粘贴的完整 prompt（单一出处 = `skills/cc-code/references/handoff.md` §九；能自己定 / 必须挂起的分界只在 `agents/dev.md`）。
-> 1.15.0 起 **零注释铁律**：生成项目的源码与测试代码一律不写注释（唯一出处 = `templates/project.md` §二第 6 条），dev 交付前自查一行只指向该条（`agents/dev.md` Step 4），checker 不新增审查职责。
-> 1.16.0 起 **执行去验收**：plan 断言之后 dev 一次完整实现，取消除 `agent-whole-qa` 外全部 checker 参与（规划、执行、出口命令）、自检、自修与 dev↔checker 回环——plan-mvp / plan-feature 的「开工前断言体检」（1.14.0 引入）与 plan-uiux 模式二的现状体检整步删除，日常链收敛为 pm → uiux → architect → dev；执行命令不写测试、不跑检查、无轮次、无回归，规格缺口仍按 `handoff` §九挂起、结尾一次交人。agent-whole-qa、bug 链（plan-debug / agent-debug / bugs.md）、gates.md、checker agent（`agents/checker.md`）、curator 失败教训通道、截图基线暂缓，原样保留，待另行安排；deploy / pr 出口已去 checker。
+> 1.14.0 起 **执行命令运行中零提问**：plan-mvp / plan-feature 收尾加「开工前断言体检」（编排 = `templates/Agent.md` 第五章，判据 = `agents/checker.md`），缺口趁主人在场问完才开工；agent-* 运行中的规格缺口一律挂起（不问、不发明，其余照跑），结尾一份交人报告附下一步命令与可直接粘贴的完整 prompt（单一出处 = `skills/cc-code/references/handoff.md` 第九章；能自己定 / 必须挂起的分界只在 `agents/dev.md`）。
+> 1.15.0 起 **零注释铁律**：生成项目的源码与测试代码一律不写注释（唯一出处 = `templates/project.md` 第二章第 6 条），dev 交付前自查一行只指向该条（`agents/dev.md` Step 4），checker 不新增审查职责。
+> 1.16.0 起 **执行去验收**：plan 断言之后 dev 一次完整实现，取消除 `agent-whole-qa` 外全部 checker 参与（规划、执行、出口命令）、自检、自修与 dev↔checker 回环——plan-mvp / plan-feature 的「开工前断言体检」（1.14.0 引入）与 plan-uiux 模式二的现状体检整步删除，日常链收敛为 pm → uiux → architect → dev；执行命令不写测试、不跑检查、无轮次、无回归，规格缺口仍按 `handoff` 第九章挂起、结尾一次交人。agent-whole-qa、bug 链（plan-debug / agent-debug / bugs.md）、gates.md、checker agent（`agents/checker.md`）、curator 失败教训通道、截图基线暂缓，原样保留，待另行安排；deploy / pr 出口已去 checker。
 > 1.17.0 起 **交付前闸门 check-fix**：新增 `/cc-code:check-fix`（人手动触发，出口侧与 `pr` / `deploy` 同组、排在其前）——主链收敛为 plan（人批准）→ agent-*（dev 一次完整实现）→ check-fix（人手动）→ pr / deploy（只认「检测＝符合」）。开发状态与检测状态在 `status.md` 分开记，出口命令只认检测状态；检测指纹绑定当前代码，改动后由 `check-scope.sh verify` 判「过期」。范围 / 指纹 / 依赖面由 `scripts/check-scope.sh` 机械产出（零 LLM）。checker 改造为**检测员**（agent 不变）：只比对本次改动、写脚本跑脚本取证。`agent-whole-qa`、bug 链（plan-debug / agent-debug / bugs.md）由「暂缓」改标「暂停」，原样保留待重新设计；Codex 端本版未同步（流程图见下节）。
-> 1.18.0 起 **任务清单 + 脚本化调度 + Workflow 模块并发**：新增 `templates/tasks.md`（L3，architect 唯一写者，阶段 / 模块 / 任务三张表 + 并发上限与五条铁律），`project.md` §九 就地改成一句指针（原文迁 backup/retired/）；新增零 LLM 脚本 `scripts/tasks-lint.sh`（体检，architect 落盘前必过）与 `tasks-plan.sh`（`plan` 出分层 / 并发 / 已完成，`owners` 按「只准写」归属 check-fix 分片），主控照抄输出不推理；新增 `skills/cc-code/references/modules.workflow.js`（模块 Workflow 脚本，一次调用一层，一条模块一个 dev subagent；Workflow 不可用回退单条消息并发 Agent）；模块表不合规规划期拦截、执行期**响亮降级**（单线程跑完，报告首行明说「本次未并发」）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 模块、可跨会话；旧项目升级缺 tasks.md 由 init 补建、§九 有实质内容则派 architect 迁入；Codex 端本版未同步（调度图现见「模块化拆分与依赖驱动调度」节）。
+> 1.18.0 起 **任务清单 + 脚本化调度 + Workflow 模块并发**：新增 `templates/tasks.md`（L3，architect 唯一写者，阶段 / 模块 / 任务三张表 + 并发上限与五条铁律），`project.md` 第九章 就地改成一句指针（原文迁 backup/retired/）；新增零 LLM 脚本 `scripts/tasks-lint.sh`（体检，architect 落盘前必过）与 `tasks-plan.sh`（`plan` 出分层 / 并发 / 已完成，`owners` 按「只准写」归属 check-fix 分片），主控照抄输出不推理；新增 `skills/cc-code/references/modules.workflow.js`（模块 Workflow 脚本，一次调用一层，一条模块一个 dev subagent；Workflow 不可用回退单条消息并发 Agent）；模块表不合规规划期拦截、执行期**响亮降级**（单线程跑完，报告首行明说「本次未并发」）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 模块、可跨会话；旧项目升级缺 tasks.md 由 init 补建、第九章 有实质内容则派 architect 迁入；Codex 端本版未同步（调度图现见「模块化拆分与依赖驱动调度」节）。
 
 > 1.23.0 起 **任务清单按模块重做 + 检测脚本可复用 + agent qa 更名 checker**：「泳道」概念废除，拆分单位统一为 prd 模块清单的模块码；模块间依赖记在 `project.md`「模块归属」表（模块码 | 只准写 | 依赖模块，入 git——check-fix 分片与 deploy 主干重跑都按它圈范围）；`tasks.md` 改为**本机文件**单表（任务号 | 功能 | 模块 | 内容 | 覆盖断言 | 状态），状态列由脚本改、`pr` 时脚本把「完成」行归档进 `backup/retired/tasks.md`，`status.md` 不再记「任务进度」行；开发改为**依赖驱动异步**（一次 Workflow 调用跑完一个功能，失败只挂起依赖者）；检测脚本按模块目录组织（`test/check/<模块码>/`，run.sh + covers.list + bug-* 复现脚本），check-fix 由 `check-scope.sh` 判 REUSE / STALE / NEW，只重写后两类；`bugs.md` 改为本机文件；agent `qa` 更名 `checker`；视觉门改为开工判定（`design.md` 已锁定）；`init` 升级迁移把 tasks/bugs 摘出 git 索引、旧任务表派 architect 迁入模块归属表。Codex 端本版未逐条同步（生成链照常）。
 
 > 1.24.0 起 **规划轻量上下文与持久异步角色**：固定资料由 `context-pack.mjs` 按唯一读取路由机械抽取，项目 docs 只存导航，精确片段落 `.cc-code/.runtime/context/`；plan-mvp / plan-feature 启动同消息创建 pm / uiux / architect 三个持久 agent，预热返回 READY 后保留上下文，pm 稳定摘要后 uiux 与 architect 双轨工作，architect 先做页面无关部分、收到页面摘要后补齐，最终落盘前读已批准 prd / ux 校准。多角色异步产出候选问题，主控按依赖单队列逐题交给主人，不批量提问、不轮询。`spec-lint.mjs` 负责结构、编号、状态与 UTF-8 检查，`spec-write.mjs` 负责角色授权的原子机械写入、全局批次号、归档与日志；不引入规划 Workflow。同步清理执行器遗留 `--done` / 任务进度、旧编号与暂停视觉职责。
 
-> 1.20.0 起 **旧项目接管取证（takeover）**：`/cc-code:init` 的 Track A/Track D 在脚手架完成后走「第 2T 步接管取证」——全部事实由脚本从代码确定性取得（零 LLM）：`takeover-env.sh`（环境检查与降级说明）→ `takeover-buckets.mjs`（文件分桶恒等式）→ `takeover-static.mjs`（接口/页面/数据表/设计变量/环境变量/命令/依赖，规则+字面两路并集）→ `takeover-graph.mjs`（依赖图/模块聚类/循环依赖）→ `takeover-runtime.mjs`（只加载应用读框架路由表与 SQLite 只读内省，失败带原因降级）‖ `takeover-ux.mjs`（系统 Chrome 逐页三断点四态截图与实际样式，写请求全拦截）→ `takeover-accounts.mjs`（方案 A 建号）→ `takeover-merge.mjs`（多路并集）→ `takeover-write.mjs`（事实区块，区块内唯一写者=脚本，规则唯一出处=Agent.md §一）→ `takeover-audit.sh`（写回/幽灵项/占位）→ `takeover-docs-build.mjs`（六页自包含静态文档站）+ `takeover-serve.sh` + `takeover-report.sh`（收尾结果表）。`check-fix` 判「符合」后 `takeover-run.sh refresh` 重建。探针在 `scripts/takeover-probes/`。Codex 端本版未同步。
+> 1.26.0 起 **规划提速：边问边写、机器不等人、按模块切片、写入零草稿**：①plan-mvp / plan-feature 去掉规划模式、两次批准与 plan-lock 自动开关，pm 先出模块清单，uiux 与 architect 按模块并行追，每个角色敲定一个模块即经 `spec-write.mjs`（内容只走标准输入、不留草稿、每文件备份滚动留 3 份）写入；问题进队列（`plan-queue.mjs` 新增 module / scope / default / pending），未答的按默认先写并标「待确认」，回答到达就地改写，个数不设上限、边界类排最前；主控只在四种节点说话。②读规格按模块与页码切片（`context-pack.mjs` 新增 `--module` / `--page` 与 anchor 选择器，`Agent.md` 第四章第 11 条为唯一出处，无文件大小阈值）；实测 ux 234KB 切一页约 11.6KB、prd 81KB 切一模块约 2.3KB。③plan-uiux 视觉门不阻塞：静态自检全过即锁定，默认不开浏览器，样板板按需才出，改版保留「定了」；锁前自检分静态档 / 运行时档，并如实记录脚本覆盖缺口（静态可判 24 条，脚本已实现 10 条）。④新增 `spec-diagrams.mjs`（零 LLM）从 data / api 机械出 ER 图与接口文档，挂在执行器结算且不阻塞；架构图与时序图归 architect，写在 `project.md` 第十章。⑤文档去掉 § 与〇记号（改「第N章 / 第N.M节」「0」），脚本与页面清单首列新旧写法兼容。**选型**：五态矩阵脚本化经抽样（985 行，类型默认只能逐字覆盖约 60%，错误态与空态无可靠默认）后**暂不实施**；`plan-lock` 降为可选手动护栏，gate.sh 与 spec-write 锁检查原样保留；不做分页多开 uiux worker（token 翻倍）；Codex 端本版未逐条同步（生成链照常）。
 
-> 1.19.0 起 **团队协作（按卡隔离、按项目汇合、按 git 记人）**：`plan-feature` / `plan-debug` 落盘前由主控（`Agent.md` §一 新增的第三个 git 例外）更新本地主干并切出任务分支 `作者码/类型/内容-年月日`，上一任务未交付则不切、同分支继续、多个提交最后一起 `pr`；卡就是这条分支，不新增卡片文件。分支判定、编号撞车与名单守卫、版本比较全部是零 LLM 的 `scripts/team-check.sh`。`status.md` 与 `gates.md` 改为本机文件（init 追加 `.gitignore` 并把已跟踪的从索引摘除，文件保留）。断言 / 任务 / 页面编号带模块码，存量编号原样保留（唯一出处 = `Agent.md` §四第 8 条）；新增团队名单 `.cc-code/team.md` 与三处出口守卫（`Agent.md` §四第 9 条，君子协定非权限系统）；`init` 只升不降；新增只读 skill `version`。**选型**：不新增卡片目录或卡片文件（分支名即看板，少一个要同步的账本）；不把 `active/` 拆成每功能一份（会拆掉「同一对象只有一处描述」与 active 三判据）；撞号不靠合并解决，只在 `pr` 前对照主干零 LLM 查出并顺延本分支新增的一个。Codex 端本版未同步。
+> 1.20.0 起 **旧项目接管取证（takeover）**：`/cc-code:init` 的 Track A/Track D 在脚手架完成后走「第 2T 步接管取证」——全部事实由脚本从代码确定性取得（零 LLM）：`takeover-env.sh`（环境检查与降级说明）→ `takeover-buckets.mjs`（文件分桶恒等式）→ `takeover-static.mjs`（接口/页面/数据表/设计变量/环境变量/命令/依赖，规则+字面两路并集）→ `takeover-graph.mjs`（依赖图/模块聚类/循环依赖）→ `takeover-runtime.mjs`（只加载应用读框架路由表与 SQLite 只读内省，失败带原因降级）‖ `takeover-ux.mjs`（系统 Chrome 逐页三断点四态截图与实际样式，写请求全拦截）→ `takeover-accounts.mjs`（方案 A 建号）→ `takeover-merge.mjs`（多路并集）→ `takeover-write.mjs`（事实区块，区块内唯一写者=脚本，规则唯一出处=Agent.md 第一章）→ `takeover-audit.sh`（写回/幽灵项/占位）→ `takeover-docs-build.mjs`（六页自包含静态文档站）+ `takeover-serve.sh` + `takeover-report.sh`（收尾结果表）。`check-fix` 判「符合」后 `takeover-run.sh refresh` 重建。探针在 `scripts/takeover-probes/`。Codex 端本版未同步。
 
-> 1.20.0 起 **规划完整**：plan-mvp / plan-feature 里 pm / uiux / architect 的「通顺」定义收进 `Agent.md` §四第 10 条（单一出处）——本次涉及、本角色负责的每个模板小节都有具体结论；尺子是系统已有的三样：项目类型（`prd.md` §〇 + `project.md` §一）、功能模块（`prd.md` §一）、经验（三处 INDEX）。每小节四步定结论（原话 → 经验 → 通用默认 → 才问；经验排在默认前，才能纠正踩过坑的默认做法），默认项进摘要「我替你定了」。pm / uiux 改为只读三处经验 INDEX，落盘小结带「采纳经验」一行，curator 采纳记账同步收这两行。**选型**：不新增维度清单文件或核对脚本——模板小节本身就是清单，另立清单就是副本；不让 pm / uiux 写经验库（这一层只读）。Codex 端本版未同步。
+> 1.19.0 起 **团队协作（按卡隔离、按项目汇合、按 git 记人）**：`plan-feature` / `plan-debug` 落盘前由主控（`Agent.md` 第一章 新增的第三个 git 例外）更新本地主干并切出任务分支 `作者码/类型/内容-年月日`，上一任务未交付则不切、同分支继续、多个提交最后一起 `pr`；卡就是这条分支，不新增卡片文件。分支判定、编号撞车与名单守卫、版本比较全部是零 LLM 的 `scripts/team-check.sh`。`status.md` 与 `gates.md` 改为本机文件（init 追加 `.gitignore` 并把已跟踪的从索引摘除，文件保留）。断言 / 任务 / 页面编号带模块码，存量编号原样保留（唯一出处 = `Agent.md` 第四章第 8 条）；新增团队名单 `.cc-code/team.md` 与三处出口守卫（`Agent.md` 第四章第 9 条，君子协定非权限系统）；`init` 只升不降；新增只读 skill `version`。**选型**：不新增卡片目录或卡片文件（分支名即看板，少一个要同步的账本）；不把 `active/` 拆成每功能一份（会拆掉「同一对象只有一处描述」与 active 三判据）；撞号不靠合并解决，只在 `pr` 前对照主干零 LLM 查出并顺延本分支新增的一个。Codex 端本版未同步。
+
+> 1.20.0 起 **规划完整**：plan-mvp / plan-feature 里 pm / uiux / architect 的「通顺」定义收进 `Agent.md` 第四章第 10 条（单一出处）——本次涉及、本角色负责的每个模板小节都有具体结论；尺子是系统已有的三样：项目类型（`prd.md` 第0章 + `project.md` 第一章）、功能模块（`prd.md` 第一章）、经验（三处 INDEX）。每小节四步定结论（原话 → 经验 → 通用默认 → 才问；经验排在默认前，才能纠正踩过坑的默认做法），默认项进摘要「我替你定了」。pm / uiux 改为只读三处经验 INDEX，落盘小结带「采纳经验」一行，curator 采纳记账同步收这两行。**选型**：不新增维度清单文件或核对脚本——模板小节本身就是清单，另立清单就是副本；不让 pm / uiux 写经验库（这一层只读）。Codex 端本版未同步。
 
 ## 交付前闸门 check-fix（1.17.0，1.23.0 按模块分片与脚本复用）
 
@@ -90,7 +92,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 
 **闸门覆盖（1.11.0，1.13.0 修订）**：除协议体 `cc-code` 外，每个命令都必须在 frontmatter 显式声明 `disable-model-invocation: true`，并由 sync 生成 `skills/<name>/agents/openai.yaml`；唯一例外是 `verify-codex.sh` 里 `GATE_OPEN` 登记的执行命令（1.21.0 起为 `agent-mvp` / `agent-feature` / `agent-uiux` 三个）——它们必须**没有**闸门、Codex 配置必须放开隐式调用。`verify-codex.sh` 逐个命令核对，不符即 FAIL —— 漏写闸门会让 Codex 端可被隐式调用，误放开名单外的命令同样拦下。
 
-**codex 插件不分发 custom agents 与 hooks** → 由 `init.sh --codex` 落盘到用户项目 `.codex/`（AGENTS.md 软链 + gate.sh plan 护栏 + agents toml）。plan 笼子全自动：plan-mvp / plan-feature 首行「引擎分支」条款（plan-debug 不进 plan 模式，不开护栏）让 AI 自查有无 `EnterPlanMode`——Claude 走原路，Codex 自己 `touch plan-lock` 开护栏（1.1.1 起，用户零额外操作）；另可敲内建 `/plan` 双层加固；`--yolo` 亦不可击穿（实测 0.149.0）。
+**codex 插件不分发 custom agents 与 hooks** → 由 `init.sh --codex` 落盘到用户项目 `.codex/`（AGENTS.md 软链 + gate.sh plan 护栏 + agents toml）。写盘护栏（`plan-lock`）自 1.26.0 起降为**可选项**：plan-mvp / plan-feature 不再进规划模式、不再自动 `touch plan-lock`（边问边写，写入走 `spec-write.mjs`）；gate.sh 与 spec-write 里的锁检查原样保留，只在使用者手动 `touch plan-lock` 时生效，既有 Codex 项目不受影响。
 
 ## 寻址约定
 
@@ -109,7 +111,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
  pm 稳定摘要 → uiux ∥ architect → 页面摘要补齐技术依赖 → dev
 (推断端与形态)  (ux.md + design.md)   (家族与视觉基建契约)   (生成主题/实现页面)
    │                    │                     │                     │
- prd.md             L2 双文件            project.md §一.1/§六 + tasks.md   主题文件是生成物
+ prd.md             L2 双文件            project.md 第一章第1节/第六章 + tasks.md   主题文件是生成物
                                       （不读 design.md）              （禁手改）
 ```
 
@@ -118,7 +120,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 | 边界 | 唯一出处 |
 | :--- | :--- |
 | 十种形态、默认栈、家族决策、三旋钮、翻译表 | 插件 `skills/cc-code/references/frontend-forms.md` |
-| 后台基座（所有后台端固定 shadcn-admin，取用走 `scripts/admin-base.sh`） | 插件 `skills/cc-code/references/frontend-forms.md` §3.4 |
+| 后台基座（所有后台端固定 shadcn-admin，取用走 `scripts/admin-base.sh`） | 插件 `skills/cc-code/references/frontend-forms.md` 第3.4节 |
 | 视觉判词、规则号、阈值、允许值集合、基线纪律、`gates.md` V 段写法 | 插件 `skills/cc-code/references/ui-gates.md` |
 | 一轮定义、按失败项计轮、≤3 轮、升级包、任务单最小字段 | 插件 `skills/cc-code/references/handoff.md` |
 | 页面 / 五态 / 断点 / 转场的断言写法 | 插件 `skills/cc-code/references/assertions.md`（检测员最小必测集） |
@@ -135,7 +137,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
         → 改前改后对照样板板 →「定了」→ 改版待实现
 ```
 
-- **唯一视觉门 = 主人说「定了」**；`design.md` §0 状态四值（草稿 / 已锁定 / 改版待实现 / 不适用（无前端））与 `status.md`「风格：」五值一一对应（对应关系只写在 `templates/design.md` §0.2）。
+- **视觉门（1.26.0 起）**：模式一静态自检全过即锁定、不等主人、默认不开浏览器，样板板按需才出；模式二改版保留主人说「定了」；`design.md` 第0章 状态四值（草稿 / 已锁定 / 改版待实现 / 不适用（无前端））与 `status.md`「风格：」五值一一对应（对应关系只写在 `templates/design.md` 第0.2节）。
 - **uiux 只在规划侧**：`plan-mvp` / `plan-feature` / `plan-uiux` 派它，任何 `agent-*` 都不派。风格落地与改版落地由 dev / `agent-uiux` 一次完整实现（1.16.0 起无验收环节）。
 - **执行器的开工视觉门按开工判定（1.23.0 起）**：有前端项目 agent-* 开工检查 `design.md` 已锁定 → 未锁拒跑；纯后端 / 无 UI 模块放行并标「不适用」；老项目冷启动只豁免一次。
 - **检查时机只剩锁定前的 uiux 自检**（模式一风格样板板）；现状体检与开发后检查随 1.16.0 去验收取消，日常无视觉判词。
@@ -165,8 +167,8 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 
 ```
    ① 换个角色还成立吗？
-        ├─ 成立   ──────► templates/Agent.md §四 强制执行协议（全员通用区）
-        └─ 不成立 ──────► templates/Agent.md §三 对应那张角色卡
+        ├─ 成立   ──────► templates/Agent.md 第四章 强制执行协议（全员通用区）
+        └─ 不成立 ──────► templates/Agent.md 第三章 对应那张角色卡
    ② pm / architect / dev / checker / uiux / curator 这六个 agent 需要吗？
         └─ 需要   ──────► 追加写进 agents/{pm,architect,dev,checker,uiux,curator}.md
                           （subagent 独立上下文，读不到 Agent.md，
@@ -178,15 +180,15 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 
 | 规则性质 | 唯一出处 | 覆盖谁 | 传导机制 |
 | :--- | :--- | :--- | :--- |
-| 全员行为 / 输出条款 | `templates/Agent.md` §四 | 所有角色 + 编排器主控 | 校准协议必读 `Agent.md` |
-| 角色专属权限 / 能力 | `templates/Agent.md` §三 角色卡（角色权限只写这一处，其他地方一句指针） | 该角色 | 角色 = 被派出的 agent，各 agent 只读到自己那一张 |
+| 全员行为 / 输出条款 | `templates/Agent.md` 第四章 | 所有角色 + 编排器主控 | 校准协议必读 `Agent.md` |
+| 角色专属权限 / 能力 | `templates/Agent.md` 第三章 角色卡（角色权限只写这一处，其他地方一句指针） | 该角色 | 角色 = 被派出的 agent，各 agent 只读到自己那一张 |
 | subagent 自带纪律 | `agents/{pm,architect,dev,checker,uiux,curator}.md` | 该 subagent | 系统提示词 |
 | 产物格式纪律 | 该文件模板头部 | 写它的角色 | 写前必读该文件 |
 | 编排纪律（串行 / 拒跑 / 增量定位） | `skills/*/SKILL.md` 正文 | 编排器主控自己 | 命令本体 |
 | 多个执行器共用的编排纪律（模块化调度） | `skills/cc-code/references/modules.md` | agent-mvp / agent-feature / agent-uiux / check-fix 主控 | 执行器正文一行指针，⛔ 不复述 |
 | 前端视觉判词 / 规则号 / 阈值 / 允许值集合 / 测量口径（1.11.0；1.21.0 起为暂停层，服务 plan-uiux 锁前自检） | `skills/cc-code/references/ui-gates.md` | uiux（锁前自检）；其余角色不读 | 各文件一行指针，⛔ 不复述规则内容 |
 | 十种形态 / 默认栈 / 家族决策 / 三旋钮 / 格调范式卡 / 灵感配额 / 片段五步 / 原话→数值翻译（1.11.0） | `skills/cc-code/references/frontend-forms.md` | pm / uiux / architect / dev | 各文件一行指针 |
-| 挂起与交人报告协议（运行中零提问；旧 dev↔checker 回环 §一~§八 已于 1.21.0 删除） | `skills/cc-code/references/handoff.md` | 全部执行命令 / check-fix / plan-debug 主控 | 一行指针 |
+| 挂起与交人报告协议（运行中零提问；旧 dev↔checker 回环 第一章~第八章 已于 1.21.0 删除） | `skills/cc-code/references/handoff.md` | 全部执行命令 / check-fix / plan-debug 主控 | 一行指针 |
 | 页面五态 / 元素 9 类 / 接口 5 类 / 全局断言最小必测集 | `skills/cc-code/references/assertions.md` | 检测员（check-fix 检测、plan-debug 复现） | 一行指针 |
 | 触发闸门 | frontmatter `disable-model-invocation` | Claude Code 引擎 | 引擎强制 |
 

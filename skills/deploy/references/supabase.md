@@ -41,7 +41,7 @@ CI 用 `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD` 环境变量。⛔ 不�
 | Site URL + Redirect URLs | 控制台 Authentication → URL Configuration，加正式域名 |
 | 第三方登录（GitHub / Google 等） | 第三方应用里的回调地址填 `https://<项目ref>.supabase.co/auth/v1/callback` |
 
-这些都登记在 project.md §8.4，预检逐条确认。
+这些都登记在 project.md 第8.4节，预检逐条确认。
 
 ## 上线前安全检查
 

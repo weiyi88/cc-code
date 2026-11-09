@@ -215,7 +215,7 @@ case "$SUB" in
     # 页码：ux.md 页面清单「页码」列（第 3 列，表头为「页章号 | 页码 | 页面」）
     pagecodes_of() {
       git show "$1:.cc-code/active/ux.md" 2>/dev/null \
-        | awk -F'|' '/^\| *§/ { gsub(/ /,"",$3); if ($3 ~ /^[A-Z]{2,3}$/) print $3 }' | sort -u || true
+        | awk -F'|' '/^\| *(§|第)?[一二三四五六七八九十0-9]+ *\|/ { gsub(/ /,"",$3); if ($3 ~ /^[A-Z]{2,3}$/) print $3 }' | sort -u || true
     }
     pagecodes_of "$BASE" > "$TMP/base.pcodes"
     pagecodes_of "$MB"   > "$TMP/mb.pcodes"

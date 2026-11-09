@@ -16,7 +16,7 @@ disable-model-invocation: true
 
 ### 铁律 1：期望行为唯一来源 = 断言 / 契约 / 主人原话
 ```
-  ✅ prd.md §1.5 的 A 断言 · ux.md 的 U 判定项（五态 / testid / 流转）
+  ✅ prd.md 第1.5节 的 A 断言 · ux.md 的 U 判定项（五态 / testid / 流转）
   ✅ api.md / data.md 的契约
   ✅ 主人在对话里的原话
   ⛔ 绝不从「代码现状」反推期望；⛔ 绝不拿「现在能跑」当期望
@@ -40,7 +40,7 @@ disable-model-invocation: true
 第 ①② 步的复现检测落**临时区**（`.cc-code/test/check/.draft/`），第 ③ 步复现成功后才切 / 沿用分支、把检测移进正式目录（`.cc-code/test/check/<模块码>/bug-<日期>-<简述>/`，模块码 = 出错文件按 `project.md`「模块归属」表归出）、登记工单。这样「转 plan-feature」「不算错误」时不会留下一条空的 debug 分支。复现脚本修好后永久留作该模块的回归。
 
 ### 铁律 5：分工不越界
-查错误 / 原因 / 范围 / 方案 = 检测员；写代码 = dev（只在 check-fix 里）；改规格 = pm / uiux / architect（只在本命令第 ④ 步，经主人裁决）；写工单 = 检测员（唯一写者）。角色权限唯一出处 = `active/Agent.md` §三，本命令不复述。
+查错误 / 原因 / 范围 / 方案 = 检测员；写代码 = dev（只在 check-fix 里）；改规格 = pm / uiux / architect（只在本命令第 ④ 步，经主人裁决）；写工单 = 检测员（唯一写者）。角色权限唯一出处 = `active/Agent.md` 第三章，本命令不复述。
 
 ## 一、生命周期总览
 
@@ -69,7 +69,7 @@ disable-model-invocation: true
    │   → 范围（列文件 → 主控跑 tasks-plan.sh owners + check-scope.sh deps 归模块 / 断言 / 依赖面，只进工单）
    │   → 方案（改哪里、改成什么效果、动不动规格）
    │   → 修好后的效果（涉及页面时：修前 = 浏览器实跑的样子画 ASCII，修后 = ux.md 原型标出变化）
-   │   证据不够 → 再取一轮（按 project.md §七 日志契约），仍查不清 → 原因写「原因不明」，照样给方案
+   │   证据不够 → 再取一轮（按 project.md 第七章 日志契约），仍查不清 → 原因写「原因不明」，照样给方案
    ▼
  ⑥ 登记工单（检测员写 bugs.md：B-n，状态 = 待修复）
    ▼
@@ -90,7 +90,7 @@ disable-model-invocation: true
 | 步 | 谁 | 读 | 产出 | 落到哪 |
 | :-- | :-- | :-- | :-- | :-- |
 | ① 定期望 | 检测员 | status、prd、ux、api、data、主人原话 | 出处（断言号 / 契约小节 / 原话） | 工单「期望出处」 |
-| ② 复现 | 检测员 | 出处、project.md §六（启动 / 浏览器 / 视口）§七（日志契约） | 复现脚本 + 失败输出 | `.cc-code/test/check/<模块码>/bug-<日期>-<简述>/run.sh`（模块码由出错文件按 `project.md`「模块归属」表归出） |
+| ② 复现 | 检测员 | 出处、project.md 第六章（启动 / 浏览器 / 视口）第七章（日志契约） | 复现脚本 + 失败输出 | `.cc-code/test/check/<模块码>/bug-<日期>-<简述>/run.sh`（模块码由出错文件按 `project.md`「模块归属」表归出） |
 | ③ 分支 | 主控 | team-check.sh 输出 | 分支；检测移出 .draft/ | — |
 | ④ 改规格 | pm / uiux / architect | 各自文件 + 主人裁决原话 | 修正后的规格小节 | prd / ux / api / data |
 | ⑤ 诊断 | 检测员 | 复现失败输出、日志、代码（只读）、codegraph | 原因 / 范围 / 方案 / 效果 | 工单对应字段 |
@@ -130,4 +130,4 @@ disable-model-invocation: true
 | 四段只告知 | 落盘物仅工单（检测员写）+ status 指针（主控写）；范围不告诉主人 |
 | B 序列独立 | 不复用 A / U / T / V；修完检测员搬 retired |
 | 视觉不接 | 长得不对 → `/cc-code:plan-uiux`；本命令只接「能用性」错误 |
-| 权限单一出处 | 角色权限只在 `active/Agent.md` §三，本文件不抄 |
+| 权限单一出处 | 角色权限只在 `active/Agent.md` 第三章，本文件不抄 |

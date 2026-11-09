@@ -102,7 +102,24 @@ function resolvePathHeading(headings, pathSels, totalLines) {
   return matched;
 }
 
-function resolveSelections(text, selections) {
+/* ---------- 按模块 / 页码切片（锚点） ---------- */
+
+const ANCHOR_KEYS = { module: 'module', page: 'page' };
+
+/** 标题里把锚点当「独立词」匹配：两侧不得是字母数字下划线的延伸（CONF 不命中 CONFIG；M-CONF 里的连字符算分隔）。 */
+function wordIn(text, code) {
+  const esc = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^A-Za-z0-9_])${esc}($|[^A-Za-z0-9_])`).test(text);
+}
+
+function anchorMatcher(kind, code, level) {
+  if (kind === 'module') {
+    return (x) => x.level === level && wordIn(x.text, code);
+  }
+  return (x) => x.level === level && (new RegExp(`页码\\s*${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(x.text) || wordIn(x.text, code));
+}
+
+function resolveSelections(text, selections, anchors = {}) {
   const lines = text.split('\n');
   const headings = parseHeadings(lines);
   const parts = [];
@@ -128,8 +145,26 @@ function resolveSelections(text, selections) {
         parts.push(renderSection(lines, s, e, sel));
         meta.push({ heading: h.text, lines: [s + 1, e + 1] });
       }
+    } else if (sel.anchor) {
+      const key = ANCHOR_KEYS[sel.anchor];
+      if (!key) throw new PackError(`routes: 未知 anchor「${sel.anchor}」，只许 ${Object.keys(ANCHOR_KEYS).join(' | ')}`);
+      const code = anchors[key];
+      if (!code) {
+        meta.push({ heading: `(未指定 --${key}，跳过 ${sel.anchor} 切片)`, skipped: true });
+        continue;
+      }
+      const level = sel.level || 2;
+      const hit = anchorMatcher(sel.anchor, code, level);
+      let n = 0;
+      for (const h of headings.filter(hit)) {
+        const [s, e] = sectionRange(headings, h, lines.length);
+        parts.push(renderSection(lines, s, e, sel));
+        meta.push({ heading: h.text, lines: [s + 1, e + 1] });
+        n++;
+      }
+      if (!n) meta.push({ heading: `${sel.anchor}=${code}`, missing: true });
     } else {
-      throw new PackError(`routes: 非法选择器（需 path 或 contains）：${JSON.stringify(sel)}`);
+      throw new PackError(`routes: 非法选择器（需 path / contains / anchor）：${JSON.stringify(sel)}`);
     }
   }
   return { body: parts.length ? parts.join('\n') + '\n' : '', meta };
@@ -195,7 +230,7 @@ function rootBase(routes, rootName, projectRoot) {
 
 function parseArgs(argv) {
   const args = { _: [] };
-  const withValue = new Set(['--project', '--command', '--role', '--stage', '--mode', '--input']);
+  const withValue = new Set(['--project', '--command', '--role', '--stage', '--mode', '--input', '--module', '--page']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (withValue.has(a)) {
@@ -346,7 +381,7 @@ function generate(target, routes, args) {
       excerpt = src.text.endsWith('\n') ? src.text : src.text + '\n';
       selections = [{ heading: '(全文)', lines: [1, src.text.split('\n').length] }];
     } else {
-      const r = resolveSelections(src.text, g.selections);
+      const r = resolveSelections(src.text, g.selections, { module: args.module, page: args.page });
       if (!r.body) {
         missing.push({ source: g.outName, note: `选择器零命中：${src.abs}` });
         continue;
@@ -428,7 +463,7 @@ function writeIndex(projectRoot) {
       lines.push('| 摘录文件 | 来源 | 选择器 |', '|---|---|---|');
       for (const f of m.files || []) {
         const sel = f.selections
-          .map((s) => s.missing ? `⚠️ 未命中：${s.heading}` : `§${s.heading}（L${s.lines[0]}-${s.lines[1]}）`)
+          .map((s) => s.missing ? `⚠️ 未命中：${s.heading}` : `第「${s.heading}」节（L${s.lines[0]}-${s.lines[1]}）`)
           .join(' · ') || '全文';
         lines.push(`| \`${f.file}\` | \`${f.source.root}:${f.source.path}\` | ${sel.replaceAll('|', '\\|')} |`);
       }

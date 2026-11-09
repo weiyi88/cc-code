@@ -182,7 +182,7 @@ function checkUx() {
     if (!t.header.includes('页章号')) continue;
     for (const r of t.rows.slice(1)) {
       if (isSep(r.cells) || unfilled(r.cells[0])) continue;
-      const n = cnNum(String(r.cells[0]).replace(/§|#/g, '').trim());
+      const n = cnNum(String(r.cells[0]).replace(/§|第|章|#/g, '').trim());
       if (n) pageListChapters.push(n);
     }
   }
@@ -312,7 +312,7 @@ function checkDesign() {
 
   const st = designStatus({ lines });
   let stVal = null;
-  if (!st) add('error', 'design.md', 0, '没有 §0 状态行（| **状态** | … |）', 'design.md §0 必须有唯一状态行');
+  if (!st) add('error', 'design.md', 0, '没有第0章状态行（| **状态** | … |）', 'design.md 第0章必须有唯一状态行');
   else {
     stVal = DESIGN_STATUS.find((s) => st.value.startsWith(s)) || null;
     if (!st.value.startsWith('[') && !stVal) add('error', 'design.md', st.line, `状态值「${st.value}」非法`, `只许 ${DESIGN_STATUS.join(' / ')}`);
@@ -437,7 +437,7 @@ function checkStatus() {
       const dVal = DESIGN_STATUS.find((s) => st.value.startsWith(s));
       const expected = STYLE_MAP[dVal];
       if (expected && styleVal !== expected && !(styleVal === '未锁（冷启动豁免）' && expected === '未锁')) {
-        add('error', 'status.md', styleLine, `风格「${styleVal}」与 design §0「${dVal}」不对应`, `design ${dVal} ↔ status ${expected}`);
+        add('error', 'status.md', styleLine, `风格「${styleVal}」与 design 第0章「${dVal}」不对应`, `design ${dVal} ↔ status ${expected}`);
       }
     }
   }

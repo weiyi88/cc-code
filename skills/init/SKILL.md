@@ -41,7 +41,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" "$(pwd)"
 
 ### 经验库与权限（⭐1.10.0 新增，三轨通用，脚本机械动作，幂等）
 
-经验沉淀由 curator 静默完成，init 只负责把它要用的地方和权限一次配好。规则出处 `Agent.md` §四 第 7 条，整理细则见 `agents/curator.md`，本命令不复述。
+经验沉淀由 curator 静默完成，init 只负责把它要用的地方和权限一次配好。规则出处 `Agent.md` 第四章 第 7 条，整理细则见 `agents/curator.md`，本命令不复述。
 
 | 脚本动作 | 位置 | 说明 |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ CLAUDE.md 处理（init.sh 自动完成，机械活）：
 
 ### `.cc-code/test/` 是测试代码目录（⛔ 绝不 ignore）
 
-`init.sh` 新建 `.cc-code/test/`，且 `update_gitignore()` 只 ignore `backup/` 与**临时产物子目录**（`.cc-code/docs/check/artifacts/`、`coverage/`、`test-results/`），并写入注释警告。**测试代码是源码，被 ignore 就不进 codegraph 索引 → `affected` 永久失效**。同样必须入库的还有：`.cc-code/design/`（方向卡与样板板）与 `.cc-code/test/check/`（检测与复现脚本）；`.cc-code/test/visual/` 为暂停层（1.21.0 起不再新建）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。测试 glob 由 Architect 登记在 `project.md` §六。
+`init.sh` 新建 `.cc-code/test/`，且 `update_gitignore()` 只 ignore `backup/` 与**临时产物子目录**（`.cc-code/docs/check/artifacts/`、`coverage/`、`test-results/`），并写入注释警告。**测试代码是源码，被 ignore 就不进 codegraph 索引 → `affected` 永久失效**。同样必须入库的还有：`.cc-code/design/`（方向卡与样板板）与 `.cc-code/test/check/`（检测与复现脚本）；`.cc-code/test/visual/` 为暂停层（1.21.0 起不再新建）；⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。测试 glob 由 Architect 登记在 `project.md` 第六章。
 
 ## 第 2B' 步：前端风格与视觉目录（⭐1.11.0 改）
 
@@ -132,13 +132,13 @@ CLAUDE.md 处理（init.sh 自动完成，机械活）：
 bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 ```
 
-产物三件：`AGENTS.md → CLAUDE.md` 软链（宪法双端同源）｜`.codex/hooks.json + hooks/gate.sh`（plan-lock 写盘拦截）｜`.codex/agents/*.toml`（pm/architect/dev/checker/uiux/curator 角色沙箱，唯一源 `agents/*.md` 的生成物；重跑会清掉源已删除的旧角色 toml，如 1.8.0 删除的旧综合规划角色）。
+产物三件：`AGENTS.md → CLAUDE.md` 软链（宪法双端同源）｜`.codex/hooks.json + hooks/gate.sh`（可选写盘护栏，手动 `touch plan-lock` 才生效）｜`.codex/agents/*.toml`（pm/architect/dev/checker/uiux/curator 角色沙箱，唯一源 `agents/*.md` 的生成物；重跑会清掉源已删除的旧角色 toml，如 1.8.0 删除的旧综合规划角色）。
 
-告知主人两件事（一次性）：① codex 首跑会在 `/hooks` 要求审查信任 gate.sh，trust 一次生效；② codex 侧 plan 笼子用法 = 先 `/plan`（内建只读），或 `touch .cc-code/.runtime/plan-lock` 开护栏、出关 `rm`。⛔ 非.codex 用户不问不做（零打扰）。
+告知主人两件事（一次性）：① codex 首跑会在 `/hooks` 要求审查信任 gate.sh，trust 一次生效；② 写盘护栏是可选项：需要时 `touch .cc-code/.runtime/plan-lock` 开启、`rm` 关闭；1.26.0 起 plan 命令不再自动开启它，也不再进规划模式。⛔ 非.codex 用户不问不做（零打扰）。
 
 ## 写者分工与派发（2A / 2C 共用；⭐1.9.3）
 
-> **主控只派不写。** 单一写者铁律的全文唯一出处 = `templates/Agent.md` §一（生成项目里的 `.cc-code/active/Agent.md` §一），本命令不复述，只列 init 里谁写哪个文件、按什么顺序派。
+> **主控只派不写。** 单一写者铁律的全文唯一出处 = `templates/Agent.md` 第一章（生成项目里的 `.cc-code/active/Agent.md` 第一章），本命令不复述，只列 init 里谁写哪个文件、按什么顺序派。
 
 | 文件 | 唯一写者 | 派发顺序 |
 | --- | --- | --- |
@@ -151,7 +151,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 
 ```
   主控（分拣 / 清点 / 派发 / 机械核对）
-     │  任务说明 = 「读哪些文件 + 迁移要求 + 本轮要交回什么」（格式出处 Agent.md §五，不夹带主控的理解）
+     │  任务说明 = 「读哪些文件 + 迁移要求 + 本轮要交回什么」（格式出处 Agent.md 第五章，不夹带主控的理解）
      ├─ 同一条消息并发创建四个持久写者
      ├─ pm        只收到：属于 prd 的内容 ──► 写 prd.md ──► 交回报告
      ├─ uiux      只收到：属于 ux / design 的内容 ──► 写 ux.md / design.md ──► 交回报告
@@ -163,7 +163,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 
 ## 第 2T 步：接管取证（⭐1.20.0，Track A 旧项目 + Track D 升级的收尾补取证；init 只跑这一次）
 
-> 目标：旧项目 init 之后，`active/` 里**能由代码确定的事实 100% 完整、准确**，并生成可交互的静态文档站（架构图 / ER 图 / 时序图 / 接口文档 / UX 截图墙）。**开发者的心智负担只放在项目逻辑与前端原型**：事实全由脚本从代码取得，只有「业务规则对不对」才交人。规则出处：事实区块 = `templates/Agent.md` §一「事实区块」；取证与合并细则 = `scripts/takeover-*`，本节只讲编排。
+> 目标：旧项目 init 之后，`active/` 里**能由代码确定的事实 100% 完整、准确**，并生成可交互的静态文档站（架构图 / ER 图 / 时序图 / 接口文档 / UX 截图墙）。**开发者的心智负担只放在项目逻辑与前端原型**：事实全由脚本从代码取得，只有「业务规则对不对」才交人。规则出处：事实区块 = `templates/Agent.md` 第一章「事实区块」；取证与合并细则 = `scripts/takeover-*`，本节只讲编排。
 
 ### 与人的交互：只在开头问一次，之后零参与
 
@@ -241,14 +241,14 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 | --- | --- | --- | --- |
 | 项目角色定义、权限规则、工作流约定、agent 路由 | `active/project.md` 的「特殊约束」 | architect | `Agent.md` 是插件规范文件（脚本已用模板新建），不再接收项目内容；项目差异一律写进 `project.md` |
 | 业务规则、功能逻辑、模块职责、边界约束 | `active/prd.md` | pm | 按模块填入「核心规则 / 边界与异常」 |
-| 验收标准、测试要求 | `active/prd.md` 的 §1.5 | pm | 填为**编号稳定**的验收断言（A1..An）；`gates.md` 只装实测结果，不装标准 |
+| 验收标准、测试要求 | `active/prd.md` 的 第1.5节 | pm | 填为**编号稳定**的验收断言（A1..An）；`gates.md` 只装实测结果，不装标准 |
 | 技术栈、框架、语言、目录结构、编码原则（KISS/SOLID 等） | `active/project.md` | architect | 填入「技术栈概览 / 目录规约 / 特殊约束」 |
 | 数据模型 interface、字段规则、DB 列对齐 | `active/data.md` | architect | 填入「Interface / 字段规则矩阵 / 原型↔真实切换 / DB 列对齐」 |
 | API 路由、请求响应格式、错误码 | `active/api.md` | architect | 按模块填入接口契约 + 状态标记 |
 | 当前进度、待办、卡点、正在做的模块 | `active/status.md` | 主控 | 填入「当前坐标 / 下一步目标」 |
 | 历史变更、版本记录、里程碑 | `backup/milestone-log.md` | 主控 | 按 `Agent.md` 归档规范逐条追加流水行；全文已在 `CLAUDE.md.legacy` 快照留档；⛔ 不落 `active/status.md` |
 | 已知 bug、待修清单 | `active/gates.md`（需要时同步 `bugs.md`） | checker | 填入 Critical / Minor Failures |
-| 页面结构、ASCII 布局原型、组件清单、交互五态、响应式与断点、跨页流转 | `active/ux.md` | uiux | 按页章填入（§一 形态表与页面清单；每页 2.1~2.6；末章跨页流转） |
+| 页面结构、ASCII 布局原型、组件清单、交互五态、响应式与断点、跨页流转 | `active/ux.md` | uiux | 按页章填入（第一章 形态表与页面清单；每页 2.1~2.6；末章跨页流转） |
 | 视觉规格、色值、字体与排版、间距与栅格、圆角 / 阴影、动效、图标与图像、组件长相 | `active/design.md` | uiux | 按 `templates/design.md` 章节填入；⛔ 不留在 `ux.md` |
 | 旧 pen 项目（根目录 `design.pen`） | 不迁移 | — | 原地保留，⛔ 不读不写不转换；视觉事实源改 `active/design.md`，主控在报告里登记一行 |
 | 无法归类的杂项 / 项目背景 | `active/project.md` 的「特殊约束」 | architect | 兜底，绝不丢弃 |
@@ -310,7 +310,7 @@ D7 盖戳       脚本机械动作：init.sh --stamp（仅校验全过才允许�
 | 无法归类 | `active/project.md` 特殊约束（兜底） | L3 | architect |
 
 > ⚠️ **拆分偏离**（旧版把 L2 拆成多个文件，如 `flow.md` + `front.md`）→ 按上表两行分别并入同一个 `ux.md` 的不同段落，**不是二选一，是都要**（同一份快照路径可同时给多个写者，各取自己层的内容）。
-> ⚠️ 断言编号迁移时**永久稳定**：旧编号原样保留，绝不重排、绝不复用。遇到已作废条目（含旧版的删除线条目）→ pm 原文整行搬 `backup/retired/prd.md`，⛔ 不留在 active（规则见 `Agent.md` §四第 5 条）。若旧版另起了字母段（如 `B1..Bn`），**写者在报告里交回主控报告主人由其定夺**沿用还是归正，写者不擅自改。
+> ⚠️ 断言编号迁移时**永久稳定**：旧编号原样保留，绝不重排、绝不复用。遇到已作废条目（含旧版的删除线条目）→ pm 原文整行搬 `backup/retired/prd.md`，⛔ 不留在 active（规则见 `Agent.md` 第四章第 5 条）。若旧版另起了字母段（如 `B1..Bn`），**写者在报告里交回主控报告主人由其定夺**沿用还是归正，写者不擅自改。
 
 ### D4 补层：8 个角色文件骨架格式体检（⭐0.9.0 扩容，1.11.0 加 design.md）
 
@@ -338,13 +338,13 @@ for 每个规范文件 X ∈ {status prd ux design project data api gates}（由
 
 | 文件 | 写者 | 必检骨架 | 缺了会怎样 |
 | --- | --- | --- | --- |
-| `prd.md` | pm | §〇 需求摘要（端与形态 / 默认栈与家族）· §1.5 验收断言**主表** · 写入纪律段 | 断言散落各处，QA 拿不全尺子；端与形态无结论 |
-| `ux.md` | uiux | §1.1 前端形态表（按端一行）· §1.2 页面清单 · 每页 2.1~2.6 · 末章跨页流转 · 写入纪律段；⛔ 不出现任何色值 / 字体 / 圆角 / 阴影 | **UI/五态无判定编号 → gates 无法逐条溯源，覆盖率是黑洞**；视觉实现混进行为层 |
-| `design.md` | uiux | §0 状态四值（与 `status.md`「风格：」对应）· §一~§十一 章节 · 写入纪律段 | 视觉数值无源 → 执行器判不了视觉门，主题无从生成 |
+| `prd.md` | pm | 第0章 需求摘要（端与形态 / 默认栈与家族）· 第1.5节 验收断言**主表** · 写入纪律段 | 断言散落各处，QA 拿不全尺子；端与形态无结论 |
+| `ux.md` | uiux | 第1.1节 前端形态表（按端一行）· 第1.2节 页面清单 · 每页 2.1~2.6 · 末章跨页流转 · 写入纪律段；⛔ 不出现任何色值 / 字体 / 圆角 / 阴影 | **UI/五态无判定编号 → gates 无法逐条溯源，覆盖率是黑洞**；视觉实现混进行为层 |
+| `design.md` | uiux | 第0章 状态四值（与 `status.md`「风格：」对应）· 第一章~第十一章 章节 · 写入纪律段 | 视觉数值无源 → 执行器判不了视觉门，主题无从生成 |
 | `gates.md` | checker（检测员） | 范围与结论摘要 · 逐条结果矩阵（含「连续 / 回归」「根因类别」两列）· 不符合清单 · 写入纪律段（1.17.0 起是 check-fix 的本次检测明细，不再设 V 段与五分母覆盖率） | **退化成逐轮流水日志** |
 | `api.md` | architect | 写入纪律段 | 同一 path 散成 N 段补丁，Dev 得脑内拼接 |
 | `data.md` | architect | 写入纪律段 | 同一张表散成主体 + N 个扩展段 |
-| `project.md` | architect | 写入纪律段 · **§一.1 前端组件库家族** · §六 检测基建行 · **「模块归属」表**（模块码 ｜ 只准写 ｜ 依赖模块，「公共」行兜底共享文件）· §九 指针（任务清单见 `tasks.md`，模块依赖见模块归属表） | 家族 / 主题入口 / 启动与构建命令无处登记；check-fix 与 deploy 主干重跑圈不了范围 |
+| `project.md` | architect | 写入纪律段 · **第一章第1节 前端组件库家族** · 第六章 检测基建行 · **「模块归属」表**（模块码 ｜ 只准写 ｜ 依赖模块，「公共」行兜底共享文件）· 第九章 指针（任务清单见 `tasks.md`，模块依赖见模块归属表） | 家族 / 主题入口 / 启动与构建命令无处登记；check-fix 与 deploy 主干重跑圈不了范围 |
 | `tasks.md`（1.18.0 起，缺则补建，不计入规范 9 文件分母；1.23.0 起为**本机文件**，init 脚本已摘出 git 索引） | architect | 单一任务表（任务号 ｜ 功能 ｜ 模块 ｜ 内容 ｜ 覆盖断言 ｜ 状态）· 头部并发上限行 | 执行器拿不到调度，只能单模块串行跑（交人报告会明说「本次未并发」） |
 | `status.md` | 主控 | 当前坐标 · 卡点 · 下一步 · **「风格：」行**；旧版残留的「当前激活角色」行清掉，「当前执行阶段」行改名「当前流程 / 步骤」（它是主控记录的坐标，不是角色） | 坐标丢失，AI 发散；风格门无判据 |
 
@@ -355,16 +355,16 @@ for 每个规范文件 X ∈ {status prd ux design project data api gates}（由
 | 发现的旧形态 | 谁做 | 归位动作 |
 | --- | --- | --- |
 | 任意 active 文件有 `## 增量 F-n` 章节 | 该文件的写者 | 章节内的**当前态规格**就地合并进对应小节（同 interface / 同 path / 同模块 / 同页面合成一段）；**过程性内容**（需求清单 / 冲突收敛表 / 漂移登记 / 迁移清单）迁 `backup/YYYY-MM/`（冷归档）；`backup/change-log.md` 补一行 |
-| `prd.md` 断言散在多个增量小节 | pm | 全部**并回 §1.5 主表**（编号原样，禁重排）；原小节的过程内容迁 `backup/YYYY-MM/`（冷归档） |
-| `gates.md` 有「第 N 轮回归 / 第 N 轮验收」章节 | checker | 各轮详情迁 `docs/check/<日期>-round-N.md`，原文整段搬 `backup/retired/gates.md`；结果**汇总进 §二 追溯矩阵**（每断言一行，取最新一轮结论），章节从 active 移除 |
+| `prd.md` 断言散在多个增量小节 | pm | 全部**并回 第1.5节 主表**（编号原样，禁重排）；原小节的过程内容迁 `backup/YYYY-MM/`（冷归档） |
+| `gates.md` 有「第 N 轮回归 / 第 N 轮验收」章节 | checker | 各轮详情迁 `docs/check/<日期>-round-N.md`，原文整段搬 `backup/retired/gates.md`；结果**汇总进 第二章 追溯矩阵**（每断言一行，取最新一轮结论），章节从 active 移除 |
 | active 文件文末有「附录 / 变更台账」章节 | 该文件的写者 | 台账行逐条迁 `backup/change-log.md`（格式见 `Agent.md` 归档规范），删除该附录章节；详情列指向旧 `docs/plans/` 的改指 `backup/change-log.md` 同 F 号行 |
 | `ux.md` 五态矩阵无 `U` 编号 | uiux | 按 `U<页章号>.<元素序>.<态>` 补编号（**首次发号即永久固定**）；报告里交回本次发号范围，由主控报主人 |
-| `ux.md` 里混有色值 / 字体 / 圆角 / 阴影 / 样式实现（旧「全局设计系统」段） | uiux | 原文整段迁入 `active/design.md` 对应小节；迁完从 `ux.md` 移除；`design.md` §0 状态按现状写（无前端写「不适用（无前端）」） |
-| `project.md` §九 有真实的阶段表 / 模块表（非占位），而 `tasks.md` 是模板 / 空（1.18.0 起拆分来源改为 `tasks.md`） | architect | 把 §九 的内容迁成 1.23.0 新格式：模块写进 `project.md`「模块归属」表（模块码 ｜ 只准写 ｜ 依赖模块；共享文件归「公共」行），任务写进 `tasks.md` 单表（任务号 ｜ 功能 ｜ 模块 ｜ 内容 ｜ 覆盖断言 ｜ 状态）；`project.md` §九 就地改成一句指针；§九 原文整段 append 到 `backup/retired/project.md`；搬完跑 `bash "$CLAUDE_PLUGIN_ROOT/scripts/tasks-lint.sh"`，不到 `LINT=ok` 先交回清单由主控报主人，⛔ 不自行改拆法 |
+| `ux.md` 里混有色值 / 字体 / 圆角 / 阴影 / 样式实现（旧「全局设计系统」段） | uiux | 原文整段迁入 `active/design.md` 对应小节；迁完从 `ux.md` 移除；`design.md` 第0章 状态按现状写（无前端写「不适用（无前端）」） |
+| `project.md` 第九章 有真实的阶段表 / 模块表（非占位），而 `tasks.md` 是模板 / 空（1.18.0 起拆分来源改为 `tasks.md`） | architect | 把 第九章 的内容迁成 1.23.0 新格式：模块写进 `project.md`「模块归属」表（模块码 ｜ 只准写 ｜ 依赖模块；共享文件归「公共」行），任务写进 `tasks.md` 单表（任务号 ｜ 功能 ｜ 模块 ｜ 内容 ｜ 覆盖断言 ｜ 状态）；`project.md` 第九章 就地改成一句指针；第九章 原文整段 append 到 `backup/retired/project.md`；搬完跑 `bash "$CLAUDE_PLUGIN_ROOT/scripts/tasks-lint.sh"`，不到 `LINT=ok` 先交回清单由主控报主人，⛔ 不自行改拆法 |
 | `tasks.md` 是 1.18~1.21 旧三张表（阶段表 / 模块表 / 任务表） | architect | 同上一行：模块表「只准写」列迁成 `project.md` 模块归属表，阶段 / 任务行压平成单表任务行（任务号原样保留，功能列补 `MVP`）；旧三张表原文整段 append 到 `backup/retired/tasks.md`；跑 tasks-lint.sh 到 `LINT=ok` |
 | `.cc-code/test/check/` 下有旧片目录（按片命名）或 `bugs/B-n/` 复现目录（1.21 及以前） | checker | 按各脚本覆盖的断言与工单「范围」字段判模块，把目录**原样 `mv`** 进 `.cc-code/test/check/<模块码>/`（复现目录改名 `bug-<日期>-<简述>/`）；归不出模块的留在 `_legacy/` 并交回清单；归位后跑 `bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" rerun` 确认全部 run.sh 仍可跑，结果写进交回报告 |
 | `gates.md` 视觉结果散在各轮流水里 | checker | 视觉层 1.17.0 起暂停：不迁、不补 V 段，遗留的视觉行原样留在原处（逐轮详情仍可迁 `docs/check/`，原文整段搬 `backup/retired/gates.md`） |
-| `api.md` / `data.md` 混入验收断言 | architect → pm → architect | architect 先把混入的断言**原文**清单交回；主控原样转交 pm（pm 不读 L3，只看这份清单）确认 `prd.md` 确有对应断言，**没有则 pm 先补进主表**；pm 交回后，主控续接 architect 删除 `api.md` / `data.md` 里的副本（`prd.md` §1.5 是唯一源） |
+| `api.md` / `data.md` 混入验收断言 | architect → pm → architect | architect 先把混入的断言**原文**清单交回；主控原样转交 pm（pm 不读 L3，只看这份清单）确认 `prd.md` 确有对应断言，**没有则 pm 先补进主表**；pm 交回后，主控续接 architect 删除 `api.md` / `data.md` 里的副本（`prd.md` 第1.5节 是唯一源） |
 
 > ⛔ 归位量大时（如 `gates.md` 数百行流水），**写者先交回清单，主控报主人，逐文件请示后再动手**，禁止一次性批量重写。
 
@@ -403,7 +403,7 @@ for 每个规范文件 X ∈ {status prd ux design project data api gates}（由
        → 这一门专治「文件在位置上、格式却停在旧版」（0.8.0 及以前 gates.md 的典型病灶）
 ```
 
-`design.md` 额外硬条件：§0 状态行取四值之一、且与 `status.md`「风格：」按 `templates/design.md` §0.2 一一对应；有前端但状态仍是「不适用（无前端）」→ 记入骨架缺失清单，⛔ 不盖戳。
+`design.md` 额外硬条件：第0章 状态行取四值之一、且与 `status.md`「风格：」按 `templates/design.md` 第0.2节 一一对应；有前端但状态仍是「不适用（无前端）」→ 记入骨架缺失清单，⛔ 不盖戳。
 
 辅助校验（主控机械跑，只读）：新规范位文件字节数 ≥ 对应旧文件之和的合理比例；旧文件的每个 `## ` 标题都能在新位置检索到；`grep -c '## 增量 F-' active/*.md` 应为 0（增量章节已就地收敛）；`cmp active/Agent.md` 与模板一致。
 
@@ -444,4 +444,4 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --stamp
 1. Read 根目录 `CLAUDE.md` → 按其「会话开启协议」执行。
 2. Read `.cc-code/active/Agent.md` → 读文件路由权限表（角色 = 被派出的 agent，Agent.md 不再有「当前激活角色」字段）。
 3. Read `.cc-code/active/status.md` → 同步坐标。
-4. 按 `cc-code` skill 协议持续约束后续行为（热数据由各文件的唯一写者写，主控只写自己的文件，见 `Agent.md` §一 / §二）。
+4. 按 `cc-code` skill 协议持续约束后续行为（热数据由各文件的唯一写者写，主控只写自己的文件，见 `Agent.md` 第一章 / 第二章）。

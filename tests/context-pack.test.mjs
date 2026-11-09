@@ -27,7 +27,7 @@ function makeProject({ withActive = true, corruptStatus = false } = {}) {
   write('status.md', '# ⏱️ 当前施工快照\n\n## 📌 当前坐标 (Current Position)\n\nMARKER-STATUS-PLAN-MVP-阶段一\n');
   write('prd.md', [
     '# 📋 prd', '',
-    '## 〇、需求摘要', '', 'MARKER-PRD-SUMMARY 记账小程序，双端。', '',
+    '## 0、需求摘要', '', 'MARKER-PRD-SUMMARY 记账小程序，双端。', '',
     '## 一、模块清单', '', '## M1. 记账', '', 'MARKER-PRD-M1', '',
     '## 二、全局规则', '', 'MARKER-PRD-GLOBAL', '',
     '## 三、明确不做（Out of Scope）', '', 'MARKER-PRD-OUT', '',
@@ -98,7 +98,7 @@ test('plan-mvp 0→1：active 缺失时回退模板，manifest 标记 fallback',
   assert.equal(prd.fallback, true, '应标记 fallback=true');
   assert.ok(prd.source.path.endsWith('templates/prd.md'), `应来自模板，实际 ${prd.source.path}`);
   const text = fs.readFileSync(path.join(dir, 'prd-summary.md'), 'utf8');
-  assert.match(text, /〇、需求摘要/);
+  assert.match(text, /需求摘要/);
 });
 
 test('plan-feature 1→100：只读 active，按小节精确摘取（含 contains 页面/模块选择器）', () => {
@@ -111,15 +111,15 @@ test('plan-feature 1→100：只读 active，按小节精确摘取（含 contain
   const prd = fs.readFileSync(path.join(dir, 'prd-core.md'), 'utf8');
   assert.match(prd, /一、模块清单/);
   assert.match(prd, /MARKER-PRD-M1/);
-  assert.doesNotMatch(prd, /MARKER-PRD-SUMMARY/, '未选的 §〇 不应出现');
+  assert.doesNotMatch(prd, /MARKER-PRD-SUMMARY/, '未选的第0章不应出现');
   const apiMod = fs.readFileSync(path.join(dir, 'api-modules.md'), 'utf8');
   assert.match(apiMod, /## 二、模块：用户/);
   assert.match(apiMod, /MARKER-API-USER/);
-  assert.doesNotMatch(apiMod, /MARKER-API-GLOBAL/, 'contains 选择器不应带出 §一');
+  assert.doesNotMatch(apiMod, /MARKER-API-GLOBAL/, 'contains 选择器不应带出第一章');
   const uxPages = fs.readFileSync(path.join(dir, 'ux-pages.md'), 'utf8');
   assert.match(uxPages, /MARKER-UX-HOME/);
   assert.match(uxPages, /MARKER-UX-SETTINGS/);
-  assert.doesNotMatch(uxPages, /MARKER-UX-FLOW/, '页面选择器不应带出 §四');
+  assert.doesNotMatch(uxPages, /MARKER-UX-FLOW/, '页面选择器不应带出第四章');
 });
 
 test('角色边界：pm 不读 ux/design/project/data/api；uiux 不读代码契约；architect 不读 design', () => {
@@ -190,7 +190,7 @@ test('INDEX.md 只含导航（路径 + 选择器行号），不含规则正文',
   assert.match(idx, /derived:true/);
   assert.match(idx, /\.runtime\/context\/plan-mvp-pm-landing\//);
   assert.match(idx, /plugin:agents\/pm\.md/);
-  assert.match(idx, /§/);
+  assert.match(idx, /第.{1,20}（L\d+-\d+）/);
   for (const body of ['MARKER-PRD-SUMMARY', 'MARKER-STATUS', '权限唯一出处）的正文']) {
     assert.ok(!idx.includes(body), `INDEX 不应含正文：${body}`);
   }
@@ -278,6 +278,84 @@ test('U+FFFD 校验同样适用于 --input 文件', () => {
   const r = run(root, '--command', 'plan-mvp', '--role', 'pm', '--stage', 'requirements', '--input', bad);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /U\+FFFD/);
+});
+
+test('按模块切片：只取当前模块那一节，不误中同前缀模块，目录照常带上', () => {
+  const { root, active } = makeProject();
+  fs.writeFileSync(path.join(active, 'prd.md'), [
+    '# prd', '',
+    '## 0、需求摘要', '', 'SUM-MARK', '',
+    '## 一、模块清单', '', '| 模块码 | 模块 |', '| :-- | :-- |', '| CONF | 订单确认 |', '',
+    '## M-CONF 订单确认', '', 'BODY-CONF', '',
+    '## M-CONFIG 配置', '', 'BODY-CONFIG', '',
+    '## M-ORDR 加购下单', '', 'BODY-ORDR', '',
+    '## 二、全局规则', '', 'GLOBAL-MARK', '',
+  ].join('\n'), 'utf8');
+  const r = run(root, '--command', 'plan-mvp', '--role', 'pm', '--stage', 'module', '--module', 'CONF');
+  assert.equal(r.status, 0, r.stderr);
+  const dir = ctxDir(root, 'plan-mvp', 'pm', 'module');
+  const mod = fs.readFileSync(path.join(dir, 'prd-module.md'), 'utf8');
+  assert.match(mod, /BODY-CONF/);
+  assert.doesNotMatch(mod, /BODY-CONFIG/, 'CONF 不应带出 CONFIG');
+  assert.doesNotMatch(mod, /BODY-ORDR/, '不应带出别的模块');
+  const toc = fs.readFileSync(path.join(dir, 'prd-toc.md'), 'utf8');
+  assert.match(toc, /SUM-MARK/);
+  assert.match(toc, /订单确认/);
+  assert.doesNotMatch(toc, /BODY-CONF/, '目录不含模块正文');
+});
+
+test('按页码切片：ux 只取当前页章，api / data 按模块码取三级小节', () => {
+  const { root, active } = makeProject();
+  fs.writeFileSync(path.join(active, 'ux.md'), [
+    '# ux', '', '## 一、前端形态与页面清单', '', 'TOC-MARK', '',
+    '## 二、页面：订单确认（页码 CF）', '', 'UX-CF', '',
+    '## 三、页面：加购下单（页码 OD）', '', 'UX-OD', '',
+    '## 四、跨页流转', '', 'UX-FLOW', '',
+  ].join('\n'), 'utf8');
+  fs.writeFileSync(path.join(active, 'api.md'), [
+    '# api', '', '## 一、全局约定', '', 'API-GLOBAL', '',
+    '## 二、模块接口契约', '', '### 2.1 CONF 订单确认', '', 'API-CONF', '',
+    '### 2.2 CONFIG 配置', '', 'API-CONFIG', '',
+    '## 三、契约覆盖总表', '', 'API-TABLE', '',
+  ].join('\n'), 'utf8');
+  fs.writeFileSync(path.join(active, 'data.md'), [
+    '# data', '', '## 一、 数据模型 Interface', '', '### 1.1 订单确认（CONF）', '', 'DATA-CONF', '',
+    '### 1.2 配置（CONFIG）', '', 'DATA-CONFIG', '',
+  ].join('\n'), 'utf8');
+  const r = run(root, '--command', 'plan-mvp', '--role', 'architect', '--stage', 'module', '--module', 'CONF', '--page', 'CF');
+  assert.equal(r.status, 0, r.stderr);
+  const dir = ctxDir(root, 'plan-mvp', 'architect', 'module');
+  const ux = fs.readFileSync(path.join(dir, 'ux-page.md'), 'utf8');
+  assert.match(ux, /UX-CF/);
+  assert.doesNotMatch(ux, /UX-OD|UX-FLOW/, '只取当前页');
+  const api = fs.readFileSync(path.join(dir, 'api-module.md'), 'utf8');
+  assert.match(api, /API-CONF/);
+  assert.doesNotMatch(api, /API-CONFIG|API-TABLE/, '只取当前模块的接口小节');
+  const data = fs.readFileSync(path.join(dir, 'data-module.md'), 'utf8');
+  assert.match(data, /DATA-CONF/);
+  assert.doesNotMatch(data, /DATA-CONFIG/, 'CONF 不应带出 CONFIG');
+});
+
+test('没传 --module / --page 时切片包不退回全文，manifest 记录跳过', () => {
+  const { root } = makeProject();
+  const r = run(root, '--command', 'plan-mvp', '--role', 'uiux', '--stage', 'module');
+  assert.equal(r.status, 0, r.stderr);
+  const dir = ctxDir(root, 'plan-mvp', 'uiux', 'module');
+  assert.ok(!fs.existsSync(path.join(dir, 'prd-module.md')), '未给 module 不应产出模块切片');
+  assert.ok(!fs.existsSync(path.join(dir, 'ux-page.md')), '未给 page 不应产出页面切片');
+  const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+  assert.ok(m.missing.some((x) => /prd-module|ux-page/.test(x.source)), `应记录缺失：${JSON.stringify(m.missing)}`);
+});
+
+test('新增 module 阶段不改变各角色缺省阶段', () => {
+  const routes = JSON.parse(fs.readFileSync(path.join(REPO, 'scripts', 'context-routes.json'), 'utf8'));
+  for (const cmd of ['plan-mvp', 'plan-feature']) {
+    for (const role of ['pm', 'uiux', 'architect', 'dev']) {
+      const stages = Object.keys(routes.routes[cmd].roles[role]);
+      assert.equal(stages[stages.length - 1], 'module', `${cmd}/${role} 的 module 应排在最后`);
+      assert.notEqual(stages[0], 'module', `${cmd}/${role} 缺省阶段不得是 module`);
+    }
+  }
 });
 
 /* ---------- 运行器 ---------- */

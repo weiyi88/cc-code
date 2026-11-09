@@ -29,9 +29,9 @@ function makeProject() {
   const B = path.join(root, '.cc-code', 'backup');
   fs.mkdirSync(A, { recursive: true });
   fs.mkdirSync(B, { recursive: true });
-  fs.writeFileSync(path.join(A, 'prd.md'), `# 需求 (prd.md)\n\n## 〇、需求摘要\n\n端：网页（中文）\n\n## 一、模块清单\n\n| 模块码 | 模块 | 优先级 | 依赖模块 | 状态 |\n| :-- | :-- | :-- | :-- | :-- |\n| 登录 | 登录 | P0 | — | 草稿 |\n\n## 二、登录规则\n\n邮箱密码登录。\n`);
+  fs.writeFileSync(path.join(A, 'prd.md'), `# 需求 (prd.md)\n\n## 0、需求摘要\n\n端：网页（中文）\n\n## 一、模块清单\n\n| 模块码 | 模块 | 优先级 | 依赖模块 | 状态 |\n| :-- | :-- | :-- | :-- | :-- |\n| 登录 | 登录 | P0 | — | 草稿 |\n\n## 二、登录规则\n\n邮箱密码登录。\n`);
   fs.writeFileSync(path.join(A, 'project.md'), `# 技术宪法\n\n## 六.1 模块归属表\n\n| 模块码 | 模块 | 只准写（目录/文件/glob） | 依赖模块 |\n| :-- | :-- | :-- | :-- |\n| 登录 | 登录 | src/pages/login | — |\n`);
-  fs.writeFileSync(path.join(A, 'ux.md'), `# 交互与布局 (ux.md)\n\n## 一、前端形态与页面清单\n\n### 1.1 前端形态表\n\n| 端 | 形态 | 主设备与最小宽度 | 覆盖页面 | 明暗 | 界面语言 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| 网页 | 后台管理 | 桌面 1440 | §二 | 亮 | 中文 |\n\n### 1.2 页面清单\n\n| 页章号 | 页码 | 页面 | 路由 | 准入 | 覆盖端 | 主要组件 | 断点档 |\n| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |\n| §二 | LG | 登录页 | /login | 游客 | 见 §1.1 | 表单 | 移动 / 桌面 |\n\n## 二、页面：登录页\n\n### 2.1 ASCII 布局原型\n\n\`\`\`\n+------+\n| 表单 |\n+------+\n\`\`\`\n\n### 2.2 组件清单\n\n| 组件 | 底座对应 | 数量 | 用途 | 来源 |\n| :-- | :-- | :-- | :-- | :-- |\n| 表单 | base | 1 | 登录 | 底座 |\n\n### 2.3 交互五态矩阵\n\n| U 编号 | 元素 | 状态节点 | 触发条件 | 交互表现 | 数据层交互 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| U-LG.1.i | 提交按钮 | **正常态 (Idle)** | 页面就绪 | 可点击 | — |\n| U-LG.1.l | 提交按钮 | **加载态 (Loading)** | 点击提交 | 转圈 | 请求中 |\n| U-LG.1.s | 提交按钮 | **完成态 (Success)** | 返回成功 | 跳转 | 成功 |\n| U-LG.1.e | 提交按钮 | **错误态 (Error)** | 返回失败 | 提示 | 失败 |\n| U-LG.1.m | 提交按钮 | **空状态 (Empty)** | 无数据 | 提示 | 空 |\n\n### 2.4 可交互元素清单\n\n| 序号 | 元素 | 类型 | testid | 点击后期望 | 适用态 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| 1 | 提交按钮 | button | login-submit | 提交登录 | i / l / s / e / m |\n\n### 2.5 断点布局变化\n\n| 断点档 | 布局变化 |\n| :-- | :-- |\n| 移动（默认） | 单列 |\n| 桌面 | 居中卡片 |\n\n### 2.6 边界 Case\n\n* 超长邮箱截断显示\n\n## 三、跨页流转\n\n| 流转 | 触发 | 携带状态 | 失败回退 |\n| :-- | :-- | :-- | :-- |\n| 登录→看板 | 成功 | 会话 | 回登录 |\n`);
+  fs.writeFileSync(path.join(A, 'ux.md'), `# 交互与布局 (ux.md)\n\n## 一、前端形态与页面清单\n\n### 1.1 前端形态表\n\n| 端 | 形态 | 主设备与最小宽度 | 覆盖页面 | 明暗 | 界面语言 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| 网页 | 后台管理 | 桌面 1440 | 第二章 | 亮 | 中文 |\n\n### 1.2 页面清单\n\n| 页章号 | 页码 | 页面 | 路由 | 准入 | 覆盖端 | 主要组件 | 断点档 |\n| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |\n| 第二章 | LG | 登录页 | /login | 游客 | 见 第1.1节 | 表单 | 移动 / 桌面 |\n\n## 二、页面：登录页\n\n### 2.1 ASCII 布局原型\n\n\`\`\`\n+------+\n| 表单 |\n+------+\n\`\`\`\n\n### 2.2 组件清单\n\n| 组件 | 底座对应 | 数量 | 用途 | 来源 |\n| :-- | :-- | :-- | :-- | :-- |\n| 表单 | base | 1 | 登录 | 底座 |\n\n### 2.3 交互五态矩阵\n\n| U 编号 | 元素 | 状态节点 | 触发条件 | 交互表现 | 数据层交互 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| U-LG.1.i | 提交按钮 | **正常态 (Idle)** | 页面就绪 | 可点击 | — |\n| U-LG.1.l | 提交按钮 | **加载态 (Loading)** | 点击提交 | 转圈 | 请求中 |\n| U-LG.1.s | 提交按钮 | **完成态 (Success)** | 返回成功 | 跳转 | 成功 |\n| U-LG.1.e | 提交按钮 | **错误态 (Error)** | 返回失败 | 提示 | 失败 |\n| U-LG.1.m | 提交按钮 | **空状态 (Empty)** | 无数据 | 提示 | 空 |\n\n### 2.4 可交互元素清单\n\n| 序号 | 元素 | 类型 | testid | 点击后期望 | 适用态 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| 1 | 提交按钮 | button | login-submit | 提交登录 | i / l / s / e / m |\n\n### 2.5 断点布局变化\n\n| 断点档 | 布局变化 |\n| :-- | :-- |\n| 移动（默认） | 单列 |\n| 桌面 | 居中卡片 |\n\n### 2.6 边界 Case\n\n* 超长邮箱截断显示\n\n## 三、跨页流转\n\n| 流转 | 触发 | 携带状态 | 失败回退 |\n| :-- | :-- | :-- | :-- |\n| 登录→看板 | 成功 | 会话 | 回登录 |\n`);
   fs.writeFileSync(path.join(A, 'design.md'), `# 设计规格 (design.md)\n\n## 0. 状态行\n\n| 项 | 值 |\n| :-- | :-- |\n| **状态** | 草稿 |\n| **锁定日期** | — |\n| **本次改版范围** | — |\n\n## 一、风格定位与设计宣读\n\n| 项 | 值 |\n| :-- | :-- |\n| 签名一招 | 全站统一的宽留白分区线 |\n\n## 二、色彩\n\n### 2.4 色彩用法\n\n| 项 | 本项目口径 |\n| :-- | :-- |\n| 暗色模式策略 | 跟随系统 |\n\n## 三、字体与排版\n\n### 3.1 字族\n\n| 用途 | 字族 | 加载方式 | 备注 |\n| :-- | :-- | :-- | :-- |\n| 拉丁标题 | Inter | 系统 | |\n| 中文标题 | Noto Sans SC | 系统 | |\n| 中文正文 | Noto Sans SC | 系统 | |\n\n### 3.2 字号阶梯\n\n| 层级 | 字号 | 行高 | 字重 | 字距 | 用途 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| 展示 | 32 | 1.2 | 600 | 0 | 首屏 |\n| 正文 | 16 | 1.6 | 400 | 0 | 正文 |\n| 辅助 | 14 | 1.5 | 500 | 0 | 辅助 |\n\n## 四、间距与栅格\n\n## 五、形状与深度\n\n### 5.1 圆角阶\n\n| 名称 | 值 | 用途 |\n| :-- | :-- | :-- |\n| 小 | 4px | 输入框 |\n| 中 | 8px | 按钮 |\n| 大 | 16px | 弹窗 |\n\n## 附录 B：例外与放行\n\n| 规则号 | 范围 | 理由 | 主人原话摘要 | 批准日期 | 失效条件 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| [VH-01.05] | 网页 | 演示 | 演示用 | 2026-11-06 | 换主色失效 |\n`);
   fs.writeFileSync(path.join(A, 'status.md'), `# 当前施工快照 (status.md)\n\n*   **当前流程 / 步骤：** plan-mvp\n*   **风格：** 未锁\n*   **开发：** 进行中 · 需求规划\n*   **检测：** 未检测\n`);
   fs.writeFileSync(path.join(A, 'tasks.md'), `# 任务清单 (tasks.md)\n\n## 任务表\n\n| 任务号 | 功能 | 模块 | 内容 | 覆盖断言 | 状态 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| T1 | MVP | 公共 | 搭主题入口 | — | 待做 |\n| T-LG-1 | MVP | 登录 | 登录接口 | — | 待做 |\n`);
@@ -129,6 +129,17 @@ test('lint: 存量 U2.1.x 与 T1 存量编号原样合法', () => {
   assert(!/格式非法/.test(r2.stdout), r2.stdout);
 });
 
+test('lint: 页面清单首列新写法（二 / 第二章）与旧写法（第二章）都合法', () => {
+  for (const cell of ['二', '第二章', '第二章']) {
+    const root = makeProject();
+    const ux = rd(root, 'ux.md').replace('| 第二章 | LG |', `| ${cell} | LG |`);
+    fs.writeFileSync(path.join(root, '.cc-code', 'active', 'ux.md'), ux);
+    const r = runL(root, ['--only', 'ux']);
+    assert(!/页章号|页面清单/.test(r.stdout.split('\n').filter((l) => l.startsWith('VIOLATION')).join('\n')), `首列「${cell}」被误判: ${r.stdout}`);
+    assertEq(r.status, 0, `首列「${cell}」应通过\n${r.stdout}`);
+  }
+});
+
 test('lint: status/design 状态映射不一致报错；状态非法值报错', () => {
   const root = makeProject();
   fs.writeFileSync(path.join(root, '.cc-code', 'active', 'status.md'),
@@ -169,7 +180,7 @@ test('lint: design 签名一招缺失 / 字重不足 3 / 圆角超 3 档 / 禁�
   assert(/禁用字体「Arial」/.test(r.stdout), r.stdout);
 });
 
-test('lint: design §0 状态非法值报错；附录 B 可放行禁用字体', () => {
+test('lint: design 第0章状态非法值报错；附录 B 可放行禁用字体', () => {
   const root = makeProject();
   fs.writeFileSync(path.join(root, '.cc-code', 'active', 'design.md'),
     rd(root, 'design.md').replace('| **状态** | 草稿 |', '| **状态** | 半锁定 |'));
@@ -258,14 +269,14 @@ test('write: 角色越权拒绝（pm 写 ux / uiux 写 status）', () => {
   assertEq(r2.status, 1, 'uiux→status exit');
 });
 
-test('write: set-status 只改白名单字段，design §0 三行归 uiux', () => {
+test('write: set-status 只改白名单字段，design 第0章三行归 uiux', () => {
   const root = makeProject();
   assertEq(runWf(root, ['set-status', '--role', 'orchestrator', '--file', 'status.md', '--field', '风格', '--value', '已锁']).status, 0, 'status ok');
   assert(rd(root, 'status.md').includes('**风格：** 已锁'), '值已更新');
   const r = runWf(root, ['set-status', '--role', 'orchestrator', '--file', 'status.md', '--field', '签名一招', '--value', 'x']);
   assertEq(r.status, 1, '白名单外拒绝');
   assertEq(runWf(root, ['set-status', '--role', 'uiux', '--file', 'design.md', '--field', '状态', '--value', '已锁定']).status, 0, 'design ok');
-  assert(rd(root, 'design.md').includes('| **状态** | 已锁定 |'), 'design §0 已更新');
+  assert(rd(root, 'design.md').includes('| **状态** | 已锁定 |'), 'design 第0章已更新');
 });
 
 test('write: next-batch 全局扫全部层（L2 的 F-7 也计入，不犯 L1-only 错）', () => {
@@ -321,13 +332,30 @@ test('write: plan-lock 拒绝 active 写、放行 runtime/backup 写', () => {
   assertEq(runWf(root, ['next-batch', '--role', 'architect']).status, 0, '只读放行');
 });
 
-test('write: 非法 UTF-8 内容文件拒绝写入', () => {
+test('write: 非法 UTF-8 的 stdin 内容拒绝写入', () => {
   const root = makeProject();
-  const bad = path.join(TMP, `bad-${n}.md`);
-  fs.writeFileSync(bad, Buffer.from([0x61, 0xff, 0x62]));
-  const r = runWf(root, ['replace-section', '--role', 'pm', '--file', 'prd.md', '--heading', '二、登录规则', '--content-file', bad]);
+  const before = rd(root, 'prd.md');
+  const r = runWf(root, ['replace-section', '--role', 'pm', '--file', 'prd.md', '--heading', '二、登录规则', '--stdin'], Buffer.from([0x61, 0xff, 0x62]));
   assertEq(r.status, 1, 'exit');
   assert(/UTF-8/.test(r.stdout), r.stdout);
+  assertEq(rd(root, 'prd.md'), before, '拒绝后原文件不变');
+});
+
+test('write: 不再接受 --content-file（零草稿，内容只走 stdin）', () => {
+  const root = makeProject();
+  const r = runWf(root, ['replace-section', '--role', 'pm', '--file', 'prd.md', '--heading', '二、登录规则', '--content-file', path.join(TMP, 'none.md')]);
+  assert(r.status !== 0, `应非 0 退出，实际 ${r.status}`);
+  assert(/--stdin/.test(r.stdout + r.stderr), r.stdout + r.stderr);
+});
+
+test('write: 备份每个文件只滚动保留最近 3 份', () => {
+  const root = makeProject();
+  for (let i = 0; i < 5; i++) {
+    const r = runWf(root, ['replace-section', '--role', 'pm', '--file', 'prd.md', '--heading', '二、登录规则', '--stdin'], `第${i}版。`);
+    assertEq(r.status, 0, `写入 ${i} ${r.stdout}${r.stderr}`);
+  }
+  const bak = fs.readdirSync(path.join(root, '.cc-code', '.runtime', 'spec-write', 'backups')).filter((f) => f.includes('prd.md'));
+  assertEq(bak.length, 3, `备份应滚动留 3 份，实际 ${bak.length}`);
 });
 
 test('write: active 写成功后自动跑 spec-lint draft 并回报', () => {
