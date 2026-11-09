@@ -1,6 +1,6 @@
 # cc-code
 
-> Version: **1.24.0** ｜ [English](./README.en.md) ｜ 简体中文
+> Version: **1.25.0** ｜ [English](./README.en.md) ｜ 简体中文
 
 > 极简开发工作流系统 —— 把 LLM 装进「认知沙盒」，让它成为精确、稳定、可溯源的自动化软件工业母机。
 
@@ -320,7 +320,7 @@ cc-code/
 
 > 目标：生成项目的前端**剔除 AI 味、有格调、视觉对齐**。
 
-- **十种前端形态**由 pm 从产品雏形推断（不发问卷）；默认栈 **React + Next.js**；全项目只用**一个组件库家族**（默认 shadcn 家族）；`active/design.md` 是全项目唯一视觉事实源，dev 生成的主题文件是生成物，禁手改。
+- **十种前端形态**由 pm 从产品雏形推断（不发问卷）；默认栈 **React + Next.js**（所有后台端固定 **shadcn-admin 基座**，Vite 栈，规则见 `frontend-forms.md` §3.4）；非后台端合起来只用**一个组件库家族**（默认 shadcn 家族）；`active/design.md` 是全项目唯一视觉事实源，dev 生成的主题文件是生成物，禁手改。
 - **两级门**：① 开工视觉门——有前端项目的 agent-* 开工检查 `design.md` 已锁定，未锁拒跑并指路 `plan-uiux`（冷启动豁免一次）；② 唯一视觉门——主人亲口说「定了」才锁定。
 - 视觉检测层为暂停层：`ui-gates.md` 保留为 plan-uiux 锁前自检资产，`test/visual/` 不再新建；检查时机只剩锁定前自检 + check-fix 交付前比对。
 

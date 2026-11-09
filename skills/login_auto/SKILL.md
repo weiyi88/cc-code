@@ -11,6 +11,8 @@ disable-model-invocation: true
 - **注册**：邮箱 + 验证码 + 密码 + 确认密码
 - **修改密码**（忘记密码/未登录）：邮箱 + 验证码 + 新密码
 
+> 后台端（shadcn-admin 基座，Vite 栈）只复用浏览器端部分（Supabase 浏览器客户端、校验函数、验证码三步逻辑、界面逻辑）；Next.js 专属的服务端客户端、中间件、Phase 3 回调路由不适用，OAuth 回调改由前端路由承接（细节由 architect 落地核实）；登录成功后把用户与令牌写进基座自带的认证状态仓库；基座的 Clerk 接入不保留。
+
 **邮件通道**：验证码邮件由 Supabase Auth 触发，经 Supabase 自定义 SMTP 接入 **Resend** 投递（不在代码里调 Resend API，不自造验证码存储）。
 
 ---
