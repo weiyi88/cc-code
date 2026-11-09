@@ -13,7 +13,7 @@
  *   VH-02.03 主题外颜色字面量、VH-02.04 transition all / z-index≥999 / 布局属性动画、
  *   VH-07.02 占位内容、VH-07.01 emoji 当图标（--source 源码静态扫描）。
  * 确定性边界（已知不判 / 可能漏判）：只判字面量，不解析变量求值、不算运行时面积占比（VH-01.04 的
- *   ">30% 视口" 只对 design.md §2.1 显式登记的页面背景 / 正文行判纯值）；注释一律剥离后再扫，
+ *   ">30% 视口" 只对 design.md 第2.1节 显式登记的页面背景 / 正文行判纯值）；注释一律剥离后再扫，
  *   字符串里的 TODO / 占位词仍会命中；oklch 只识别字面量不参与对比度计算；曲线只识别 linear / ease-in 字面词。
  * 输出: 每违规一行 `VIOLATION|WARNING <rule>|<file>:<line>|<actual>|<allowed>`；
  *   末行 `UI-LINT=ok|fail errors=N warnings=M`。退出码 0 ok / 1 fail / 2 用法或环境错误。
@@ -240,7 +240,7 @@ function checkDesign() {
   };
   const f = rel(designPath);
 
-  if (!secs.pairs) addV('VH-01.11', sev(), f, 0, '缺「文字与底色配对表」小节', 'design.md §2.6 配对表');
+  if (!secs.pairs) addV('VH-01.11', sev(), f, 0, '缺「文字与底色配对表」小节', 'design.md 第2.6节 配对表');
   else {
     for (const r of tableRows(secs.pairs)) {
       const [fgC, bgC, , , , tierC] = r.cells;

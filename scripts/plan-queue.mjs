@@ -60,10 +60,15 @@ switch (command) {
     const role = value('--role');
     const text = textValue('--text');
     if (!['pm', 'uiux', 'architect'].includes(role) || !text) throw new Error('offer 需要 --role pm|uiux|architect 与 --text/--text-file');
+    const scope = value('--scope', 'module');
+    if (!['boundary', 'module'].includes(scope)) { console.error('USAGE-ERROR --scope 只能是 boundary（影响模块边界，排最前）或 module（只影响一个模块内的内容）'); process.exit(2); }
     const question = {
       id: `q-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
       role,
       text,
+      module: value('--module', ''),
+      scope,
+      default: textValue('--default'),
       requires: dependencies.map((name) => ({ name, satisfied: (data.ready || []).includes(name) })),
       status: dependencies.every((name) => (data.ready || []).includes(name)) ? 'ready' : 'waiting',
     };
@@ -79,7 +84,8 @@ switch (command) {
     console.log(`QUEUE=ok event=${command}`);
     break;
   case 'next': {
-    const question = data.questions.find((q) => q.status === 'ready');
+    const readyList = data.questions.filter((q) => q.status === 'ready');
+    const question = readyList.find((q) => q.scope === 'boundary') || readyList[0];
     if (!question) {
       console.log('QUEUE=empty');
       break;
@@ -96,16 +102,18 @@ switch (command) {
     if (!question) throw new Error(`没有等待回答的问题：${id}`);
     question.status = 'answered';
     question.answeredAt = new Date().toISOString();
+    question.changedDefault = value('--changed-default', 'unknown');
     write(data);
     one(question);
     break;
   }
   case 'invalidate': {
     const roles = value('--roles', '').split(',').filter(Boolean);
+    const modules = value('--modules', '').split(',').filter(Boolean);
     const reason = textValue('--reason');
     let count = 0;
     for (const q of data.questions) {
-      if (pending(q) && (!roles.length || roles.includes(q.role))) {
+      if (pending(q) && (!roles.length || roles.includes(q.role)) && (!modules.length || modules.includes(q.module))) {
         q.status = 'invalidated';
         q.reason = reason;
         count++;
@@ -115,10 +123,18 @@ switch (command) {
     console.log(`QUEUE=ok invalidated=${count}`);
     break;
   }
+  case 'pending': {
+    const open = data.questions.filter((q) => ['waiting', 'ready', 'asked'].includes(q.status));
+    console.log(JSON.stringify({
+      count: open.length,
+      items: open.map((q) => ({ id: q.id, role: q.role, module: q.module || '', scope: q.scope || 'module', text: q.text, default: q.default || '' })),
+    }));
+    break;
+  }
   case 'status':
     console.log(`QUEUE=ok waiting=${data.questions.filter((q) => q.status === 'waiting').length} ready=${data.questions.filter((q) => q.status === 'ready').length} asked=${data.questions.filter((q) => q.status === 'asked').length}`);
     break;
   default:
-    console.error('用法：plan-queue.mjs <root> init|reset|offer|ready-prd|ready-ux|next|answer|invalidate|status [参数]');
+    console.error('用法：plan-queue.mjs <root> init|reset|offer|ready-prd|ready-ux|next|answer|invalidate|pending|status [参数]\n  offer 参数：--role pm|uiux|architect --text <问题> [--module <模块码>] [--scope boundary|module] [--default <默认做法>] [--requires prd,ux]\n  invalidate 参数：[--roles a,b] [--modules X,Y] --reason <原因>');
     process.exit(2);
 }

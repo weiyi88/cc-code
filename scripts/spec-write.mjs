@@ -7,19 +7,20 @@
  *     pm→prd.md  uiux→ux.md,design.md  architect→project.md,tasks.md,data.md,api.md  orchestrator→status.md
  *     change-log / retired 跟随其来源文件的角色。
  * 子命令:
- *   replace-section --file prd.md --heading "一、模块清单" (--content-file f | --stdin)
+ *   replace-section --file prd.md --heading "一、模块清单" --stdin
+ *       内容只经标准输入传入，不落草稿文件（1.26.0 起不再支持 --content-file）。
  *       精确标题定位小节，替换标题行之后的内容，其余文本原样保留。
  *   upsert-row --file tasks.md [--table-heading "任务表"] --key-col 任务号 --key T-LG-1 --cells "MVP|登录|…|—|待做"
  *       键命中→就地改写该行；未命中→表末追加。永远不产生重复键。
  *   set-status --file status.md --field 风格 --value "已锁"
- *       只改白名单字段：status.md 的坐标行 / design.md §0 的状态三行。
+ *       只改白名单字段：status.md 的坐标行 / design.md 第0章的状态三行。
  *   next-batch
  *       扫 backup/change-log.md 全文（不分层）最大 F-n，回 NEXT-F=F-<max+1>。
  *   append-log --cells "F-4|2026-11-06|L1|prd.md|登录|新增规则|共存|—"
  *       向 backup/change-log.md 追加一行；同 F 号已存在→拒绝，整行完全相同→幂等跳过。
  *   retire-lines --file ux.md (--lines-file f | --line N …)
  *       先把命中行原文追加 backup/retired/<源文件>.md，再从 active 删除；任一行不唯一→整体拒绝。
- * 通用: 临时文件+rename 原子写；原文件先备份到 .cc-code/.runtime/spec-write/backups/；
+ * 通用: 临时文件+rename 原子写；原文件先备份到 .cc-code/.runtime/spec-write/backups/（每文件滚动留最近 3 份）；
  *   拒绝非法 UTF-8 与 U+FFFD；存在 .cc-code/.runtime/plan-lock 时拒绝一切 active 写
  *   （runtime/backup 写放行）。active 写成功后自动跑 spec-lint draft 并回报结果，不自动清理。
  * 退出码: 0 成功 / 1 拒绝（角色、锁、歧义、校验）/ 2 用法错误。
@@ -84,15 +85,21 @@ function checkRole(name) {
   if (owner !== role) refuse(`角色 ${role} 无权写 ${name}（它归 ${owner} 写）`);
 }
 
+function decodeStrict(buf, label) {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    if (text.includes('\uFFFD')) refuse(`${label} 含 U+FFFD 替换字符（编码已损坏），拒绝写入`);
+    return text;
+  } catch { refuse(`${label} 不是合法 UTF-8，拒绝写入`); }
+}
+
 function readStrict(fp, label) {
   let buf;
   try { buf = fs.readFileSync(fp); } catch { refuse(`${label || fp} 不可读`); }
-  try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
-    if (text.includes('\uFFFD')) refuse(`${label || fp} 含 U+FFFD 替换字符（编码已损坏），拒绝写入`);
-    return text;
-  } catch { refuse(`${label || fp} 不是合法 UTF-8，拒绝写入`); }
+  return decodeStrict(buf, label || fp);
 }
+
+const BACKUP_KEEP = 3;
 
 function backupFile(fp) {
   const dir = path.join(RUNTIME, 'spec-write', 'backups');
@@ -100,6 +107,9 @@ function backupFile(fp) {
   const ts = new Date().toISOString().replace(/[:.]/g, '-');
   const rel = path.relative(root, fp).replace(/[\\/]/g, '__');
   fs.copyFileSync(fp, path.join(dir, `${rel}.${ts}.bak`));
+  // 每个文件只滚动保留最近 BACKUP_KEEP 份（时间戳按字典序即时间序）
+  const mine = fs.readdirSync(dir).filter((f) => f.startsWith(`${rel}.`) && f.endsWith('.bak')).sort();
+  for (const f of mine.slice(0, Math.max(0, mine.length - BACKUP_KEEP))) fs.rmSync(path.join(dir, f), { force: true });
 }
 
 function writeAtomic(fp, text) {
@@ -113,9 +123,8 @@ function checkLock() {
 }
 
 function readInput() {
-  if (flags.stdin) return fs.readFileSync(0, 'utf8');
-  if (flags['content-file']) return readStrict(path.resolve(flags['content-file']), 'content-file');
-  usageFail('需要 --content-file 或 --stdin 提供内容');
+  if (!flags.stdin) usageFail('需要 --stdin 提供内容（内容直接经标准输入传入，不落草稿文件）');
+  return decodeStrict(fs.readFileSync(0), 'stdin');
 }
 
 function resolveActive(name) {

@@ -34,14 +34,14 @@ const SKILL = '$CLAUDE_PLUGIN_ROOT/skills/check-fix/SKILL.md'
 const BUGS_TXT = BUGS.length ? `待修复工单（复现脚本必须转绿）：${JSON.stringify(BUGS)}` : '（无）'
 
 const COMMON = `你是 cc-code 工作流里的子角色。项目状态目录：${ROOT}。
-角色权限唯一出处：${ACTIVE}/Agent.md §三；流程与口径唯一出处：${SKILL}；项目约定一律读 ${ACTIVE}/project.md，不要假设。
+角色权限唯一出处：${ACTIVE}/Agent.md 第三章；流程与口径唯一出处：${SKILL}；项目约定一律读 ${ACTIVE}/project.md，不要假设。
 subagent 不能问主人：需要人决策的事写进返回值的 escalate / suspended 字段。
 不采信 dev 的完成报告；尺子只来自 prd.md / ux.md / api.md / data.md。`
 
-const BROWSER_RULE = `浏览器协议（全流程单实例复用，规则出处：$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/modules.md §九）：
+const BROWSER_RULE = `浏览器协议（全流程单实例复用，规则出处：$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/modules.md 第九章）：
 唯一实例，逻辑名 ${BROWSER}（以宿主实际可用的工具名为准，⛔ 不混用第二套）；实例已存在就复用，不存在才建立；
 自己建 tab、每次调用前切回自己的 tab、收工只关自己的 tab；⛔ 非汇总者不关闭整个浏览器；实例失联写进 escalate。
-应用地址：${BASE_URL || '（读 project.md §六 启动命令的输出）'}`
+应用地址：${BASE_URL || '（读 project.md 第六章 启动命令的输出）'}`
 
 // ── 结构化输出（shard 字段 = 模块）──
 const SHARD_SCHEMA = {
@@ -142,7 +142,7 @@ function reducePrompt(reports, note) {
 你是 checker（检测员），模式：汇总。${note}
 把下面各模块报告原样汇总，就地更新 ${ACTIVE}/gates.md（本次检测明细，结构见 $CLAUDE_PLUGIN_ROOT/templates/gates.md；只留最新态，保留「连续 / 回归」「根因类别」两列）。
 统计：total（本次范围断言总数）、failed（不符合项逐条，带模块 / kind / expected / actual / evidence / repro / files）、suspended、unverified。
-你是本次最后一个用浏览器的角色：全部写完后关闭浏览器实例（规则同 modules.md §九），实例不存在则跳过。
+你是本次最后一个用浏览器的角色：全部写完后关闭浏览器实例（规则同 modules.md 第九章），实例不存在则跳过。
 各模块报告（JSON）：
 ${JSON.stringify(reports)}`
 }

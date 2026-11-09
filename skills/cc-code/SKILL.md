@@ -15,46 +15,46 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 ## 三大铁律（贯穿全会话）
 
 1. **上下文最小化** — 任何时刻只读完成当前任务所需的最小文件集，禁止全量读取。
-2. **调度异步化** — 启动即预热 pm / uiux / architect；pm 形成稳定摘要后 uiux 与 architect 并发，architect 先做页面无关工作、收到页面摘要后补齐依赖。派哪个 agent 就是哪个角色，主控是编排者、不扮演任何角色、不代写任何角色文件，禁止越权。
+2. **调度异步化** — 启动即并行创建 pm / uiux / architect；pm 先出模块清单，uiux 与 architect 按模块追，机器不因等主人而停。派哪个 agent 就是哪个角色，主控是编排者、不扮演任何角色、不代写任何角色文件，禁止越权。
 3. **记忆外部化** — 进度/踩坑/归档全部落到 `.cc-code/` 静态文件，AI 不在 prompt 中维护状态。
 
 ## 会话开启协议（每次必执行）
 
 1. **导航挂载** — `.cc-code/docs/INDEX.md` 存在时先读它，按当前角色与任务读取指定片段；不存在时只读 `.cc-code/active/Agent.md` 的主控职责、文件分层与当前角色卡，不默认通读全部协议。
 2. **状态同步** — Read `.cc-code/active/status.md`（当前坐标）。
-3. **业务执行** — 仅按 `Agent.md` §三 对应 agent 的权限读写文件，禁止越权；固定资料由上下文生成器机械提取，不为找规则全量读取。
+3. **业务执行** — 仅按 `Agent.md` 第三章 对应 agent 的权限读写文件，禁止越权；固定资料由上下文生成器机械提取，不为找规则全量读取。
 
 ## 文件分层（先认层，再认谁写）
 
 | 层 | 文件 | 装什么 |
 | --- | --- | --- |
 | **L0 控制** | `Agent.md` / `status.md` | agent 分工与权限 / 当前坐标 |
-| **L1 意图** | `prd.md` | 分模块业务逻辑 + 规则 + 验收断言 + §〇 需求摘要（端与形态结论、推荐栈与家族） |
+| **L1 意图** | `prd.md` | 分模块业务逻辑 + 规则 + 验收断言 + 第0章 需求摘要（端与形态结论、推荐栈与家族） |
 | **L2 表现** | `ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 组件清单 / 五态矩阵 / 断点布局 / 跨页流转 |
 | | `design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 组件长相 / 各端主题映射 |
-| **L3 实现** | `project.md` / `tasks.md` / `data.md` / `api.md` | 架构 / 任务清单（功能、模块、任务，architect 写，本机文件）/ 数据契约 / 接口契约；`project.md` 另含 §一.1 前端组件库家族、§六 视觉检查基建、「模块归属」表（模块码 ｜ 只准写 ｜ 依赖模块）、§九 指针 |
+| **L3 实现** | `project.md` / `tasks.md` / `data.md` / `api.md` | 架构 / 任务清单（功能、模块、任务，architect 写，本机文件）/ 数据契约 / 接口契约；`project.md` 另含 第一章第1节 前端组件库家族、第六章 视觉检查基建、「模块归属」表（模块码 ｜ 只准写 ｜ 依赖模块）、第九章 指针 |
 | **L4 验收** | `gates.md`（另有 `bugs.md`） | 本次检测明细（check-fix 的检测员就地更新，只留最新态）/ 错误工单（检测员唯一写者，plan-debug 登记、check-fix 收口归档，常态为空） |
 
-> 每个文件归谁写：只看 `active/Agent.md` §二（单一出处）。
+> 每个文件归谁写：只看 `active/Agent.md` 第二章（单一出处）。
 > **L2 两条判据**：换一套皮肤仍成立 → `ux.md`（交互与布局，uiux 写）；换皮肤就会变 → `design.md`（风格与长相，uiux 写）。`ux.md` ⛔ 不出现色值、字体、圆角、阴影；视觉数值唯一出处 = `design.md`。
 
 **信息流铁律**：`L1 → L2（ux + design）→ L3 → 代码`，`L4` 只拿 `L1`/`L2` 当尺子。**codegraph 只准校准 L3，永不生成 L1/L2（含 design）/L4** —— 否则 QA 退化为「拿代码验代码」。
 
 ## agent 权限
 
-6 个 agent：`pm` / `architect` / `dev` / `checker` / `uiux` / `curator`。**每个 agent 的必读 / 可写 / 禁读只以 `.cc-code/active/Agent.md` §三 为准、codegraph 权限只以其 codegraph 权限矩阵为准**，本 skill 不抄副本。
+6 个 agent：`pm` / `architect` / `dev` / `checker` / `uiux` / `curator`。**每个 agent 的必读 / 可写 / 禁读只以 `.cc-code/active/Agent.md` 第三章 为准、codegraph 权限只以其 codegraph 权限矩阵为准**，本 skill 不抄副本。
 > `uiux` 只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场，⛔ 不出现在任何 `agent-*` 命令；风格落地由 `agent-uiux` 编排 dev，不派 uiux。`checker`（检测员）不进日常执行流水线，服务 `/cc-code:check-fix`（检测 / 汇总 / 复判）与 `/cc-code:plan-debug`（诊断模式，工单唯一写者）。
 
-> 主控（跑命令的主会话）是编排者：只传话，不扮演任何 agent；它的写权限与**唯一显式例外**（版本库操作：git 提交，与 `/cc-code:pr` 的交付）见 `active/Agent.md` §一。
+> 主控（跑命令的主会话）是编排者：只传话，不扮演任何 agent；它的写权限与**唯一显式例外**（版本库操作：git 提交，与 `/cc-code:pr` 的交付）见 `active/Agent.md` 第一章。
 > 测试目录与全部测试 / 构建 / 自检命令以 `project.md` 的测试基建契约为准，不硬编码。
 
 ## 热数据写入分工
 
-谁写哪个文件，以 `active/Agent.md` §二 为准（单一出处，含 `Agent.md` / `CLAUDE.md` / `AGENTS.md` 的写者），本 skill 不列写者。要改某个角色文件（任何命令、任何阶段，含 init / 升级 / 迁移）→ 一律派该文件的写者 agent，主控自己不 Edit / Write；规则全文见 `Agent.md` §一「单一写者铁律」。
+谁写哪个文件，以 `active/Agent.md` 第二章 为准（单一出处，含 `Agent.md` / `CLAUDE.md` / `AGENTS.md` 的写者），本 skill 不列写者。要改某个角色文件（任何命令、任何阶段，含 init / 升级 / 迁移）→ 一律派该文件的写者 agent，主控自己不 Edit / Write；规则全文见 `Agent.md` 第一章「单一写者铁律」。
 
-`status.md` 只答「坐标/卡点/下一步」（含「风格：」坐标行，由主控从 `design.md` §0 同步；任务进度不在这里——进度就是 `tasks.md` 的「状态」列，由脚本在每模块完成时更新，细则见 `references/modules.md`）；当前坐标区另有「开发」「检测」两行：开发行由主控在各执行器结算时写（dev 的报告只供参考，不作检测依据）；检测行只在 check-fix 收口时把脚本打印的 `STATUS_LINE=` 一行原样写入（`过期` 由 `verify` 算出，不手写）。两行细则唯一出处 = `skills/check-fix/SKILL.md`，本 skill 不复述。里程碑一律追加到 `backup/milestone-log.md`（格式见 `active/Agent.md` 归档规范），⛔ 不落 `status.md`。
+`status.md` 只答「坐标/卡点/下一步」（含「风格：」坐标行，由主控从 `design.md` 第0章 同步；任务进度不在这里——进度就是 `tasks.md` 的「状态」列，由脚本在每模块完成时更新，细则见 `references/modules.md`）；当前坐标区另有「开发」「检测」两行：开发行由主控在各执行器结算时写（dev 的报告只供参考，不作检测依据）；检测行只在 check-fix 收口时把脚本打印的 `STATUS_LINE=` 一行原样写入（`过期` 由 `verify` 算出，不手写）。两行细则唯一出处 = `skills/check-fix/SKILL.md`，本 skill 不复述。里程碑一律追加到 `backup/milestone-log.md`（格式见 `active/Agent.md` 归档规范），⛔ 不落 `status.md`。
 
-> ⭐ **写 active 前必过「就地更新 + 搬运归档」**：规则单一出处 = `active/Agent.md` §四第 5 条，本 skill 不复述。
+> ⭐ **写 active 前必过「就地更新 + 搬运归档」**：规则单一出处 = `active/Agent.md` 第四章第 5 条，本 skill 不复述。
 
 ## 共用参考（唯一出处，各命令 / 角色只留指针）
 
@@ -89,7 +89,7 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 >
 > **并行模块**：`active/tasks.md` 写了任务行时，执行命令按模块依赖驱动并发——「公共」先行，每个模块前置一完成即开工（在飞 ≤ 并发上限，缺省 3；调度由脚本 `tasks-lint.sh` / `tasks-plan.sh` 算，主控照抄，协议见本 skill 的 `references/modules.md`）；没写则单模块串行。
 
-> 上线：`/cc-code:deploy`（单命令，读 `project.md` §八 部署契约；`rollback` 子命令回退）。
+> 上线：`/cc-code:deploy`（单命令，读 `project.md` 第八章 部署契约；`rollback` 子命令回退）。
 >
 > 交付审查平台：`/cc-code:pr`（改动 → 规范 commit → 推送功能分支 → 带描述建合并请求；提交后停手，打回视性质走 `/cc-code:check-fix` 或 `/cc-code:plan-feature`）。
 
@@ -97,6 +97,6 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 >
 > debug 链（1.21.0 重设计）：**需求模糊**走 plan-feature；**出错误**走 plan-debug——检测员复现（必须失败）、查原因、定范围与方案，四段告知主人后自动调起 check-fix 修好；工单 `bugs.md` 由检测员唯一写，修完搬 retired。唯一转出口：要新页面 / 新模块 / 新接口 = 新功能 → plan-feature。
 
-规划命令（plan-mvp / plan-feature）启动时**同一条消息并发创建 pm / uiux / architect 三个持久 agent**：pm 正式工作，uiux / architect 预热后待命。pm 形成稳定摘要后同时续接两者，architect 先做页面无关工作、收到页面摘要后补齐依赖；三者全程只创建一次，预热返回 READY 不销毁上下文，后续一律 SendMessage 续接原 agent，⛔ 不阶段关闭后重新冷启动。主控按依赖单队列逐题传话，不批量提问、不轮询。需求与原型合并批准一次、技术方案批准一次后才经机械写入脚本落盘（顺序 `prd.md` → `ux.md` / `design.md` → L3），architect 最终落盘前读取已批准 prd / ux 校准。`dev` agent 服务执行命令（一次完整实现），`uiux` 只服务 `plan-mvp` / `plan-feature` / `plan-uiux`，`curator` 只服务执行器与 check-fix 的收口结算、architect 落盘后的采纳记账与团队经验导入（后台静默整理经验库，规则见 `Agent.md` §四第 7 条）。主控不扮演任何 agent，派发约定见 `Agent.md` §五。
+规划命令（plan-mvp / plan-feature）启动时**同一条消息并发创建 pm / uiux / architect 三个持久 agent**，只创建这一次，后续一律 SendMessage 续接原 agent。pm 先交模块清单，uiux 与 architect 按模块并行追；各角色把一个模块敲定就经 `spec-write.mjs`（内容只走标准输入、不留草稿）写入，顺序 `prd.md`（pm）→ `ux.md` / `design.md`（uiux）→ L3（architect），下游只读上游刚写入的**模块小节**。**没有批准关卡、不进规划模式**：未答的问题进队列，机器按默认继续，主人回答后就地改写。`dev` agent 服务执行命令（一次完整实现），`uiux` 只服务 `plan-mvp` / `plan-feature` / `plan-uiux`，`curator` 只服务执行器与 check-fix 的收口结算、architect 写入后的采纳记账与团队经验导入（后台静默整理经验库，规则见 `Agent.md` 第四章第 7 条）。主控不扮演任何 agent，派发约定见 `Agent.md` 第五章。
 
 全量验收 `/cc-code:agent-whole-qa` 与旧执行器 `/cc-code:agent-debug` 已于 1.21.0 **删除**；交付前检测一律走 `/cc-code:check-fix`。

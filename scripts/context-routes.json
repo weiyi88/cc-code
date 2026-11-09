@@ -10,6 +10,7 @@
     "contains": "在该层级（level）所有标题文本中做包含匹配（mode=\"prefix\" 时改为前缀匹配，如模块行「## M1.」），逐个取整节",
     "rows": "节内表格只保留首列单元格等于给定 key 的行（连同表头与分隔行）",
     "ids": "节内只保留包含给定规则号/关键词的行（连同节标题行）",
+    "anchor": "按 --module / --page 传入的编码，在该层级标题里整词匹配，取该节整节；未传编码则整条跳过（不退回全文）。取值 module | page",
     "缺省 sections": "整个文件（仅用于极小文件或调用方传入的 --input）"
   },
   "sources": {
@@ -188,7 +189,7 @@
       {
         "source": "active-prd",
         "fallback": "tpl-prd",
-        "sections": [{ "path": ["〇、需求摘要"] }]
+        "sections": [{ "path": ["需求摘要"] }]
       }
     ],
     "prd-core": [
@@ -298,6 +299,27 @@
     "bugs-open": [
       { "source": "active-bugs", "sections": [{ "path": ["未修复清单"] }] }
     ],
+    "prd-toc": [
+      { "source": "active-prd", "fallback": "tpl-prd", "sections": [{ "path": ["需求摘要"] }, { "path": ["一、模块清单"] }] }
+    ],
+    "ux-toc": [
+      { "source": "active-ux", "fallback": "tpl-ux", "sections": [{ "path": ["一、前端形态与页面清单"] }] }
+    ],
+    "api-toc": [
+      { "source": "active-api", "fallback": "tpl-api", "sections": [{ "path": ["一、全局约定"] }] }
+    ],
+    "prd-module": [
+      { "source": "active-prd", "fallback": "tpl-prd", "sections": [{ "anchor": "module", "level": 2 }] }
+    ],
+    "ux-page": [
+      { "source": "active-ux", "fallback": "tpl-ux", "sections": [{ "anchor": "page", "level": 2 }] }
+    ],
+    "api-module": [
+      { "source": "active-api", "fallback": "tpl-api", "sections": [{ "anchor": "module", "level": 3 }] }
+    ],
+    "data-module": [
+      { "source": "active-data", "fallback": "tpl-data", "sections": [{ "anchor": "module", "level": 3 }] }
+    ],
     "input-summary": [
       { "source": "__input__" }
     ]
@@ -316,23 +338,27 @@
         "pm": {
           "bootstrap": ["card-pm-core", "hub-card-pm", "forms-pm", "status-now"],
           "requirements": ["card-pm-core", "forms-pm", "status-now", "input-summary"],
-          "landing": ["card-pm-core", "prd-summary", "status-now"]
+          "landing": ["card-pm-core", "prd-summary", "status-now"],
+          "module": ["card-pm-core", "status-now", "prd-toc", "prd-module"]
         },
         "uiux": {
           "bootstrap": ["card-uiux-core", "hub-card-uiux", "card-uiux-ux", "card-uiux-design", "forms-uiux", "status-now"],
           "layout": ["card-uiux-core", "card-uiux-ux", "card-uiux-design", "forms-uiux", "gates-lock", "ux-core", "status-now", "input-summary"],
-          "landing": ["card-uiux-core", "prd-summary", "ux-core", "design-values", "status-now"]
+          "landing": ["card-uiux-core", "prd-summary", "ux-core", "design-values", "status-now"],
+          "module": ["card-uiux-core", "card-uiux-ux", "card-uiux-design", "forms-uiux", "status-now", "prd-toc", "prd-module", "ux-toc", "ux-page"]
         },
         "architect": {
           "bootstrap": ["card-architect-core", "hub-card-architect", "forms-stack", "status-now"],
           "requirements": ["card-architect-core", "card-architect-method", "forms-stack", "prd-summary", "status-now", "input-summary"],
           "technical": ["card-architect-core", "card-architect-method", "forms-stack", "gates-lock", "prd-core", "ux-core", "status-now", "input-summary"],
-          "landing": ["card-architect-core", "project-core", "project-infra", "status-now"]
+          "landing": ["card-architect-core", "project-core", "project-infra", "status-now"],
+          "module": ["card-architect-core", "card-architect-method", "forms-stack", "status-now", "prd-toc", "prd-module", "ux-toc", "ux-page", "api-toc", "api-module", "data-module"]
         },
         "dev": {
           "bootstrap": ["card-dev-core", "hub-card-dev", "status-now"],
           "technical": ["card-dev-core", "project-core", "project-infra", "data-core", "status-now"],
-          "landing": ["card-dev-core", "project-core", "project-infra", "data-core", "api-core", "api-modules", "ux-core", "ux-pages", "design-state", "prd-core", "status-now"]
+          "landing": ["card-dev-core", "project-core", "project-infra", "data-core", "api-core", "api-modules", "ux-core", "ux-pages", "design-state", "prd-core", "status-now"],
+          "module": ["card-dev-core", "status-now", "prd-toc", "prd-module", "ux-toc", "ux-page", "api-toc", "api-module", "data-module"]
         },
         "checker": {
           "landing": ["card-checker-core", "hub-card-checker", "gates-report", "status-now"]
@@ -350,20 +376,24 @@
         },
         "pm": {
           "requirements": ["card-pm-core", "card-pm-feature", "forms-pm", "status-now", "prd-summary", "input-summary"],
-          "landing": ["card-pm-core", "card-pm-feature", "prd-summary", "prd-core", "status-now"]
+          "landing": ["card-pm-core", "card-pm-feature", "prd-summary", "prd-core", "status-now"],
+          "module": ["card-pm-core", "status-now", "prd-toc", "prd-module"]
         },
         "uiux": {
           "layout": ["card-uiux-core", "card-uiux-ux", "card-uiux-design", "forms-uiux", "gates-lock", "ux-core", "design-state", "status-now", "input-summary"],
-          "landing": ["card-uiux-core", "prd-summary", "ux-core", "design-values", "status-now"]
+          "landing": ["card-uiux-core", "prd-summary", "ux-core", "design-values", "status-now"],
+          "module": ["card-uiux-core", "card-uiux-ux", "card-uiux-design", "forms-uiux", "status-now", "prd-toc", "prd-module", "ux-toc", "ux-page"]
         },
         "architect": {
           "requirements": ["card-architect-core", "card-architect-feature", "forms-stack", "prd-core", "ux-core", "status-now", "input-summary"],
           "technical": ["card-architect-core", "card-architect-method", "card-architect-feature", "forms-stack", "gates-lock", "prd-core", "ux-core", "project-core", "project-infra", "data-core", "status-now", "input-summary"],
-          "landing": ["card-architect-core", "project-core", "project-infra", "status-now"]
+          "landing": ["card-architect-core", "project-core", "project-infra", "status-now"],
+          "module": ["card-architect-core", "card-architect-method", "forms-stack", "status-now", "prd-toc", "prd-module", "ux-toc", "ux-page", "api-toc", "api-module", "data-module"]
         },
         "dev": {
           "technical": ["card-dev-core", "project-core", "project-infra", "data-core", "tasks-table", "status-now"],
-          "landing": ["card-dev-core", "project-core", "project-infra", "data-core", "api-core", "api-modules", "ux-core", "ux-pages", "design-state", "prd-core", "tasks-table", "status-now"]
+          "landing": ["card-dev-core", "project-core", "project-infra", "data-core", "api-core", "api-modules", "ux-core", "ux-pages", "design-state", "prd-core", "tasks-table", "status-now"],
+          "module": ["card-dev-core", "status-now", "prd-toc", "prd-module", "ux-toc", "ux-page", "api-toc", "api-module", "data-module"]
         },
         "checker": {
           "landing": ["card-checker-core", "hub-card-checker", "gates-report", "tasks-table", "status-now"]

@@ -11,7 +11,7 @@ export const meta = {
 // 脚本体整段包进 async function(){} 再 node --check。
 //
 // 脚本里不能读写文件、不能跑命令：模块清单由主控跑 tasks-plan.sh 算好后经 args 传入。
-// 一次调用跑完整个功能：内部是依赖驱动事件循环（规则唯一出处 = modules.md §三 / §四）。
+// 一次调用跑完整个功能：内部是依赖驱动事件循环（规则唯一出处 = modules.md 第三章 / 第四章）。
 
 const cfg = args || {}
 const ROOT = cfg.projectRoot || '.cc-code'
@@ -25,7 +25,7 @@ const EXTRA = Array.isArray(cfg.extraReads) ? cfg.extraReads : []
 const RULES = cfg.rules || '$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/modules.md'
 
 const COMMON = `你是 cc-code 工作流里的子角色 dev。项目状态目录：${ROOT}。
-角色权限唯一出处：${ACTIVE}/Agent.md §三；项目约定一律读 ${ACTIVE}/project.md，不要假设；模块协议唯一出处：${RULES}。
+角色权限唯一出处：${ACTIVE}/Agent.md 第三章；项目约定一律读 ${ACTIVE}/project.md，不要假设；模块协议唯一出处：${RULES}。
 subagent 不能问主人：需要人决策的事写进返回值的 suspended / outOfScope 字段。`
 
 const REPORT_SCHEMA = {
@@ -48,7 +48,7 @@ function modulePrompt(m) {
   return `${COMMON}
 任务类型：模块模式。功能：${SELECTOR}；模块：${m.name}。
 读：${ACTIVE}/tasks.md 里「功能 = ${SELECTOR}、模块 = ${m.name}」的任务行（本模块任务号：${tasks}；按任务号顺序实现；已完成的任务号不要重做：${DONE_TASKS}）；模块归属（依赖模块、只准写）以 ${ACTIVE}/project.md「模块归属」表本模块行为准。
-覆盖断言 ${asserts} 的原文请自己去 ${ACTIVE}/prd.md、ux.md、api.md、data.md 读。${EXTRA.length ? '另读：' + EXTRA.join('、') + '。' : ''}
+规格只读切片，⛔ 不整份读 prd / ux / api / data（规则：Agent.md 第四章第 11 条）：先跑 node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command ${cfg.packCommand || 'plan-feature'} --role dev --stage module --module ${m.name} [--page <本模块涉及的页码，查切片包里的 ux-toc>] --project "$(pwd)" --print，再按 manifest 读 prd-module / ux-page / api-module / data-module 与各目录；覆盖断言 ${asserts} 的原文在 prd-module 里。需要看别的模块就换编码再出一份。${EXTRA.length ? '另读：' + EXTRA.join('、') + '。' : ''}
 只准写：${m.write || '（读 project.md「模块归属」表本模块行）'}；必须动范围外的文件（哪怕一行）→ 不动，写进 outOfScope（文件 + 原因）。
 需求或契约（prd / ux / design / api / data）有缺口或冲突 → 挂起该部分及依赖它的部分，其余照做。
 工作区里若已有本模块任务的实现（上次中断留下的），先核对再只补缺的，不要整条重写。
