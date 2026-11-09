@@ -17,6 +17,8 @@ scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（cod
 templates/   md 骨架：L0~L4 十件（含 design.md / tasks.md）+ bugs.md 错误工单（1.23.0 起为本机文件）+ team.md 团队名单（1.19.0）+ cc-code-README.md 使用手册 + references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
 skills/cc-code/references/  共用参考（modules.md 模块协议唯一出处（1.23.0 起为模块化拆分 + 依赖驱动异步）+ modules.workflow.js 模块 Workflow 脚本（一次 Workflow 调用跑完一个功能）等，执行器正文一行指针引用）
 assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→ init.sh --codex 落用户项目
+
+轻量上下文与渐进披露见 [`CONTEXT.md`](./CONTEXT.md)。
 ```
 
 > 历史沿革：早期版本有 `commands/` 目录，现已全部并入 `skills/`。
@@ -33,6 +35,8 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 > 1.18.0 起 **任务清单 + 脚本化调度 + Workflow 模块并发**：新增 `templates/tasks.md`（L3，architect 唯一写者，阶段 / 模块 / 任务三张表 + 并发上限与五条铁律），`project.md` §九 就地改成一句指针（原文迁 backup/retired/）；新增零 LLM 脚本 `scripts/tasks-lint.sh`（体检，architect 落盘前必过）与 `tasks-plan.sh`（`plan` 出分层 / 并发 / 已完成，`owners` 按「只准写」归属 check-fix 分片），主控照抄输出不推理；新增 `skills/cc-code/references/modules.workflow.js`（模块 Workflow 脚本，一次调用一层，一条模块一个 dev subagent；Workflow 不可用回退单条消息并发 Agent）；模块表不合规规划期拦截、执行期**响亮降级**（单线程跑完，报告首行明说「本次未并发」）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 模块、可跨会话；旧项目升级缺 tasks.md 由 init 补建、§九 有实质内容则派 architect 迁入；Codex 端本版未同步（调度图现见「模块化拆分与依赖驱动调度」节）。
 
 > 1.23.0 起 **任务清单按模块重做 + 检测脚本可复用 + agent qa 更名 checker**：「泳道」概念废除，拆分单位统一为 prd 模块清单的模块码；模块间依赖记在 `project.md`「模块归属」表（模块码 | 只准写 | 依赖模块，入 git——check-fix 分片与 deploy 主干重跑都按它圈范围）；`tasks.md` 改为**本机文件**单表（任务号 | 功能 | 模块 | 内容 | 覆盖断言 | 状态），状态列由脚本改、`pr` 时脚本把「完成」行归档进 `backup/retired/tasks.md`，`status.md` 不再记「任务进度」行；开发改为**依赖驱动异步**（一次 Workflow 调用跑完一个功能，失败只挂起依赖者）；检测脚本按模块目录组织（`test/check/<模块码>/`，run.sh + covers.list + bug-* 复现脚本），check-fix 由 `check-scope.sh` 判 REUSE / STALE / NEW，只重写后两类；`bugs.md` 改为本机文件；agent `qa` 更名 `checker`；视觉门改为开工判定（`design.md` 已锁定）；`init` 升级迁移把 tasks/bugs 摘出 git 索引、旧任务表派 architect 迁入模块归属表。Codex 端本版未逐条同步（生成链照常）。
+
+> 1.24.0 起 **规划轻量上下文与持久异步角色**：固定资料由 `context-pack.mjs` 按唯一读取路由机械抽取，项目 docs 只存导航，精确片段落 `.cc-code/.runtime/context/`；plan-mvp / plan-feature 启动同消息创建 pm / uiux / architect 三个持久 agent，预热返回 READY 后保留上下文，pm 稳定摘要后 uiux 与 architect 双轨工作，architect 先做页面无关部分、收到页面摘要后补齐，最终落盘前读已批准 prd / ux 校准。多角色异步产出候选问题，主控按依赖单队列逐题交给主人，不批量提问、不轮询。`spec-lint.mjs` 负责结构、编号、状态与 UTF-8 检查，`spec-write.mjs` 负责角色授权的原子机械写入、全局批次号、归档与日志；不引入规划 Workflow。同步清理执行器遗留 `--done` / 任务进度、旧编号与暂停视觉职责。
 
 > 1.20.0 起 **旧项目接管取证（takeover）**：`/cc-code:init` 的 Track A/Track D 在脚手架完成后走「第 2T 步接管取证」——全部事实由脚本从代码确定性取得（零 LLM）：`takeover-env.sh`（环境检查与降级说明）→ `takeover-buckets.mjs`（文件分桶恒等式）→ `takeover-static.mjs`（接口/页面/数据表/设计变量/环境变量/命令/依赖，规则+字面两路并集）→ `takeover-graph.mjs`（依赖图/模块聚类/循环依赖）→ `takeover-runtime.mjs`（只加载应用读框架路由表与 SQLite 只读内省，失败带原因降级）‖ `takeover-ux.mjs`（系统 Chrome 逐页三断点四态截图与实际样式，写请求全拦截）→ `takeover-accounts.mjs`（方案 A 建号）→ `takeover-merge.mjs`（多路并集）→ `takeover-write.mjs`（事实区块，区块内唯一写者=脚本，规则唯一出处=Agent.md §一）→ `takeover-audit.sh`（写回/幽灵项/占位）→ `takeover-docs-build.mjs`（六页自包含静态文档站）+ `takeover-serve.sh` + `takeover-report.sh`（收尾结果表）。`check-fix` 判「符合」后 `takeover-run.sh refresh` 重建。探针在 `scripts/takeover-probes/`。Codex 端本版未同步。
 
@@ -82,7 +86,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
    templates/CLAUDE.md           ──► templates/AGENTS.md(软链)
 ```
 
-映射规则：`disable-model-invocation: true` → `allow_implicit_invocation: false`，无闸门的命令 → `allow_implicit_invocation: true`（显式写出）；model 档位 haiku/sonnet/opus → gpt-5.3-codex-spark / gpt-5.4-mini / gpt-5.4(+effort high)，`inherit` 不写 model 行（继承父会话；本版不重设计 Codex 模型映射）。uiux 自 1.11.0 起为 **opus** 档（L2 双文件 + 方向卡与样板板），Codex 侧即 gpt-5.4 + effort high。角色沙箱 pm/architect/dev/checker/uiux/curator 六个一律 workspace-write（都要落盘）。源 `agents/*.md` 删除后，sync 清掉对应旧 toml，`init.sh --codex` 也会把用户项目里残留的旧 toml 搬走（零 rm）。
+映射规则：`disable-model-invocation: true` → `allow_implicit_invocation: false`，无闸门的命令 → `allow_implicit_invocation: true`（显式写出）；model 档位 haiku/sonnet/opus → gpt-5.3-codex-spark / gpt-5.4-mini / gpt-5.4(+effort high)，`inherit` 不写 model 行（继承父会话；本版不重设计 Codex 模型映射）。uiux 自 1.11.0 起为 **opus** 档（L2 双文件 + 方向卡与样板板），Codex 侧即 gpt-5.4 + effort high；dev 自 1.24.0 起明确为 **sonnet** 档，不再 inherit。角色沙箱 pm/architect/dev/checker/uiux/curator 六个一律 workspace-write（都要落盘）。源 `agents/*.md` 删除后，sync 清掉对应旧 toml，`init.sh --codex` 也会把用户项目里残留的旧 toml 搬走（零 rm）。
 
 **闸门覆盖（1.11.0，1.13.0 修订）**：除协议体 `cc-code` 外，每个命令都必须在 frontmatter 显式声明 `disable-model-invocation: true`，并由 sync 生成 `skills/<name>/agents/openai.yaml`；唯一例外是 `verify-codex.sh` 里 `GATE_OPEN` 登记的执行命令（1.21.0 起为 `agent-mvp` / `agent-feature` / `agent-uiux` 三个）——它们必须**没有**闸门、Codex 配置必须放开隐式调用。`verify-codex.sh` 逐个命令核对，不符即 FAIL —— 漏写闸门会让 Codex 端可被隐式调用，误放开名单外的命令同样拦下。
 
@@ -101,11 +105,12 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 ### 日常链路
 
 ```
- pm ──► uiux ──► architect ──► dev
-(推断端与形态) (ux.md + design.md) (家族与视觉基建契约) (生成主题/实现页面)
-   │           │                     │                     │
- prd.md    L2 双文件           project.md §一.1/§六 + tasks.md   主题文件是生成物
-          （只在规划侧）          （不读 design.md）        （禁手改）
+ 启动即创建并预热 pm / uiux / architect（全程复用原实例）
+ pm 稳定摘要 → uiux ∥ architect → 页面摘要补齐技术依赖 → dev
+(推断端与形态)  (ux.md + design.md)   (家族与视觉基建契约)   (生成主题/实现页面)
+   │                    │                     │                     │
+ prd.md             L2 双文件            project.md §一.1/§六 + tasks.md   主题文件是生成物
+                                      （不读 design.md）              （禁手改）
 ```
 
 > 1.16.0 起日常链到 dev 为止；视觉规则库保留为 plan-uiux 锁前自检资产，视觉检测层暂停（1.21.0 随 agent-whole-qa 删除收口）。

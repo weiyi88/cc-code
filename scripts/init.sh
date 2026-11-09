@@ -950,7 +950,7 @@ mkdir -p "$TARGET/backup/$(date +%Y-%m)"
 #   - 旧项目：先备份 legacy → backup/YYYY-MM/CLAUDE.md.legacy，再覆盖
 #   - 新项目：直接生成
 #   注：旧 CLAUDE.md 的内容分拆（理解力活）：主控在 /cc-code:init 内只做原文分拣，
-#       再按 pm → uiux → architect → checker 顺序派各文件写者落盘（主控不写角色文件）。
+#       再并发派各文件写者落盘（主控不写角色文件）。
 LEGACY_CLAUDE="$PROJECT_ROOT/CLAUDE.md"
 YM="$(date +%Y-%m)"
 if [ -f "$LEGACY_CLAUDE" ]; then
@@ -969,6 +969,12 @@ ensure_team   # ⭐1.19.0：团队名单，执行者自动成为唯一维护者�
 ensure_experience_perms   # ⭐1.10.0：curator 静默工作所需权限（经验库骨架已由 refresh_handbook 建好）
 ensure_codegraph   # ⭐0.10.0：codegraph 可选增强静默装载（任何分支都不阻塞）
 stamp_version   # ⭐新建即盖戳，否则下次 init 会误判为待升级
+
+# 渐进披露导航：只生成路径与小节索引，不复制规则正文；失败不阻断脚手架
+if command -v node >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/context-pack.mjs" ]; then
+  node "$SCRIPT_DIR/context-pack.mjs" --command plan-mvp --role orchestrator --stage bootstrap --mode mvp --project "$PROJECT_ROOT" --print >/dev/null 2>&1 \
+    || warn "上下文导航暂未生成，首次 plan 时会自动重建"
+fi
 
 log "脚手架完成："
 log "  active/   L0 Agent status │ L1 prd │ L2 ux design │ L3 project data api │ L4 gates"

@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+/**
+ * cc-code spec-write — active 规格的机械写入器（零 LLM、零 npm 依赖）
+ *
+ * 用法: node spec-write.mjs <project_root> <subcommand> [flags]
+ *   --role 必填: pm|uiux|architect|orchestrator；文件-角色映射:
+ *     pm→prd.md  uiux→ux.md,design.md  architect→project.md,tasks.md,data.md,api.md  orchestrator→status.md
+ *     change-log / retired 跟随其来源文件的角色。
+ * 子命令:
+ *   replace-section --file prd.md --heading "一、模块清单" (--content-file f | --stdin)
+ *       精确标题定位小节，替换标题行之后的内容，其余文本原样保留。
+ *   upsert-row --file tasks.md [--table-heading "任务表"] --key-col 任务号 --key T-LG-1 --cells "MVP|登录|…|—|待做"
+ *       键命中→就地改写该行；未命中→表末追加。永远不产生重复键。
+ *   set-status --file status.md --field 风格 --value "已锁"
+ *       只改白名单字段：status.md 的坐标行 / design.md §0 的状态三行。
+ *   next-batch
+ *       扫 backup/change-log.md 全文（不分层）最大 F-n，回 NEXT-F=F-<max+1>。
+ *   append-log --cells "F-4|2026-11-06|L1|prd.md|登录|新增规则|共存|—"
+ *       向 backup/change-log.md 追加一行；同 F 号已存在→拒绝，整行完全相同→幂等跳过。
+ *   retire-lines --file ux.md (--lines-file f | --line N …)
+ *       先把命中行原文追加 backup/retired/<源文件>.md，再从 active 删除；任一行不唯一→整体拒绝。
+ * 通用: 临时文件+rename 原子写；原文件先备份到 .cc-code/.runtime/spec-write/backups/；
+ *   拒绝非法 UTF-8 与 U+FFFD；存在 .cc-code/.runtime/plan-lock 时拒绝一切 active 写
+ *   （runtime/backup 写放行）。active 写成功后自动跑 spec-lint draft 并回报结果，不自动清理。
+ * 退出码: 0 成功 / 1 拒绝（角色、锁、歧义、校验）/ 2 用法错误。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
+const argv = process.argv.slice(2);
+const rootArg = argv.shift();
+if (!rootArg) usageFail('缺少 project root');
+const root = path.resolve(rootArg);
+const cmd = argv.shift();
+const ACTIVE = path.join(root, '.cc-code', 'active');
+const BACKUP = path.join(root, '.cc-code', 'backup');
+const RUNTIME = path.join(root, '.cc-code', '.runtime');
+const CHANGE_LOG = path.join(BACKUP, 'change-log.md');
+const LOG_HEADER = [
+  '| F 号 | 日期 | 层 | 文件 | 模块 | 改了什么 | 冲突裁决 | 详情 |',
+  '| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |',
+].join('\n');
+
+const ROLE_FILES = {
+  pm: ['prd.md'],
+  uiux: ['ux.md', 'design.md'],
+  architect: ['project.md', 'tasks.md', 'data.md', 'api.md'],
+  orchestrator: ['status.md'],
+};
+const ACTIVE_FILES = Object.values(ROLE_FILES).flat();
+
+function usageFail(msg) { console.error(`USAGE-ERROR ${msg}`); process.exit(2); }
+function refuse(msg) { console.log(`REFUSED ${msg}`); process.exit(1); }
+function ok(msg) { console.log(msg); process.exit(0); }
+
+const flags = {};
+for (let i = 0; i < argv.length; i++) {
+  if (!argv[i].startsWith('--')) usageFail(`未知参数 ${argv[i]}`);
+  const k = argv[i].slice(2);
+  if (k === 'stdin' || k === 'no-lint') { flags[k] = true; continue; }
+  const v = argv[++i];
+  if (v === undefined) usageFail(`--${k} 缺值`);
+  if (flags[k] === undefined) flags[k] = v;
+  else if (Array.isArray(flags[k])) flags[k].push(v);
+  else flags[k] = [flags[k], v];
+}
+if (!cmd) usageFail('缺少子命令');
+const SUBS = ['replace-section', 'upsert-row', 'set-status', 'next-batch', 'append-log', 'retire-lines'];
+if (!SUBS.includes(cmd)) usageFail(`未知子命令 ${cmd}（只许 ${SUBS.join(',')}）`);
+const role = flags.role;
+if (!role || !ROLE_FILES[role]) usageFail('--role 必填且只许 pm|uiux|architect|orchestrator');
+if (!fs.existsSync(ACTIVE)) usageFail(`不是 cc-code 项目（没有 ${ACTIVE}）`);
+
+function roleOfFile(name) {
+  for (const [r, list] of Object.entries(ROLE_FILES)) if (list.includes(name)) return r;
+  return null;
+}
+function checkRole(name) {
+  const owner = roleOfFile(name);
+  if (!owner) refuse(`${name} 不在可写清单 ${ACTIVE_FILES.join(',')} 里`);
+  if (owner !== role) refuse(`角色 ${role} 无权写 ${name}（它归 ${owner} 写）`);
+}
+
+function readStrict(fp, label) {
+  let buf;
+  try { buf = fs.readFileSync(fp); } catch { refuse(`${label || fp} 不可读`); }
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    if (text.includes('\uFFFD')) refuse(`${label || fp} 含 U+FFFD 替换字符（编码已损坏），拒绝写入`);
+    return text;
+  } catch { refuse(`${label || fp} 不是合法 UTF-8，拒绝写入`); }
+}
+
+function backupFile(fp) {
+  const dir = path.join(RUNTIME, 'spec-write', 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const ts = new Date().toISOString().replace(/[:.]/g, '-');
+  const rel = path.relative(root, fp).replace(/[\\/]/g, '__');
+  fs.copyFileSync(fp, path.join(dir, `${rel}.${ts}.bak`));
+}
+
+function writeAtomic(fp, text) {
+  const tmp = `${fp}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmp, text, 'utf8');
+  fs.renameSync(tmp, fp);
+}
+
+function checkLock() {
+  if (fs.existsSync(path.join(RUNTIME, 'plan-lock'))) refuse('plan-lock 存在（.cc-code/.runtime/plan-lock），拒绝一切 active 写入');
+}
+
+function readInput() {
+  if (flags.stdin) return fs.readFileSync(0, 'utf8');
+  if (flags['content-file']) return readStrict(path.resolve(flags['content-file']), 'content-file');
+  usageFail('需要 --content-file 或 --stdin 提供内容');
+}
+
+function resolveActive(name) {
+  if (!name) usageFail('需要 --file');
+  if (!ACTIVE_FILES.includes(name)) usageFail(`--file 只许 ${ACTIVE_FILES.join(',')}（change-log/retired 由子命令自己定位）`);
+  return path.join(ACTIVE, name);
+}
+
+function runLint(name) {
+  if (flags['no-lint']) return;
+  const r = spawnSync(process.execPath, [path.join(PLUGIN_DIR, 'spec-lint.mjs'), root, '--mode', 'draft'], { encoding: 'utf8' });
+  const lines = (r.stdout || '').split('\n').filter(Boolean);
+  const mine = lines.filter((l) => l.startsWith('VIOLATION') && l.includes(' ' + name + ':'));
+  const sum = lines.find((l) => l.startsWith('LINT=')) || 'LINT=?';
+  console.log(`LINT-DRAFT ${sum}`);
+  for (const l of mine) console.log(`LINT-DRAFT ${l}`);
+}
+
+function normalizeHeading(h) { return h.replace(/^#+\s*/, '').trim(); }
+
+function findHeadings(lines, heading) {
+  const want = normalizeHeading(heading);
+  const hits = [];
+  lines.forEach((l, i) => {
+    const m = l.match(/^(#{1,6})\s+(.*?)\s*$/);
+    if (m && m[2] === want) hits.push({ line: i, level: m[1].length });
+  });
+  return hits;
+}
+
+function compose(before, headingLine, body, after) {
+  const b = [...before];
+  while (b.length && b[b.length - 1] === '') b.pop();
+  const a = [...after];
+  while (a.length && a[0] === '') a.shift();
+  return [...b, headingLine, '', ...body, '', ...a].join('\n').replace(/\s*$/, '\n');
+}
+
+if (cmd === 'replace-section') {
+  const fp = resolveActive(flags.file);
+  checkRole(flags.file);
+  checkLock();
+  if (!fs.existsSync(fp)) refuse(`${flags.file} 不存在`);
+  if (!flags.heading) usageFail('需要 --heading');
+  const text = readStrict(fp);
+  const lines = text.split('\n');
+  const hits = findHeadings(lines, flags.heading);
+  if (hits.length === 0) refuse(`标题「${flags.heading}」不存在`);
+  if (hits.length > 1) refuse(`标题「${flags.heading}」命中 ${hits.length} 处（行 ${hits.map((h) => h.line + 1).join(',')}），拒绝歧义`);
+  const h = hits[0];
+  let end = lines.length;
+  for (let i = h.line + 1; i < lines.length; i++) {
+    const m = lines[i].match(/^(#{1,6})\s/);
+    if (m && m[1].length <= h.level) { end = i; break; }
+  }
+  const content = readInput().split('\n').map((l) => l.replace(/\s+$/, '')).filter((l, i, a) => !(l === '' && a[i - 1] === ''));
+  while (content.length && content[content.length - 1] === '') content.pop();
+  const before = lines.slice(0, h.line);
+  const after = lines.slice(end);
+  while (after.length && after[0] === '') after.shift();
+  const next = compose(before, lines[h.line], content, after);
+  backupFile(fp);
+  writeAtomic(fp, next);
+  console.log(`WRITE replace-section ${flags.file}:${h.line + 1} heading="${normalizeHeading(flags.heading)}"`);
+  runLint(flags.file);
+  process.exit(0);
+}
+
+function parseTableBlock(lines) {
+  const tables = [];
+  let cur = null;
+  lines.forEach((l, i) => {
+    if (/^\s*\|/.test(l)) {
+      if (!cur) cur = { start: i, rows: [] };
+      cur.rows.push({ line: i, raw: l.trim() });
+    } else if (cur) { tables.push(cur); cur = null; }
+  });
+  if (cur) tables.push(cur);
+  const cells = (raw) => { const p = raw.split('|'); p.shift(); p.pop(); return p.map((c) => c.trim()); };
+  return tables.map((t) => ({ ...t, header: cells(t.rows[0].raw) }));
+}
+
+if (cmd === 'upsert-row') {
+  const fp = resolveActive(flags.file);
+  checkRole(flags.file);
+  checkLock();
+  if (!fs.existsSync(fp)) refuse(`${flags.file} 不存在`);
+  if (!flags['key-col'] || flags.key === undefined || !flags.cells) usageFail('需要 --key-col --key --cells');
+  const newCells = flags.cells.split('|').map((c) => c.trim());
+  if (newCells.some((c) => c.includes('|'))) refuse('单元格不允许包含 |');
+  const text = readStrict(fp);
+  const lines = text.split('\n');
+  const tables = parseTableBlock(lines);
+  let target = null;
+  if (flags['table-heading']) {
+    const hits = findHeadings(lines, flags['table-heading']);
+    if (hits.length !== 1) refuse(`表标题「${flags['table-heading']}」命中 ${hits.length} 处，拒绝歧义`);
+    const after = tables.filter((t) => t.start > hits[0].line);
+    if (!after.length) refuse(`标题「${flags['table-heading']}」之后没有表格`);
+    target = after[0];
+    if (!target.header.includes(flags['key-col'])) refuse(`该表没有键列「${flags['key-col']}」`);
+  } else {
+    const matches = tables.filter((t) => t.header.includes(flags['key-col']));
+    if (matches.length === 0) refuse(`没有表头含键列「${flags['key-col']}」的表`);
+    if (matches.length > 1) refuse(`键列「${flags['key-col']}」命中 ${matches.length} 张表，请用 --table-heading 指定，拒绝歧义`);
+    target = matches[0];
+  }
+  const ci = target.header.indexOf(flags['key-col']);
+  if (newCells.length !== target.header.length) refuse(`cells ${newCells.length} 列 ≠ 表头 ${target.header.length} 列`);
+  if (newCells[ci] !== String(flags.key)) refuse(`cells 第 ${ci + 1} 列「${newCells[ci]}」必须等于 --key「${flags.key}」（键列单元格由 cells 提供）`);
+  const key = flags.key;
+  const hitRows = target.rows.filter((r) => !isSepRow(r.raw) && cellsOf(r.raw)[ci] === String(key));
+  if (hitRows.length > 1) refuse(`键「${key}」命中 ${hitRows.length} 行，拒绝歧义`);
+  const newRow = `| ${newCells.map((c) => c.replace(/^`|`$/g, '')).join(' | ')} |`;
+  let out;
+  if (hitRows.length === 1) {
+    out = lines.slice();
+    out[hitRows[0].line] = newRow;
+    console.log(`WRITE upsert-row ${flags.file}:${hitRows[0].line + 1} key="${key}" action=updated`);
+  } else {
+    out = lines.slice();
+    out.splice(target.rows[target.rows.length - 1].line + 1, 0, newRow);
+    console.log(`WRITE upsert-row ${flags.file} key="${key}" action=appended`);
+  }
+  backupFile(fp);
+  writeAtomic(fp, out.join('\n'));
+  runLint(flags.file);
+  process.exit(0);
+}
+
+function cellsOf(raw) { const p = raw.split('|'); p.shift(); p.pop(); return p.map((c) => c.trim()); }
+function isSepRow(raw) { const cs = cellsOf(raw); return cs.length > 0 && cs.every((c) => /^:?-+:?$/.test(c)); }
+
+const STATUS_FIELDS = ['当前流程 / 步骤', '当前聚焦模块', '正在处理的 Issue', '风格', '开发', '检测'];
+const DESIGN_FIELDS = ['状态', '锁定日期', '本次改版范围'];
+
+if (cmd === 'set-status') {
+  const fp = resolveActive(flags.file);
+  checkRole(flags.file);
+  checkLock();
+  if (!fs.existsSync(fp)) refuse(`${flags.file} 不存在`);
+  if (!flags.field || flags.value === undefined) usageFail('需要 --field --value');
+  const allowed = flags.file === 'status.md' ? STATUS_FIELDS : flags.file === 'design.md' ? DESIGN_FIELDS : null;
+  if (!allowed) refuse(`set-status 只支持 status.md / design.md`);
+  if (!allowed.includes(flags.field)) refuse(`字段「${flags.field}」不在白名单 [${allowed.join(', ')}]`);
+  if (/[\n|]/.test(flags.value)) refuse('--value 不允许换行或 |');
+  const text = readStrict(fp);
+  const lines = text.split('\n');
+  const hits = [];
+  lines.forEach((l, i) => {
+    if (flags.file === 'status.md') {
+      const m = l.match(/^\s*\*\s+\*\*(.+?)：?\*\*\s*(.*)$/);
+      if (m && m[1].trim() === flags.field) hits.push({ line: i, kind: 'bullet' });
+    } else {
+      const m = l.match(/^\s*\|\s*\**(.+?)\**\s*\|/);
+      if (m && m[1].trim() === flags.field) hits.push({ line: i, kind: 'table' });
+    }
+  });
+  if (hits.length === 0) refuse(`字段「${flags.field}」不存在`);
+  if (hits.length > 1) refuse(`字段「${flags.field}」命中 ${hits.length} 处，拒绝歧义`);
+  const h = hits[0];
+  const out = lines.slice();
+  out[h.line] = h.kind === 'bullet'
+    ? out[h.line].replace(/(\*\*.+?\*\*).*/, `$1 ${flags.value}`)
+    : out[h.line].replace(/^(\s*\|\s*\**.+?\**\s*\|).*/, `$1 ${flags.value} |`);
+  backupFile(fp);
+  writeAtomic(fp, out.join('\n'));
+  console.log(`WRITE set-status ${flags.file}:${h.line + 1} field="${flags.field}"`);
+  runLint(flags.file);
+  process.exit(0);
+}
+
+if (cmd === 'next-batch') {
+  let text = '', rows = 0;
+  if (fs.existsSync(CHANGE_LOG)) {
+    text = readStrict(CHANGE_LOG);
+    rows = text.split('\n').filter((l) => /^\s*\|\s*F-\d+/.test(l)).length;
+  }
+  let max = 0;
+  for (const m of text.matchAll(/F-(\d+)/g)) max = Math.max(max, +m[1]);
+  ok(`NEXT-F=F-${max + 1} max-f=F-${max} rows=${rows}（全局扫全部层，不只 L1）`);
+}
+
+if (cmd === 'append-log') {
+  if (!flags.cells) usageFail('需要 --cells "F-n|日期|层|文件|模块|改了什么|冲突裁决|详情"');
+  const cs = flags.cells.split('|').map((c) => c.trim());
+  if (cs.length !== 8) refuse(`append-log 需要 8 列（F 号|日期|层|文件|模块|改了什么|冲突裁决|详情），得到 ${cs.length}`);
+  const srcFile = cs[3];
+  const owner = roleOfFile(srcFile);
+  if (owner && owner !== role) refuse(`日志行来源文件 ${srcFile} 归 ${owner} 写，与 --role ${role} 不符`);
+  const text = fs.existsSync(CHANGE_LOG) ? readStrict(CHANGE_LOG) : LOG_HEADER + '\n';
+  const lines = text.split('\n');
+  const row = `| ${cs.join(' | ')} |`;
+  if (lines.includes(row)) ok(`APPEND deduped（整行已存在，幂等跳过）`);
+  const dupF = lines.filter((l) => /^\s*\|\s*F-\d+/.test(l) && cellsOf(l)[0] === cs[0]);
+  if (dupF.length) refuse(`F 号「${cs[0]}」已有 ${dupF.length} 行记录，拒绝重复编号`);
+  backupFile(CHANGE_LOG);
+  let end = lines.length;
+  for (let i = lines.length - 1; i >= 0; i--) if (/^\s*\|/.test(lines[i])) { end = i + 1; break; }
+  lines.splice(end, 0, row);
+  writeAtomic(CHANGE_LOG, lines.join('\n').replace(/\s*$/, '\n'));
+  ok(`APPEND ${path.relative(root, CHANGE_LOG)} f="${cs[0]}"`);
+}
+
+if (cmd === 'retire-lines') {
+  const fp = resolveActive(flags.file);
+  checkRole(flags.file);
+  checkLock();
+  if (!fs.existsSync(fp)) refuse(`${flags.file} 不存在`);
+  let targets = [];
+  if (flags['lines-file']) {
+    targets = readStrict(path.resolve(flags['lines-file']), 'lines-file').split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l !== '');
+  } else if (flags.line) {
+    const arr = Array.isArray(flags.line) ? flags.line : [flags.line];
+    const text = readStrict(fp);
+    const lines = text.split('\n');
+    for (const n of arr) {
+      const idx = parseInt(n, 10);
+      if (!idx || idx < 1 || idx > lines.length) usageFail(`--line ${n} 越界`);
+      targets.push(lines[idx - 1].replace(/\s+$/, ''));
+    }
+  } else usageFail('需要 --lines-file 或 --line');
+  if (!targets.length) refuse('没有要退役的行');
+  const text = readStrict(fp);
+  const lines = text.split('\n');
+  const removeAt = [];
+  for (const t of targets) {
+    const at = [];
+    lines.forEach((l, i) => { if (l.replace(/\s+$/, '') === t) at.push(i); });
+    if (at.length === 0) refuse(`行「${t.slice(0, 60)}」在 ${flags.file} 中不存在，整体拒绝`);
+    if (at.length > 1) refuse(`行「${t.slice(0, 60)}」命中 ${at.length} 处，拒绝歧义`);
+    removeAt.push(at[0]);
+  }
+  const retiredDir = path.join(BACKUP, 'retired');
+  fs.mkdirSync(retiredDir, { recursive: true });
+  const retiredFp = path.join(retiredDir, flags.file);
+  const date = new Date().toISOString().slice(0, 10);
+  const block = [`<!-- retired ${date} role=${role} source=active/${flags.file} -->`, ...targets].join('\n') + '\n';
+  fs.appendFileSync(retiredFp, (fs.existsSync(retiredFp) && fs.readFileSync(retiredFp, 'utf8').trim() ? '\n' : '') + block);
+  const keep = lines.filter((l, i) => !removeAt.includes(i));
+  backupFile(fp);
+  writeAtomic(fp, keep.join('\n'));
+  backupFile(retiredFp);
+  console.log(`WRITE retire-lines ${flags.file} removed=${targets.length} retired=${path.relative(root, retiredFp)}`);
+  runLint(flags.file);
+  process.exit(0);
+}

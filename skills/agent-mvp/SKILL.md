@@ -29,7 +29,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
    ① `ux.md` §1.1 前端形态表（按端一行）② `project.md` §一.1 前端组件库家族 / 各端组件库 / 主题入口 / 图标库 ③ `design.md` §0 状态行。
    无前端项目：`design.md` §0 = 不适用（无前端）→ 视觉段整段标「不适用」，其余照跑。
 5. 执行 `/cc-code:cc-code` 完成会话开启协议，锁定当前坐标。
-6. **取调度与视觉门（开工判定）**：跑 `tasks-plan.sh plan MVP --done <已完成任务号>` 取模块清单与依赖序，**照抄脚本输出**（⛔ 不自行拆模块，拆分是规划的职责）。开工前判定视觉门：
+6. **取调度与视觉门（开工判定）**：跑 `tasks-plan.sh plan MVP` 取模块清单与依赖序（进度由 `active/tasks.md` 状态列自带，脚本直接算），**照抄脚本输出**（⛔ 不自行拆模块，拆分是规划的职责）。开工前判定视觉门：
    ```
    design.md §0 = 不适用（无前端）？
      ├─ 是 ──► 放行，视觉段整段「不适用（无前端）」
@@ -47,8 +47,8 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ## 调度（开工前，主控照抄脚本输出，⛔ 不自己推理）
 
 ```
- 读 status.md「任务进度」取已完成任务号
-    → 跑 tasks-plan.sh plan MVP --done <已完成任务号>
+ 跑 tasks-plan.sh plan MVP
+ （已完成状态由 tasks.md 状态列自带，脚本直接算，主控不读别的进度源）
     → 照抄输出分支
 ```
 
@@ -68,7 +68,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
                  ├─ 已定未实现                → 拒跑 → /cc-code:agent-uiux
                  ├─ 涉及页面且风格未锁定      → 拒跑 → /cc-code:plan-uiux
                  └─ 已锁（或无前端标不适用）  → 通过 ↓
-取调度（读「任务进度」→ tasks-plan.sh plan MVP → 模块清单与依赖序照抄）
+取调度（tasks-plan.sh plan MVP → 模块清单与依赖序照抄）
                  ↓
 ①依赖驱动并发开发（modules.workflow.js 一次调用跑完整个功能；
   每模块完成：tasks-plan.sh done 落账 + git 归属核对 + 校准）
@@ -95,7 +95,7 @@ MVP 结算（统一归属核对 → status / 里程碑 / curator）→ 结尾交
 ## 功能结算（全部模块完成或挂起）
 
 - **主控**跑统一归属核对（全部 git 改动 vs 全部模块「只准写」），在 `backup/milestone-log.md` 追加一行（格式见 `active/Agent.md` 归档规范），⛔ 不写进 `status.md` 的里程碑位。
-- **任务进度**：主控在每模块完成处与结算时更新 `status.md`「任务进度」（已完成任务号 · 进行中模块）；MVP 全部交付后写「无」。
+- **任务进度**：`status.md` 没有「任务进度」行——进度唯一出处 = `active/tasks.md` 状态列（每模块完成主控跑 `tasks-plan.sh done <该模块任务号>` 落账，`tasks-plan.sh plan` 直接从状态列算出已完成与待做）。
 - 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」，并把「开发」行写成「完成 · MVP · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期）。
 - 执行 `/cc-code:cc-code` 校准。
 - **后台派 `curator`**（功能完成即派；规则见 `active/Agent.md` §四第 7 条、§五）；结果并入报告的方式见 `active/Agent.md` §五「派 curator」。
@@ -106,7 +106,7 @@ MVP 结算（统一归属核对 → status / 里程碑 / curator）→ 结尾交
 
 1. 执行 `/cc-code:cc-code` 校准，确认所有模块完成（挂起清单里的项列为未收口项）。
 2. 派 `dev` 产出 `SETUP.md`（启动与环境说明，内容取自 `project.md` §六 / §八，⛔ 不另立事实）；部署清单以 `project.md` §八 为准，上线走 `/cc-code:deploy`。
-3. `backup/milestone-log.md` 追加一行记 MVP 里程碑；`status.md` 只刷新坐标 / 卡点 / 下一步，「任务进度」写「无」。
+3. `backup/milestone-log.md` 追加一行记 MVP 里程碑；`status.md` 只刷新坐标 / 卡点 / 下一步（无「任务进度」行——进度在 `active/tasks.md` 状态列）。
 4. 报告：按 `handoff.md` §九 四段出（结果 = 可部署 MVP / 未收口项；待你补答 = 挂起清单；下一步命令 + 完整 prompt；当前分支 + 建议，1.19.0 起），下一步同步写进 `status.md`。下一步可提示：交付前人手动 `/cc-code:check-fix`（通过后才许 pr / deploy）；上线走 `/cc-code:deploy`。
 
 ## 编排器行为准则
@@ -119,5 +119,5 @@ MVP 结算（统一归属核对 → status / 里程碑 / curator）→ 结尾交
 - **dev 完成报告缺「采纳经验」一行** → 续接同一个 dev 补（规则见 `active/Agent.md` §五）。
 - **每模块完成与结算前必须 `/cc-code:cc-code` 校准**，禁止凭记忆推进。
 - **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc-code/active/project.md`，不替它假设。
-- 进度以 `status.md` 为准。
+- 任务进度以 `active/tasks.md` 状态列为准（status.md 只管坐标 / 风格 / 卡点 / 下一步）。
 - 不向用户报告归档细节（Hook 静默）；只在结尾交人报告里报结果、待你补答与下一步。

@@ -20,7 +20,7 @@
         "workflow",
         "context-minimization",
         "state-machine",
-        "role-serialization",
+        "role-async-orchestration",
         "cold-hot-separation",
         "layered-truth",
         "vibecoding"

@@ -30,7 +30,7 @@ disable-model-invocation: true
 bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" "$(pwd)"
 ```
 
-脚本按三轨自动分流。Track B/A 生成 `active/ backup/ docs/check/ images/ scripts/ references/ design/` + **9 个 active 模板骨架**（按 L0~L4 分层：`Agent status` / `prd` / `ux` / `design` / `project data api` / `gates`）+ `bugs.md`（错误工单，检测员唯一写者，常态为空）+ `references/` 经验库骨架（`INDEX.md` + `archive/` + `log/`，见下「经验库与权限」）+ **根目录 `CLAUDE.md` 入口引导** + **`.cc-code/README.md` 使用手册**（每次 init 无条件刷新到最新版，版本号取插件版本）+ **版本戳**。Track C 搬散落物 + 补建缺失的 `bugs.md` + 刷新手册 + 补建经验库骨架与权限 + 补建设计目录 + **主控跑 D4 轻量骨架体检（只读报告，不改文件）**。Track D 见第 2C 步（脚本 D2 阶段自动补建缺失的经验库骨架与 `bugs.md`，D2.5 之后合并权限）。
+脚本按三轨自动分流。Track B/A 生成 `active/ backup/ docs/check/ images/ scripts/ references/ design/` + **9 个 active 模板骨架**（按 L0~L4 分层：`Agent status` / `prd` / `ux` / `design` / `project data api` / `gates`）+ `bugs.md`（错误工单，检测员唯一写者，常态为空）+ `references/` 经验库骨架（`INDEX.md` + `archive/` + `log/`，见下「经验库与权限」）+ **根目录 `CLAUDE.md` 入口引导** + **`.cc-code/README.md` 使用手册**（每次 init 无条件刷新到最新版，版本号取插件版本）+ **`.cc-code/docs/INDEX.md` 渐进披露导航**（由上下文生成器机械生成，不含规则正文）+ **版本戳**。Track C 搬散落物 + 补建缺失的 `bugs.md` + 刷新手册 + 补建经验库骨架与权限 + 补建设计目录 + **主控跑 D4 轻量骨架体检（只读报告，不改文件）**。Track D 见第 2C 步（脚本 D2 阶段自动补建缺失的经验库骨架与 `bugs.md`，D2.5 之后合并权限）。
 
 子命令（供 AI 在升级阶段调用）：
 
@@ -152,11 +152,12 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 ```
   主控（分拣 / 清点 / 派发 / 机械核对）
      │  任务说明 = 「读哪些文件 + 迁移要求 + 本轮要交回什么」（格式出处 Agent.md §五，不夹带主控的理解）
-     ├─① pm        只收到：属于 prd 的内容 ──► 写 prd.md ──► 交回报告
-     ├─② uiux      只收到：属于 ux / design 的内容 ──► 写 ux.md / design.md ──► 交回报告
-     ├─③ architect 只收到：属于 project / data / api / tasks 的内容 ──► 写 L3 四件 ──► 交回报告
-     └─④ checker        只收到：属于 gates / bugs 的内容 ──► 写 gates.md / bugs.md ──► 交回报告
-  ⛔ 严格串行 pm → uiux → architect → checker；上一个交回才派下一个；每个 agent 只写自己的文件，别人的文件一个字不碰
+     ├─ 同一条消息并发创建四个持久写者
+     ├─ pm        只收到：属于 prd 的内容 ──► 写 prd.md ──► 交回报告
+     ├─ uiux      只收到：属于 ux / design 的内容 ──► 写 ux.md / design.md ──► 交回报告
+     ├─ architect 只收到：属于 project / data / api / tasks 的内容 ──► 写 L3 四件 ──► 交回报告
+     └─ checker   只收到：属于 gates / bugs 的内容（有才派）──► 写 gates.md / bugs.md ──► 交回报告
+  ⛔ 各写各的文件、互不读对方文件；architect 需要页面依赖时只读 uiux 已交回的摘要，不重复冷启动
   ⛔ subagent 不能问主人：拿不准的点写进报告交回主控，由主控交人
 ```
 

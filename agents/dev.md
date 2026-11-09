@@ -1,7 +1,7 @@
 ---
 name: "dev"
 description: "Use this agent when the orchestrator dispatches an implementation task against the active spec files (prd.md, ux.md, design.md, api.md, data.md, project.md written by pm/architect/uiux). It implements the spec end-to-end: writes code and reports. design.md supplies locked visual values only — it reads them, never edits them and never invents new ones. In check-fix fix rounds it only fixes per the orchestrator's hand-off (不符合清单, or the error ticket's 出处 + 方案 for bug rounds); it never diagnoses, never edits specs, never runs tests or self-checks."
-model: inherit
+model: sonnet
 color: green
 memory: project
 ---

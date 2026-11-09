@@ -15,14 +15,14 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 ## 三大铁律（贯穿全会话）
 
 1. **上下文最小化** — 任何时刻只读完成当前任务所需的最小文件集，禁止全量读取。
-2. **决策串行** — 严守 pm → uiux → architect → dev 顺序；派哪个 agent 就是哪个角色，主控是编排者、不扮演任何角色、不代写任何角色文件，禁止越权。
+2. **调度异步化** — 启动即预热 pm / uiux / architect；pm 形成稳定摘要后 uiux 与 architect 并发，architect 先做页面无关工作、收到页面摘要后补齐依赖。派哪个 agent 就是哪个角色，主控是编排者、不扮演任何角色、不代写任何角色文件，禁止越权。
 3. **记忆外部化** — 进度/踩坑/归档全部落到 `.cc-code/` 静态文件，AI 不在 prompt 中维护状态。
 
 ## 会话开启协议（每次必执行）
 
-1. **分工挂载** — Read `.cc-code/active/Agent.md`，认清编排者与 6 个 agent 的分工、各 agent 的权限卡片，绝对服从禁读名单。
+1. **导航挂载** — `.cc-code/docs/INDEX.md` 存在时先读它，按当前角色与任务读取指定片段；不存在时只读 `.cc-code/active/Agent.md` 的主控职责、文件分层与当前角色卡，不默认通读全部协议。
 2. **状态同步** — Read `.cc-code/active/status.md`（当前坐标）。
-3. **业务执行** — 仅按 `Agent.md` §三 对应 agent 的权限读写文件，禁止越权。
+3. **业务执行** — 仅按 `Agent.md` §三 对应 agent 的权限读写文件，禁止越权；固定资料由上下文生成器机械提取，不为找规则全量读取。
 
 ## 文件分层（先认层，再认谁写）
 
@@ -97,6 +97,6 @@ description: 含 .cc-code/ 的项目自动加载的流程管家：规划→开�
 >
 > debug 链（1.21.0 重设计）：**需求模糊**走 plan-feature；**出错误**走 plan-debug——检测员复现（必须失败）、查原因、定范围与方案，四段告知主人后自动调起 check-fix 修好；工单 `bugs.md` 由检测员唯一写，修完搬 retired。唯一转出口：要新页面 / 新模块 / 新接口 = 新功能 → plan-feature。
 
-规划命令（plan-mvp / plan-feature）**严格先 pm → uiux → architect**，各是独立 agent、各有全新上下文：主控只传话——把 agent 交回的「下一个问题」原样展示给主人，把主人原话原样续接给同一个 agent；需求与原型合并批准一次、技术方案批准一次后才落盘（顺序 `prd.md` → `ux.md` / `design.md` → L3）。`dev` agent 服务执行命令（一次完整实现），`uiux` 只服务 `plan-mvp` / `plan-feature` / `plan-uiux`，`curator` 只服务执行器与 check-fix 的收口结算、architect 落盘后的采纳记账与团队经验导入（后台静默整理经验库，规则见 `Agent.md` §四第 7 条）。主控不扮演任何 agent，派发约定见 `Agent.md` §五。
+规划命令（plan-mvp / plan-feature）启动时**同一条消息并发创建 pm / uiux / architect 三个持久 agent**：pm 正式工作，uiux / architect 预热后待命。pm 形成稳定摘要后同时续接两者，architect 先做页面无关工作、收到页面摘要后补齐依赖；三者全程只创建一次，预热返回 READY 不销毁上下文，后续一律 SendMessage 续接原 agent，⛔ 不阶段关闭后重新冷启动。主控按依赖单队列逐题传话，不批量提问、不轮询。需求与原型合并批准一次、技术方案批准一次后才经机械写入脚本落盘（顺序 `prd.md` → `ux.md` / `design.md` → L3），architect 最终落盘前读取已批准 prd / ux 校准。`dev` agent 服务执行命令（一次完整实现），`uiux` 只服务 `plan-mvp` / `plan-feature` / `plan-uiux`，`curator` 只服务执行器与 check-fix 的收口结算、architect 落盘后的采纳记账与团队经验导入（后台静默整理经验库，规则见 `Agent.md` §四第 7 条）。主控不扮演任何 agent，派发约定见 `Agent.md` §五。
 
 全量验收 `/cc-code:agent-whole-qa` 与旧执行器 `/cc-code:agent-debug` 已于 1.21.0 **删除**；交付前检测一律走 `/cc-code:check-fix`。

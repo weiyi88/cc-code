@@ -12,7 +12,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 > **与 agent-mvp 的分工**：mvp 是「盖整栋楼」；feature 是「在楼里加一个房间」（无全量清算）。交付闸门 = `/cc-code:check-fix`（人手动，不在本命令流水线内）。
 > **视觉门（开工判定）**：有前端且本功能涉及页面时，`design.md` 状态必须「已锁定」——判据与 `agent-mvp` 完全同一套（判据唯一出处 = `skills/agent-mvp/SKILL.md` 前置检查第 6 条），本命令不另立判据、不另设豁免。⛔ 本命令不派 uiux。
 > **风格延用铁律**：新页只沿用已锁定的 `design.md` 数值 / 已锁组件 / 已知构图范式；⛔ 不现场发明新数值、新组件、新视觉母题——那属 `plan-uiux`（两档规则唯一出处 = `/cc-code:plan-feature` 命令正文）。
-> **依赖驱动模块（1.23.0）**：模块划分与依赖唯一出处 = `active/project.md`「模块归属」表，任务行 = `active/tasks.md` 单表（⛔ 不自行拆）；开工前主控跑 `tasks-plan.sh plan <status 点名的 F 号> --done <已完成任务号>` 取模块清单与依赖序，**照抄输出做调度，不自己推理**。细则唯一出处 = `../cc-code/references/modules.md`（本 skill 目录的同级，插件内单一出处）。
+> **依赖驱动模块（1.23.0）**：模块划分与依赖唯一出处 = `active/project.md`「模块归属」表，任务行 = `active/tasks.md` 单表（⛔ 不自行拆）；开工前主控跑 `tasks-plan.sh plan <status 点名的 F 号>` 取模块清单与依赖序（进度由 tasks.md 状态列自带，脚本直接算），**照抄输出做调度，不自己推理**。细则唯一出处 = `../cc-code/references/modules.md`（本 skill 目录的同级，插件内单一出处）。
 
 ## 前置检查（启动时一次性）
 1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
@@ -68,8 +68,8 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ## 调度（开工前，主控照抄脚本输出，⛔ 不自己推理）
 
 ```
- 读 status.md「任务进度」取已完成任务号
-    → 跑 tasks-plan.sh plan <F 号> --done <已完成任务号>
+ 跑 tasks-plan.sh plan <F 号>
+ （已完成状态由 tasks.md 状态列自带，脚本直接算，主控不读别的进度源）
     → 照抄输出分支
 ```
 
@@ -97,7 +97,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 ## 增量结算（全部模块完成或挂起即结束，⛔ 无全量清算）
 
 - **主控**跑统一归属核对（全部 git 改动 vs 全部模块「只准写」），在 `backup/milestone-log.md` 追加一行（格式见 `active/Agent.md` 归档规范），⛔ 不写进 `status.md` 的里程碑位。
-- **任务进度**：主控在每模块完成处与结算时更新 `status.md`「任务进度」（已完成任务号 · 进行中模块）；本次功能全部交付后写「无」。
+- **任务进度**：`status.md` 没有「任务进度」行——进度唯一出处 = `active/tasks.md` 状态列（每模块完成主控跑 `tasks-plan.sh done <该模块任务号>` 落账，`tasks-plan.sh plan` 直接从状态列算出已完成与待做）。
 - 主控顺手更新 `status.md`「当前坐标 + 卡点 + 下一步」，并把「开发」行写成「完成 · F-n · <日期>」（「检测」行不动——由脚本 verify 与 `/cc-code:check-fix` 决定，代码一变自然过期；下一步清空 F-n 指向，或指向遗留待办）。
 - **后台派 `curator`**（功能完成即派，每次结算都派；规则见 `active/Agent.md` §四第 7 条，派发与结果并入方式见 §五「派 curator」）。
 - 报告：按 `handoff.md` §九 四段出（结果 = 已实现的断言清单；待你补答 = 挂起清单；下一步命令 + 完整 prompt，下一步含交付前人手动 `/cc-code:check-fix`；当前分支 + 建议，1.19.0 起），下一步同步写进 `status.md`。
@@ -115,5 +115,5 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 - **dev 完成报告缺「采纳经验」一行** → 续接同一个 dev 补（规则见 `active/Agent.md` §五）。
 - **每模块完成与结算前必须 `/cc-code:cc-code` 校准**，禁止凭记忆推进；校准静默，不打扰人。
 - **agent 通用、cc-code 项目特定**：项目约定一律让 agent 读 `.cc-code/active/project.md`，不替它假设。
-- 进度以 `status.md` 为准。
+- 任务进度以 `active/tasks.md` 状态列为准（status.md 只管坐标 / 风格 / 卡点 / 下一步）。
 - 不向用户报告归档细节；只在结尾交人报告里报结果、待你补答与下一步。
