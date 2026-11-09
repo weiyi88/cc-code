@@ -100,7 +100,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 ## 前端与视觉子系统（1.11.0）
 
 > 目标：生成项目的前端**剔除 AI 味、有格调、视觉对齐**（元素在栅格、边缘、基线、间距上对整齐）。
-> 基本单位是**项目**：一个项目可含网页 / 移动 / 后台多端，只用一个组件库家族、各端用家族对应版本、全项目一份 `design.md`，数值灌进各端主题。
+> 基本单位是**项目**：一个项目可含网页 / 移动 / 后台多端：后台端固定 shadcn-admin 基座，非后台端合起来只用一个组件库家族、各端用家族对应版本；全项目一份 `design.md`，数值灌进各端主题。
 
 ### 日常链路
 
@@ -118,6 +118,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 | 边界 | 唯一出处 |
 | :--- | :--- |
 | 十种形态、默认栈、家族决策、三旋钮、翻译表 | 插件 `skills/cc-code/references/frontend-forms.md` |
+| 后台基座（所有后台端固定 shadcn-admin，取用走 `scripts/admin-base.sh`） | 插件 `skills/cc-code/references/frontend-forms.md` §3.4 |
 | 视觉判词、规则号、阈值、允许值集合、基线纪律、`gates.md` V 段写法 | 插件 `skills/cc-code/references/ui-gates.md` |
 | 一轮定义、按失败项计轮、≤3 轮、升级包、任务单最小字段 | 插件 `skills/cc-code/references/handoff.md` |
 | 页面 / 五态 / 断点 / 转场的断言写法 | 插件 `skills/cc-code/references/assertions.md`（检测员最小必测集） |
