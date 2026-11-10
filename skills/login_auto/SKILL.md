@@ -5,6 +5,8 @@ disable-model-invocation: true
 
 # Supabase Auth 通用登录系统实现指南
 
+> ⛔ **前置判定（先做，再做下面的一切）**：本 skill 只适用于场域档案 `stack.auth.provider = supabase`（缺省值）。档案里写的是其它提供方（公司单点登录 / Auth0 / Keycloak / Firebase / 自建）→ **整份不适用**：停下，交回主控按对应提供方另立 skill，⛔ 不把本文件的 Next.js + Supabase 结构硬套到别的认证上。
+
 本 skill 是**与项目无关的通用登录逻辑指南**，适用于任意 Next.js + Supabase 项目。不绑定特定 i18n 框架、不绑定特定语言组合、不绑定特定 UI 库。三大场景全覆盖：
 
 - **登录**：邮箱密码 + OAuth (Google/GitHub)

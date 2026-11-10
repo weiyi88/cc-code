@@ -51,6 +51,15 @@ DIR="$(cd "$(dirname "$FILE")" && pwd)"
 PROJECT="$DIR/project.md"
 [ -f "$PROJECT" ] || PROJECT=/dev/null
 
+# 1.27.0：并发上限优先读场域档案快照（profile.env）；缺失时退回 tasks.md 头部一行
+PROFILE_ENV="$(dirname "$DIR")/.runtime/profile.env"
+CONC=""
+if [ -f "$PROFILE_ENV" ]; then
+  # shellcheck disable=SC1090
+  . "$PROFILE_ENV" 2>/dev/null || true
+  CONC="${CC_CODE_CONCURRENCY:-}"
+fi
+
 PARSE='
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function nodash(s) { return (s == "" || s == "—" || s == "-" || s == "--" || s == "–") }
@@ -115,7 +124,7 @@ case "$SUB" in
     SEL="$ARG1"
     [ -n "$SEL" ] || { echo "用法: tasks-plan.sh plan <选择器> [--file <tasks.md>]"; exit 3; }
     LINT_OUT="$(bash "$HERE/tasks-lint.sh" "$FILE" 2>&1 || true)"
-    LINT_OUT="$LINT_OUT" awk -v FILE="$FILE" -v PROJ="$PROJECT" -v SEL="$SEL" '
+    LINT_OUT="$LINT_OUT" awk -v FILE="$FILE" -v PROJ="$PROJECT" -v SEL="$SEL" -v CONV="$CONC" '
     '"$PARSE"'
     function featmatch(f) {
       if (SEL == "MVP") return (f == "MVP")
@@ -127,7 +136,8 @@ case "$SUB" in
     BEGIN {
       FS = "|"
       conc = 3
-      while ((getline line < FILE) > 0) if (match(line, /并发上限[^0-9]*[0-9]+/)) { t = substr(line, RSTART, RLENGTH); match(t, /[0-9]+/); conc = substr(t, RSTART, RLENGTH) + 0; break }
+      if (CONV != "") conc = CONV + 0
+      else while ((getline line < FILE) > 0) if (match(line, /并发上限[^0-9]*[0-9]+/)) { t = substr(line, RSTART, RLENGTH); match(t, /[0-9]+/); conc = substr(t, RSTART, RLENGTH) + 0; break }
       close(FILE)
       readtables()
       nm = 0

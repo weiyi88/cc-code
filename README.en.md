@@ -1,6 +1,8 @@
 # cc-code
 
-> Version: **1.26.0** ｜ English ｜ [简体中文](./README.md)
+> Version: **1.27.0** ｜ English ｜ [简体中文](./README.md)
+
+> Since 1.27.0 cc-code ships a **field profile** in two layers: the project profile `.cc-code/profile.json` (generated with full defaults, committed) is the baseline, and the personal `~/.cc-code/profile.json` (never committed) overrides it only for machine- and taste-scoped keys. Tech defaults, workflow numbers and switches live in one place; scripts read it directly, agents read only their own section. See [docs/PROFILE.md](./docs/PROFILE.md).
 
 > A minimalist development workflow system — puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
 

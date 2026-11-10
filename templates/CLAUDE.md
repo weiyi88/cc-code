@@ -10,6 +10,7 @@
 1. **先读导航** — `.cc-code/docs/INDEX.md` 存在时只读它，按当前角色与任务打开指定片段；不存在时，Read `.cc-code/active/Agent.md` 的主控职责、文件分层与当前角色卡，不默认通读无关角色和全部协议。
 2. Read `.cc-code/active/status.md` → 获取当前坐标（现在在做什么、卡在哪）
 3. 仅按 `Agent.md` 第三章 对应 agent 的权限读写文件，禁止越权；主控不扮演任何 agent、不代写任何角色文件。固定资料由上下文生成器机械提取，禁止为找规则而全量读取。
+4. **刷新场域档案快照** — 运行 `node scripts/profile-merge.mjs <项目根>`（失败按缺省值继续，⛔ 不阻断）；各 agent 只读 `.cc-code/.runtime/profile.effective.md` 里自己那一节。
 
 ## 🏛️ 宪法原则（凌驾于下列铁律之上，冲突时以此为准）
 
@@ -94,6 +95,7 @@ pm 先出模块清单
 | — | `README.md` | 🧭 使用手册（每次 init 自动刷新到最新版，新手指南） |
 | — | `docs/` | 活跃文档（规格 / 指南） |
 | — | `images/` · `scripts/` | 截图（扁平存放）· 散落脚本归档 |
+| — | `~/.cc-code/profile.json` · `.cc-code/profile.json` | 场域档案：项目档案为基准（默认值整份生成、入 git），个人档案（跟人走、不入仓库）只在机器与个人口味类键上覆盖项目；技术默认、流程数值、编码范式、协作格式、交付偏好。合并产物 `.runtime/profile.effective.*`，agent 只读自己那一节 |
 | — | `.cc-code_version` | 场域版本戳（决定 init 是否升级迁移） |
 
 > 🧭 **命令怎么选**：需求模糊 → `plan-feature`；出错误 → `plan-debug`（确认 → 诊断 → 自动接 check-fix）；定风格 / 改版 → `plan-uiux` → `agent-uiux`；交付前 → `check-fix`（人手动，先过它）；交付审查平台 → `pr`（可后台）；上线 → `deploy`（pr 认「检测＝符合」，deploy 认主干重跑全过）。各命令的流程与门只在命令正文，完整用法见 `.cc-code/README.md`。

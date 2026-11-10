@@ -18,7 +18,10 @@ import path from 'node:path';
 
 const root = path.resolve(process.argv[2] || '.');
 const out = path.resolve(process.argv[3] || path.join(root, '.cc-code/.takeover'));
-const TIMEOUT = (Number(process.argv[4]) || 90) * 1000;
+const PROFILE_FILE = path.join(root, '.cc-code', '.runtime', 'profile.effective.json');
+const PROFILE = (() => { try { return JSON.parse(fs.readFileSync(PROFILE_FILE, 'utf8')); } catch { return {}; } })();
+const TK = (PROFILE.workflow && PROFILE.workflow.takeover) || {};
+const TIMEOUT = (Number(process.argv[4]) || Number(TK.timeoutSeconds) || 90) * 1000;
 const st = JSON.parse(fs.readFileSync(path.join(out, 'facts-static.json'), 'utf8'));
 const files = JSON.parse(fs.readFileSync(path.join(out, 'files.json'), 'utf8'));
 const fw = new Set(st.frameworks);

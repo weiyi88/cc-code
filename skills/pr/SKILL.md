@@ -10,6 +10,7 @@ disable-model-invocation: true
 > **定位**：开发侧最后一棒。把**已完成**的改动按规范交给外部审查平台：commit → 推送功能分支 → 带描述建合并请求，然后停手。**同步段几秒收尾即可离开，推送与建合并请求在后台完成**（1.21.0）。
 > **异步契约**：前置检查、提交、打「已交付」标记是同步段（必须在主人的工作区完成）；推送、描述拼装、建合并请求是后台段（只操作已提交的版本，不碰工作区）。主人现在就可以去做下一个问题；后台完成或失败用一条报告收尾。
 > **格式来源**：commit 与合并请求描述的格式只在 `references/mr-template.md`；仓库自带合并请求模板（`.gitlab/merge_request_templates/Default.md`）时以仓库为准。本文件只讲编排，⛔ 不复述格式。
+> **配置来源（场域档案，括号里是缺省）**：平台偏好 `delivery.prPlatform`（auto）、模板路径 `delivery.prTemplatePath`（空）、审查规则路径 `delivery.reviewRulesPath`（review.md）、缺文件时走内置兜底 `delivery.fallbackHighRisk`（true）。生效值见 `.cc-code/.runtime/profile.effective.md` 的 `## pr` 一节；`auto` = 按下面的探测顺序自己选，档案写死平台时只走那一行。
 > **内外边界**：平台怎么分档、怎么审、怎么合并，与本命令无关。被平台打回或线上出 bug，照常走 `plan-debug` / `plan-feature`，本命令不处理回流。
 
 | 用法 | 场景 |
@@ -75,7 +76,7 @@ disable-model-invocation: true
 | 项 | 内容 |
 | --- | --- |
 | 范围 | 本分支相对主干的**全部提交**（可能包含多个任务）；architect 按这个范围交回，不只看最后一个提交 |
-| 判据 | 决策日志只在改动碰到「高风险区域」时才要；「高风险区域」清单只在业务仓库的审查规则文件里（暂名 `review.md`），本命令只读，⛔ 不抄副本 |
+| 判据 | 决策日志只在改动碰到「高风险区域」时才要；「高风险区域」清单只在业务仓库的审查规则文件里（路径见场域档案 `delivery.reviewRulesPath`，缺省 `review.md`；模板见插件 `templates/review.md`），本命令只读，⛔ 不抄副本。文件缺失且 `delivery.fallbackHighRisk = true` → 按内置兜底清单判（迁移 / 认证与权限 / 支付 / 删除 / 外部回调 / 依赖与构建链 / 密钥），报告里注明 |
 | 交回 | 出事怎么撤 · 关联规格 · 影响面 + 决策日志三段（为什么这样做 · 考虑过、放弃了什么 · 风险与兜底） |
 | 来源 | 出事怎么撤 = 摘抄 `project.md` 第八章 回滚方式与功能开关；关联规格 = prd 断言原文或 bugs 条目原文（复现步骤与预期）；影响面 = 改动涉及的模块 / 接口 / 页面 |
 | 边界 | architect 只读、不落盘；交不出的项交回主控，由主控一次一项问主人 |
