@@ -37,7 +37,7 @@ check('锁前自检分静态档与运行时档，规划期不开浏览器', gate
 check('锁定记录必须如实写运行时规则未检查，不得写全部通过', gatesDoc.includes('⛔ 不得写成「全部通过」') && uiuxCard.includes('⛔ 不得写成「全部通过」'));
 check('如实记录静态档脚本覆盖现状（24 条里已实现 10 条）', gatesDoc.includes('24 条') && gatesDoc.includes('已实现其中 10 条') && gatesDoc.includes('⛔ 不得写成「24 条均由机器检查」'));
 check('主控只在节点说话：四种情形，其余通知静默', shared.includes('主控只在节点说话') && shared.includes('不为通知本身说话') && shared.includes('⛔ 不播报进度'));
-check('提问队列：module / scope / default，边界类排最前，个数无上限', shared.includes('提问队列（1.26.0') && shared.includes('--scope boundary|module') && shared.includes('排最前') && shared.includes('个数没有上限'));
+check('提问队列：module / scope / default，边界类排最前，个数无上限', shared.includes('提问队列（1.25.0') && shared.includes('--scope boundary|module') && shared.includes('排最前') && shared.includes('个数没有上限'));
 check('收尾「仍待确认」由脚本 pending 产出，不凭记忆', shared.includes('plan-queue.mjs pending') && shared.includes('不由主控凭记忆写'));
 check('回答到达的三种处理：去标记 / 就地改写 / 按模块作废重做', shared.includes('--changed-default yes|no') && shared.includes('invalidate --modules'));
 check('三张角色卡的问题格式都要求给默认做法与是否改边界', ['pm', 'uiux', 'architect'].every((role) => { const t = read(`agents/${role}.md`); return t.includes('默认做法') && t.includes('boundary'); }));

@@ -115,7 +115,7 @@ ensure_team() {
 }
 
 # ══════════════════════════════════════════════════════════════════════════
-# 场域档案补建（1.27.0）—— 项目 .cc-code/profile.json（入 git，默认值整份生成）
+# 场域档案补建（1.26.0）—— 项目 .cc-code/profile.json（入 git，默认值整份生成）
 # + 个人 ~/.cc-code/profile.json（跟人走，骨架；只在机器与口味类键上覆盖项目）
 # 已存在的绝不覆盖；升级轨只补缺失文件，不动已有值。
 # ══════════════════════════════════════════════════════════════════════════
@@ -126,7 +126,7 @@ ensure_profile() {
   if [ ! -f "$PF" ]; then
     if [ -f "$TEMPLATES/profile.json" ]; then
       cp "$TEMPLATES/profile.json" "$PF"
-      log "已建 .cc-code/profile.json（1.27.0 场域档案：默认值整份生成；入 git。个人偏好写 ~/.cc-code/profile.json）"
+      log "已建 .cc-code/profile.json（1.26.0 场域档案：默认值整份生成；入 git。个人偏好写 ~/.cc-code/profile.json）"
     else
       warn "找不到 templates/profile.json，跳过建项目档案（各命令按缺省值运行）"
     fi
@@ -501,7 +501,7 @@ update_gitignore() {
     } >> "$GI"
     log "已追加本机专属文件到 .gitignore"
   fi
-  # 1.26.0：运行时产物（规格写入备份、会话临时文件）不入库
+  # 1.25.0：运行时产物（规格写入备份、会话临时文件）不入库
   if ! grep -qF '.cc-code/.runtime/' "$GI"; then
     {
       echo ""
@@ -857,7 +857,7 @@ case "$SUBCMD" in
     mkdir -p "$CODEX_DIR/hooks" "$CODEX_DIR/agents"
     # ① AGENTS.md 软链 → CLAUDE.md（零副本, codex 与 claude 共读同一宪法）
     ln -sfn CLAUDE.md "$PROJECT_ROOT/AGENTS.md"
-    # ② 可选写盘护栏: PreToolUse 拦 Edit/Write/apply_patch（仅当手动 touch 了 plan-lock；1.26.0 起 plan 命令不再自动开启）
+    # ② 可选写盘护栏: PreToolUse 拦 Edit/Write/apply_patch（仅当手动 touch 了 plan-lock；1.25.0 起 plan 命令不再自动开启）
     sed "s|__PROJECT_ROOT__|$PROJECT_ROOT|g" \
       "$PLUGIN_ROOT/assets/codex/hooks/hooks.json" > "$CODEX_DIR/hooks.json"
     cp "$PLUGIN_ROOT/assets/codex/hooks/gate.sh" "$CODEX_DIR/hooks/gate.sh"
@@ -882,7 +882,7 @@ case "$SUBCMD" in
     log "  .codex/agents/*.toml（pm/architect/dev/checker/uiux/curator 角色沙箱）"
     log "  命令闸门 skills/*/agents/openai.yaml（16 个命令，含新命令 agent-uiux）随插件分发，本命令只落角色沙箱与 hooks"
     warn "codex 首次运行会对 gate.sh 要求信任审查 —— /hooks 里 trust 一次即生效。"
-    warn "写盘护栏（可选，需要时才用）: touch .cc-code/.runtime/plan-lock 开启，rm 关闭；1.26.0 起 plan 命令不再自动开启它。"
+    warn "写盘护栏（可选，需要时才用）: touch .cc-code/.runtime/plan-lock 开启，rm 关闭；1.25.0 起 plan 命令不再自动开启它。"
     exit 0 ;;
   --relocate)
     [ -d "$TARGET" ] || { warn "无 .cc-code/，无处归位"; exit 1; }
@@ -1003,7 +1003,7 @@ log "已生成根目录 CLAUDE.md（入口引导，纯协议不含业务状态�
 migrate_scattered
 update_gitignore
 ensure_team   # ⭐1.19.0：团队名单，执行者自动成为唯一维护者（仅新建项目才建）
-ensure_profile   # ⭐1.27.0：场域档案，默认 solo 档（只补缺失，绝不覆盖已有值）
+ensure_profile   # ⭐1.26.0：场域档案，默认 solo 档（只补缺失，绝不覆盖已有值）
 ensure_experience_perms   # ⭐1.10.0：curator 静默工作所需权限（经验库骨架已由 refresh_handbook 建好）
 ensure_codegraph   # ⭐0.10.0：codegraph 可选增强静默装载（任何分支都不阻塞）
 stamp_version   # ⭐新建即盖戳，否则下次 init 会误判为待升级

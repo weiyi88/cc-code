@@ -30,7 +30,7 @@ ROOT="$(pwd)"
 CC="$ROOT/.cc-code"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# 1.27.0：场域档案快照（作者码 / 分支格式可配；缺失时用原默认）
+# 1.26.0：场域档案快照（作者码 / 分支格式可配；缺失时用原默认）
 PROFILE_ENV="$CC/.runtime/profile.env"
 CC_CODE_AUTHOR_CODE=""
 CC_CODE_BRANCH_FORMAT=""

@@ -51,7 +51,7 @@ DIR="$(cd "$(dirname "$FILE")" && pwd)"
 PROJECT="$DIR/project.md"
 [ -f "$PROJECT" ] || PROJECT=/dev/null
 
-# 1.27.0：并发上限优先读场域档案快照（profile.env）；缺失时退回 tasks.md 头部一行
+# 1.26.0：并发上限优先读场域档案快照（profile.env）；缺失时退回 tasks.md 头部一行
 PROFILE_ENV="$(dirname "$DIR")/.runtime/profile.env"
 CONC=""
 if [ -f "$PROFILE_ENV" ]; then
