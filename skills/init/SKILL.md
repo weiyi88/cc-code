@@ -134,7 +134,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 
 产物三件：`AGENTS.md → CLAUDE.md` 软链（宪法双端同源）｜`.codex/hooks.json + hooks/gate.sh`（可选写盘护栏，手动 `touch plan-lock` 才生效）｜`.codex/agents/*.toml`（pm/architect/dev/checker/uiux/curator 角色沙箱，唯一源 `agents/*.md` 的生成物；重跑会清掉源已删除的旧角色 toml，如 1.8.0 删除的旧综合规划角色）。
 
-告知主人两件事（一次性）：① codex 首跑会在 `/hooks` 要求审查信任 gate.sh，trust 一次生效；② 写盘护栏是可选项：需要时 `touch .cc-code/.runtime/plan-lock` 开启、`rm` 关闭；1.26.0 起 plan 命令不再自动开启它，也不再进规划模式。⛔ 非.codex 用户不问不做（零打扰）。
+告知主人两件事（一次性）：① codex 首跑会在 `/hooks` 要求审查信任 gate.sh，trust 一次生效；② 写盘护栏是可选项：需要时 `touch .cc-code/.runtime/plan-lock` 开启、`rm` 关闭；1.25.0 起 plan 命令不再自动开启它，也不再进规划模式。⛔ 非.codex 用户不问不做（零打扰）。
 
 ## 写者分工与派发（2A / 2C 共用；⭐1.9.3）
 

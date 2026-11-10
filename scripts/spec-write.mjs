@@ -8,7 +8,7 @@
  *     change-log / retired 跟随其来源文件的角色。
  * 子命令:
  *   replace-section --file prd.md --heading "一、模块清单" --stdin
- *       内容只经标准输入传入，不落草稿文件（1.26.0 起不再支持 --content-file）。
+ *       内容只经标准输入传入，不落草稿文件（1.25.0 起不再支持 --content-file）。
  *       精确标题定位小节，替换标题行之后的内容，其余文本原样保留。
  *   upsert-row --file tasks.md [--table-heading "任务表"] --key-col 任务号 --key T-LG-1 --cells "MVP|登录|…|—|待做"
  *       键命中→就地改写该行；未命中→表末追加。永远不产生重复键。

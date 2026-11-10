@@ -1,8 +1,8 @@
 # cc-code
 
-> Version: **1.27.0** ｜ [English](./README.en.md) ｜ 简体中文
+> Version: **1.27.1** ｜ [English](./README.en.md) ｜ 简体中文
 
-> 1.27.0 起带**场域档案**：项目 `.cc-code/profile.json`（默认值整份生成、入 git）为基准，个人 `~/.cc-code/profile.json`（跟人走）只在机器与个人口味类键上覆盖项目；技术默认、流程数值与开关收口一处，脚本直读、agent 只读自己那一节。详见 [docs/PROFILE.md](./docs/PROFILE.md)。
+> 1.27.1 起带**场域档案**：项目 `.cc-code/profile.json`（默认值整份生成、入 git）为基准，个人 `~/.cc-code/profile.json`（跟人走）只在机器与个人口味类键上覆盖项目；技术默认、流程数值与开关收口一处，脚本直读、agent 只读自己那一节。详见 [docs/PROFILE.md](./docs/PROFILE.md)。
 
 > 极简开发工作流系统 —— 把 LLM 装进「认知沙盒」，让它成为精确、稳定、可溯源的自动化软件工业母机。
 
@@ -307,13 +307,10 @@ cc-code/
     ├── references/      🟢 项目级经验库（curator 全自动整理）
     ├── backup/          🧊 冷数据（change-log / milestone-log / retired/；默认不入库）
     ├── team.md          👥 团队名单（git 邮箱；入 git；没有 = 不设防）
-    ├── profile.json     ⚙️ 项目场域档案（技术默认 / 流程数值 / 开关；默认值整份生成，入 git）
-    ├── .runtime/        ⚙️ 档案合并产物（profile.effective.json / .md / .env；脚本直读、agent 只读自己那节；不进 git）
     └── .cc-code_version 🔖 场域版本戳（决定 init 是否走升级迁移；只升不降）
 
 跨项目经验库（不在 .cc-code/ 里，init 建好）：
 ~/.cc-code/
-    ├── profile.json     ⚙️ 个人场域档案（跟人走、所有项目共用、不入仓库；只覆盖机器与口味类键）
     ├── lessons/         🟢 个人库（curator 写，跟人走）
     └── team/<仓库名>/   🟢 团队库（只读，curator 只负责克隆与拉取）
 ```
@@ -385,5 +382,3 @@ codex plugin add cc-code@cc-code-marketplace
 ## License
 
 MIT
-
-Copyright (c) 2026 [rongye.liu](https://rongyeliu.com)

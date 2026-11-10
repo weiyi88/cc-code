@@ -8,7 +8,7 @@ disable-model-invocation: true
 # /cc-code:plan-uiux — 风格定稿与改版编排器（两种模式，一个视觉门）
 
 > **定位：出「设计规格（数值表 + 关键页 ASCII 图）」，样板板按需才出，不是画原型、不是写项目代码。** 本命令由主控编排、`uiux` agent 执行；主控只传话，不写 `design.md`、不写 `.cc-code/design/`、不做任何设计判断。
-> **视觉门（1.26.0 起不阻塞）：** 默认不开浏览器、不渲染样板板——uiux 出 `design.md` 数值表与关键页 ASCII 图，经静态自检（spec-lint + ui-check）全过后**直接锁定**并自动接执行命令（模式一 → `agent-mvp`；模式二 → `agent-uiux`），摘要里写明「已按默认锁定、想看效果说一声、想改走模式二」。主人随时可以回「看样板板」（按需渲染一次）或「改」（走模式二）；⛔ 主控不因等主人而停。
+> **视觉门（1.25.0 起不阻塞）：** 默认不开浏览器、不渲染样板板——uiux 出 `design.md` 数值表与关键页 ASCII 图，经静态自检（spec-lint + ui-check）全过后**直接锁定**并自动接执行命令（模式一 → `agent-mvp`；模式二 → `agent-uiux`），摘要里写明「已按默认锁定、想看效果说一声、想改走模式二」。主人随时可以回「看样板板」（按需渲染一次）或「改」（走模式二）；⛔ 主控不因等主人而停。
 > **规则唯一出处**：视觉规则、规则号与锁定前自检组 = `skills/cc-code/references/ui-gates.md`；形态、默认栈、家族、三旋钮、灵感配额、原话翻译 = `skills/cc-code/references/frontend-forms.md`；`design.md` 章节结构 = `templates/design.md`（生成项目里的 `.cc-code/active/design.md`）。本命令只写编排纪律，⛔ 不复述规则内容。
 
 ## 一、定位
