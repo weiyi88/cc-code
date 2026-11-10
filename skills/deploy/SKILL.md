@@ -10,6 +10,7 @@ disable-model-invocation: true
 > **定位**：工作流最后一棒。只把 dev 一次完整实现的代码发到线上、开通云资源、上线冒烟、留现状。
 > **事实来源**：`active/project.md` 第八章 部署契约（组件 × 平台 × 密钥 × 健康检查）。命令只读契约，⛔ 不凭记忆猜平台。
 > **平台知识**：`references/<平台>.md`，契约里用到哪个平台只读哪一份。加平台 = 加一份文档，⛔ 不加命令。
+> **平台选用**：以场域档案 `delivery.deployTargets` 为准（缺省空 = 按 `project.md` 第8章契约里写到的平台）；生效值见 `.cc-code/.runtime/profile.effective.md` 的 `## deploy` 一节。档案里登记了但 references 没有对应文档的平台 → 交人补文档，⛔ 现场自造命令。
 
 | 用法 | 场景 | 判据 |
 | --- | --- | --- |

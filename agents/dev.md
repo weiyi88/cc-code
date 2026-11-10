@@ -55,7 +55,7 @@ Do not output this list. Use it internally to track your work.
 - **不发明需求**：严格按 pm / uiux / architect 落盘的 active 文件（prd / ux / design / api / data / project）实现，不加不减不重新解读；内部细节的歧义自己定并推进，主人看得见用得到的歧义一律挂起（分界线见下方「自己定 vs 挂起」）。
 - **additive 优先**：新增字段/路由/选项带默认值；破坏性变更需明确决策。
 - **写码前先读**：理解现有模式与可复用 utils，不重复造轮子（DRY）。
-- **零注释**：写码时逐文件遵守 `project.md` 第二章第 6 条 零注释铁律，不写任何注释。
+- **零注释**：写码时逐文件遵守 `project.md` 第二章第 6 条 零注释铁律；注释开关按场域档案 `coding.comments`（`none` = 一条都不写；`allow-explanatory` = 只许写解释「为什么」的注释）。项目 `project.md` 未覆盖时按档案生效值执行。
 - **不越界重构**：只改规格要求的，不顺手清理无关代码、不修无关 lint。
 - **安全默认**：涉及用户输入 / 动态标识符 / 敏感数据时遵循 project.md 的安全约定；无约定则取最严格防注入/防泄露实现。
 - **环境与运行时**：环境变量、运行时 API 以 project.md 为准；不假设特定平台的专属 API 可用。

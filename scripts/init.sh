@@ -115,6 +115,34 @@ ensure_team() {
 }
 
 # ══════════════════════════════════════════════════════════════════════════
+# 场域档案补建（1.27.0）—— 项目 .cc-code/profile.json（入 git，默认值整份生成）
+# + 个人 ~/.cc-code/profile.json（跟人走，骨架；只在机器与口味类键上覆盖项目）
+# 已存在的绝不覆盖；升级轨只补缺失文件，不动已有值。
+# ══════════════════════════════════════════════════════════════════════════
+ensure_profile() {
+  local PF="$TARGET/profile.json"
+  local HDIR="${CC_CODE_HOME:-${HOME:-}/.cc-code}"
+  local HF="$HDIR/profile.json"
+  if [ ! -f "$PF" ]; then
+    if [ -f "$TEMPLATES/profile.json" ]; then
+      cp "$TEMPLATES/profile.json" "$PF"
+      log "已建 .cc-code/profile.json（1.27.0 场域档案：默认值整份生成；入 git。个人偏好写 ~/.cc-code/profile.json）"
+    else
+      warn "找不到 templates/profile.json，跳过建项目档案（各命令按缺省值运行）"
+    fi
+  fi
+  if [ -n "${HOME:-}${CC_CODE_HOME:-}" ] && [ ! -f "$HF" ]; then
+    mkdir -p "$(dirname "$HF")"
+    printf '%s\n' '{' '  "schemaVersion": 1' '}' > "$HF"
+    log "已建 ~/.cc-code/profile.json（个人场域档案骨架：跟人走、所有项目共用、不入仓库）"
+  fi
+  if command -v node >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/profile-merge.mjs" ]; then
+    node "$SCRIPT_DIR/profile-merge.mjs" "$PROJECT_ROOT" >/dev/null 2>&1 \
+      || warn "场域档案合并失败；运行 node scripts/profile-merge.mjs 查看原因（缺失时各命令按缺省值运行）"
+  fi
+}
+
+# ══════════════════════════════════════════════════════════════════════════
 # 版本比较（1.19.0 新增，只升不降）—— 按 x.y.z 逐段按数字比，⛔ 不用字符串比
 # （字符串比会把 1.9.0 判得大于 1.18.0）。输出 newer / same / older：$1 相对 $2。
 # ══════════════════════════════════════════════════════════════════════════
@@ -975,6 +1003,7 @@ log "已生成根目录 CLAUDE.md（入口引导，纯协议不含业务状态�
 migrate_scattered
 update_gitignore
 ensure_team   # ⭐1.19.0：团队名单，执行者自动成为唯一维护者（仅新建项目才建）
+ensure_profile   # ⭐1.27.0：场域档案，默认 solo 档（只补缺失，绝不覆盖已有值）
 ensure_experience_perms   # ⭐1.10.0：curator 静默工作所需权限（经验库骨架已由 refresh_handbook 建好）
 ensure_codegraph   # ⭐0.10.0：codegraph 可选增强静默装载（任何分支都不阻塞）
 stamp_version   # ⭐新建即盖戳，否则下次 init 会误判为待升级

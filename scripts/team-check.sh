@@ -30,8 +30,20 @@ ROOT="$(pwd)"
 CC="$ROOT/.cc-code"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# 1.27.0：场域档案快照（作者码 / 分支格式可配；缺失时用原默认）
+PROFILE_ENV="$CC/.runtime/profile.env"
+CC_CODE_AUTHOR_CODE=""
+CC_CODE_BRANCH_FORMAT=""
+if [ -f "$PROFILE_ENV" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$PROFILE_ENV" 2>/dev/null || true
+  set +a
+fi
+
 author_code() {
   local mail name code
+  if [ -n "${CC_CODE_AUTHOR_CODE:-}" ]; then printf '%s' "$CC_CODE_AUTHOR_CODE"; return 0; fi
   mail="$(git config user.email 2>/dev/null || true)"
   name="$(git config user.name 2>/dev/null || true)"
   code="$(printf '%s' "${mail%%@*}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
@@ -112,7 +124,13 @@ case "$SUB" in
     ME="$(author_code)"
     SLUG="$(printf '%s' "$SLUG" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//' | cut -c1-20 | sed 's/-$//')"
     SLUG="${SLUG:-task}"
-    NEWNAME="$ME/$TYPE/$SLUG-$(date +%y%m%d)"
+    STAMP="$(date +%y%m%d)"
+    if [ -n "${CC_CODE_BRANCH_FORMAT:-}" ]; then
+      NEWNAME="$(printf '%s' "$CC_CODE_BRANCH_FORMAT" | sed "s|{author}|$ME|g; s|{type}|$TYPE|g; s|{slug}|$SLUG|g; s|{date}|$STAMP|g")"
+      [ -n "$NEWNAME" ] || NEWNAME="$ME/$TYPE/$SLUG-$STAMP"
+    else
+      NEWNAME="$ME/$TYPE/$SLUG-$STAMP"
+    fi
     if git show-ref --verify --quiet "refs/heads/$NEWNAME" || git show-ref --verify --quiet "refs/remotes/origin/$NEWNAME"; then
       NEWNAME="$NEWNAME-2"
     fi

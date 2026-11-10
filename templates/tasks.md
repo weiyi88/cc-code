@@ -2,7 +2,7 @@
 
 > **本机文件，不入 git**（1.23.0 起：只对本人本分支有意义，进度天然各人各记，避免合并冲突）。
 > **L3 实现层** · 唯一写者 = **architect**（`/cc-code:plan-mvp`、`/cc-code:plan-feature` 落盘时写；改版行由主控在 `agent-uiux` 开工前派 architect 就地补写）· 执行器（agent-mvp / agent-feature / agent-uiux）只读，⛔ 绝不自己拆、绝不现场补任务。
-> **并发上限：3**（同时开工的模块数，超出的排队；按机器与额度调整）
+> **并发上限**：读场域档案 `workflow.concurrency`（缺省 3；想只对本机生效就写个人档案 `~/.cc-code/profile.json`，项目档案入 git、对全队生效）。此处不再手写数字——调度脚本 `tasks-plan.sh` 直读档案快照，本行只作说明。
 > 并行协议（模块归属核对、Workflow 编排）见插件 `skills/cc-code/references/modules.md`，本文件只写「本项目怎么拆」。
 
 ### ⛔ 写入纪律（就地更新，细则见 `Agent.md` 第四章第 5 条）

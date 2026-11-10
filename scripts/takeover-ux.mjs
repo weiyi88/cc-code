@@ -22,13 +22,16 @@ const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
 const root = path.resolve(pos[0] || '.');
 const out = path.resolve(pos[1] || path.join(root, '.cc-code/.takeover'));
-const BUDGET = (Number(opt('budget', 150)) || 150) * 1000;
+const PROFILE_FILE = path.join(root, '.cc-code', '.runtime', 'profile.effective.json');
+const PROFILE = (() => { try { return JSON.parse(fs.readFileSync(PROFILE_FILE, 'utf8')); } catch { return {}; } })();
+const TK = (PROFILE.workflow && PROFILE.workflow.takeover) || {};
+const BUDGET = (Number(opt('budget', String(Number(TK.budgetSeconds) || 150))) || 150) * 1000;
 const T0 = Date.now();
 const left = () => BUDGET - (Date.now() - T0);
 const BREAKPOINTS = [390, 768, 1280];
-const MAX_PAGES = 30;
-const MAX_DEPTH = 2;
-const CONCURRENCY = 4;
+const MAX_PAGES = Number(TK.maxPages) || 30;
+const MAX_DEPTH = Number(TK.maxDepth) || 2;
+const CONCURRENCY = Number(TK.concurrency) || 4;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(out, f), 'utf8')); } catch { return null; } };
 

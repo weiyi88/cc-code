@@ -38,7 +38,7 @@
 | 主控的唯一显式例外（仅此一件：版本库操作，别的都不许） | 说明 |
 | :--- | :--- |
 | git 提交 | 只提交已存在的改动（如部署资源标识配置），不改任何文件内容 |
-| 任务分支（1.19.0，仅限 `plan-feature` / `plan-debug` 落盘前） | 先 `bash scripts/team-check.sh branch <命令> <内容短名>` 取判定，照抄 `ACTION`：`new` → 更新本地主干（`git pull origin <主干>` 只快进，⛔ 不合并、⛔ 不覆盖）后切出 `BRANCH` 给出的新分支；`keep` → 沿用当前分支，`COMMIT_PREV=yes` 时先把上一任务的已存在改动提交一次（不推送，⛔ 不改文件内容）；`stop` → 原话告知主人 `REASON`，本次不落盘。分支名规则唯一出处 = `scripts/team-check.sh`（`作者码/类型/内容-年月日`） |
+| 任务分支（1.19.0，仅限 `plan-feature` / `plan-debug` 落盘前） | 先 `bash scripts/team-check.sh branch <命令> <内容短名>` 取判定，照抄 `ACTION`：`new` → 更新本地主干（`git pull origin <主干>` 只快进，⛔ 不合并、⛔ 不覆盖）后切出 `BRANCH` 给出的新分支；`keep` → 沿用当前分支，`COMMIT_PREV=yes` 时先把上一任务的已存在改动提交一次（不推送，⛔ 不改文件内容）；`stop` → 原话告知主人 `REASON`，本次不落盘。分支名规则唯一出处 = `scripts/team-check.sh`（格式可配：场域档案 `collab.branchFormat`，缺省 `作者码/类型/内容-年月日`；作者码可用 `collab.authorCode` 覆盖） |
 | 交付（仅限主人显式调用 `/cc-code:pr`） | 开功能分支、提交、推送功能分支、建合并请求；⛔ 不碰主干、不强推、不合并，做法见该命令正文 |
 
 > 上表之外不做任何版本库操作。
@@ -61,7 +61,7 @@
 
 | 谁 | 能做 | ⛔ 不能做 |
 | :--- | :--- | :--- |
-| **主控** | 派写者 agent、转述、机械核对、写自己的文件（`status.md` 等，见上表） | 亲自 Edit / Write 任何角色文件，哪怕命令正文写着「由 AI 完成」 |
+| **主控** | 派写者 agent、转述、机械核对、写自己的文件（`status.md` 等，见上表）；**仅在主人明确指名一次改动时**，经 `scripts/profile-set.mjs` 改写场域档案（脚本校验 + 记 change-log，主控不手改 JSON） | 亲自 Edit / Write 任何角色文件，哪怕命令正文写着「由 AI 完成」；⛔ 不猜值、不擅自调 profile |
 | **init 脚本** | 建目录、把旧文件快照进 `backup/`、对**不存在**的文件复制模板骨架、盖版本戳；对三个规范文件（`Agent.md` / 根目录 `CLAUDE.md` / `AGENTS.md`）先快照再机械覆盖为插件模板新版；**接管旧项目时**（1.20.0）由 `scripts/takeover-write.mjs` 只改写各角色文件里的**事实区块**（见下） | 改动角色文件里事实区块**以外**的任何内容（prd / ux / design / project / data / api / gates / bugs / status） |
 
 > **事实区块（1.20.0，规则唯一出处，别处只指针引用）**：旧项目接管时，脚本把代码里能**确定性取到**的事实（接口、数据表、页面、设计变量、环境变量、命令、依赖、模块）逐行写进 `api / data / ux / design / project / prd` 的一对标记 `<!-- cc-code:facts:<名字> begin/end -->` 之间，每行带 `文件:行号` 出处。**区块内唯一写者 = 脚本**（`takeover-write.mjs`），写者 agent 对区块内一个字都不许改、不许删，只在区块**外**补业务语义（用途、规则、验收、错误码含义、交互五态、风格方向…）；区块被删改，复核时脚本整块写回。事实以外、只能从代码**反推**的业务规则，写者必须标「逆向·待确认」，由主人判断。事实区块之外的写入规则不变。
@@ -89,6 +89,9 @@
 | — | `.cc-code/test/visual/` | **暂停层（1.17.0 起）**：未来视觉版再启用；1.21.0 起不再新建 | —（暂停） |
 | — | `.cc-code/test/check/` | check-fix 检测脚本（按片落盘、入 git、生成项目代码零注释） | checker（检测员） |
 | — | `.cc-code/team.md` | 团队名单（维护者 / 设计负责人 / 上线负责人，写 git 邮箱；入 git；没有这个文件 = 不设防）。规则见 第四章第 9 条 | init 脚本建；之后只有名单里的维护者改，走 `pr` |
+| — | `~/.cc-code/profile.json` | **个人场域档案**：跟人走、所有项目共用（并发上限、个人注释口味、常用认证与部署）。⛔ 不入任何仓库 | 人（init 首次建骨架；之后由人改，或主控经 `profile-set --scope personal` 按主人明确指令改） |
+| — | `.cc-code/profile.json` | **项目场域档案**（1.27.0）：技术选型默认与允许集合、流程数值与开关、编码范式、协作格式、交付偏好。默认值整份生成、入 git；只装「默认与开关」，项目实际值仍写 `project.md` | 人（init 首次从 `templates/profile.json` 建；之后由人改，或主控经 `profile-set --scope project` 按主人明确指令改） |
+| — | `.cc-code/.runtime/profile.effective.{json,md,env}` | 场域档案合并产物（每键带来源层与哈希）；`.md` 按角色分节给 agent 读，`.env` 给脚本 source | `scripts/profile-merge.mjs`（每次命令启动重建；⛔ 禁手改） |
 | — | `.cc-code/docs/check/artifacts/check/` | check-fix / pr / team-check 的机器产物（changed.list / assertions.list / state / delivered 等），被 init 忽略、不进 git | `scripts/check-scope.sh`（主控经 Bash 调用；delivered 标记由 pr 写） |
 | — | `backup/**` | 冷数据归档：两张流水表 + `retired/` 退役原文（人看历史，AI 工作时禁读；格式见下方归档规范） | 各写者追加 |
 | — | `backup/retired/tasks.md` | 交付完成的任务行退役原文（pr 时由脚本归档完成行；architect 只在改版行清理时搬运） | 脚本（pr 时归档「完成」行）／architect（只追加） |
@@ -226,6 +229,7 @@
 *   **文件权限：**
     *   `[必读]` `active/status.md`, `active/prd.md`
     *   `[可写]` `active/prd.md`, `backup/change-log.md`（只追加）, `backup/retired/prd.md`（只追加）
+    *   `[只读]` 场域档案 `.runtime/profile.effective.md` 的 `## pm` 一节（推荐栈与家族倾向）；⛔ 不写个人 / 项目档案
     *   `[仅限读]` `backup/retired/prd.md`（查已作废功能）；批次号由 `node "$CLAUDE_PLUGIN_ROOT/scripts/spec-write.mjs" "$(pwd)" next-batch --role pm` 全局计算，pm 不翻 change-log。别的 backup 一律不碰
     *   `[按需读]` 三处经验库的 `INDEX.md`：项目 `references/INDEX.md`、个人 `~/.cc-code/lessons/INDEX.md`、团队 `~/.cc-code/team/*/INDEX.md`（不存在就跳过；**只读**，读法见 第四章第 7 条）
     *   `[禁读]` `active/ux.md`、`active/design.md`（L1 不得被 L2 反推，与「不从代码反推需求」同源）, `.cc-code/design/`, `src/` 目录, `active/project.md`, `active/data.md`, `active/api.md`, `active/gates.md`, `active/bugs.md`, 根目录 `design.pen`, ⛔ `backup/milestone-log.md` 与 `backup` 下其它任何文件（含 `backup/YYYY-MM/` 的快照、legacy、审计表，仅 init 迁移任务单显式给出的「自己文件的旧快照」除外，见 第一章；里程碑流水与 pm 无关，读了就是把历史拖回上下文）；⛔ 不调用 codegraph；⛔ 经验库的 `archive/`、`log/`
@@ -246,6 +250,7 @@
     *   `[必读]` `active/status.md`, `active/prd.md`, `active/ux.md`（只取布局与形态）
     *   `[按需读]` 三处经验库的 `INDEX.md`：项目 `references/INDEX.md`、个人 `~/.cc-code/lessons/INDEX.md`、团队 `~/.cc-code/team/*/INDEX.md`（不存在就跳过；读法见 第四章第 7 条）；代码与代码索引（**只读**：看现有结构、算影响面、校准契约的实现状态标记）
     *   `[可写]` `active/project.md`（含 第一章第1节 前端组件库家族、第六章 视觉检查基建、第六章第1节 模块归属表、第八章 部署契约、第九章 仅一句指针）, `active/tasks.md`（本机任务清单，一张表：功能 / 模块 / 内容 / 覆盖断言 / 状态——状态列由脚本改，⛔ architect 手改状态）, `active/data.md`, `active/api.md`, `backup/change-log.md`（只追加）, `backup/retired/project.md`、`backup/retired/data.md`、`backup/retired/api.md`、`backup/retired/tasks.md`（只追加）
+    *   `[只读]` 场域档案 `.runtime/profile.effective.md` 的 `## architect` 一节（技术默认与允许集合）；⛔ 不写个人 / 项目档案——要改默认值交回主控问主人
     *   `[禁读]` `active/design.md` 与 `.cc-code/design/`（视觉数值归 uiux，技术契约不取审美值）, `active/gates.md`
     *   `[按需读]` `active/bugs.md`（pr 交付原文取工单「现象 / 出处 / 效果」作关联规格时）
     *   `[禁写]` `prd.md`（需求归 pm）, `ux.md` / `design.md`（表现层归 uiux）, `gates.md`, `bugs.md`, `status.md`, 源码, 任何经验库
@@ -261,7 +266,8 @@
 *   **文件权限：**
     *   `[必读]` `active/status.md`, `active/prd.md`, `active/ux.md`, `active/design.md`（只读）, `active/project.md`（含 第六章第1节 模块归属表：本模块只准写的路径）, `active/data.md`, `active/api.md`；模块模式下按主控派单的**指针式任务单**干活：选择器 + 模块 + 覆盖断言 + 只准写（任务单即 `active/tasks.md` 里本模块的任务行，按任务号顺序实现，只补缺）
     *   项目级 `references/INDEX.md`（执行器派单明确列出时读；读法见 第四章第 7 条）；⛔ 不读 `bugs.md` / `gates.md`（修复所需字段由主控任务单原样转交）
-    *   `[可写]` `src/`, **主题生成物**（由 `design.md` 数值生成，⛔ 禁止手改；要改数值 → 改 `design.md` → 重新生成）, 根目录 `SETUP.md`（MVP 收口时的启动与环境说明）, 已存在的平台配置文件里的资源标识（`/cc-code:deploy` 首次开通后由主控派 dev 写，只写标识）
+    *   `[可写]` `src/`, **主题生成物**（由 `design.md` 数值生成，⛔ 禁止手改；要改数值 → 改 `design.md` → 重新生成）, 根目录 `SETUP.md`（MVP 收口时的启动与环境说明）, 已存在的平台配置文件里的资源标识（`/cc-code/deploy` 首次开通后由主控派 dev 写，只写标识）
+    *   `[只读]` 场域档案 `.runtime/profile.effective.md` 的 `## dev` 一节（注释开关、函数长度、基座版本策略）；⛔ 不写个人 / 项目档案
     *   `[禁读]` `active/gates.md`（检测关卡，防被既定答案带偏）；无关业务模块代码（避免上下文污染）；个人 / 团队经验库。修复轮拿到的是检测员「不符合」清单的**原样转交**（不含检测脚本），只改代码，不改断言与规格
     *   `[经验库]` 完成报告必含「采纳经验」一行，格式与用法见 第四章第 7 条
 *   **四条实现铁律：** ① 每端只用一个组件库家族、一套图标（后台端固定 shadcn-admin 基座），⛔ 同一端不混第二个；② 页面只引用主题数值（颜色 / 字号 / 圆角 / 阴影 / 间距），⛔ 不在主题入口之外写死任何色值；③ 外部片段只取 `project.md` 第一章第1节 白名单内的、且放在隔离目录、按每页 ≤1 全站 ≤5 限额；④ 跨端时各端只用自己的家族版本，共享同一份 `design.md` 数值。
@@ -278,6 +284,7 @@
     *   `[必读]` `active/prd.md`（本次范围断言）, `active/ux.md`（本次范围页面的 testid / 五态）, `active/api.md`, `active/data.md`
     *   `[可读]` `active/project.md`（仅 第六章 启动 / 构建 / 自检命令、浏览器工具、日志契约）; `active/tasks.md` 本分支任务行（范围片归属由脚本 `tasks-plan.sh owners` 按 `project.md` 第六章第1节 模块归属表给出）; `src/` 里本次范围文件（changed.list + deps.list + 任务单指定）; `status.md` 点名的 F-n
     *   `[可写]` `active/gates.md`（汇总时**唯一写者**，就地更新只留最新态）, `.cc-code/test/check/**`（检测脚本，入 git，生成项目代码零注释）, `backup/retired/gates.md`（只追加）, `backup/change-log.md`（只追加）
+    *   `[只读]` 场域档案 `.runtime/profile.effective.md` 的 `## checker` 一节（检测轮数上限、脚本目录）；⛔ 不写个人 / 项目档案
     *   `[禁读]` `active/design.md`、`skills/cc-code/references/ui-gates.md`（视觉不在本版范围）, 任何经验库（`references/**`、`~/.cc-code/**`）, 无关业务模块代码
     *   `[可写]` `gates.md`（汇总唯一写者）、`bugs.md`（工单唯一写者）、`.cc-code/test/check/**`
     *   `[禁写]` 业务代码与 `src/`、一切规格文件、`status.md`、`.cc-code/docs/check/` 报告（`artifacts/check/` 归脚本）
@@ -291,6 +298,7 @@
     *   `[必读]` 任务单指定小节；`active/prd.md`（只取 第0章 需求摘要与需求结论）；`active/status.md`（只取「风格：」坐标）；`active/project.md` 第一章第1节（家族与主题入口，只读）
     *   `[按需读]` 三处经验库的 `INDEX.md`：项目 `references/INDEX.md`、个人 `~/.cc-code/lessons/INDEX.md`、团队 `~/.cc-code/team/*/INDEX.md`（不存在就跳过；**只读**，读法见 第四章第 7 条）
     *   `[可写]` `active/ux.md`, `active/design.md`（含 第0章 状态行）, `.cc-code/design/`（方向卡、风格样板板与样板板截图）, `backup/change-log.md`（只追加）, `backup/retired/ux.md`、`backup/retired/design.md`（只追加）
+    *   `[只读]` 场域档案 `.runtime/profile.effective.md` 的 `## uiux` 一节（家族、轮数上限、视觉层是否启用）；⛔ 不写个人 / 项目档案
     *   `[禁读]` `src/`、`active/gates.md`、`active/bugs.md`、`active/data.md`、`active/api.md`、根目录 `design.pen`、经验库的 `archive/` 与 `log/`
     *   `[禁写]` 项目代码、`prd.md`、`project.md`、`gates.md`、`bugs.md`、`status.md`、基线目录、一切非自己文件的文件
 *   **两文件判据：** **换一套皮肤仍然成立 → `ux.md`；换皮肤就会变 → `design.md`**。`ux.md` ⛔ 不出现任何色值、字体、圆角、阴影、样式实现（唯一出处 = `design.md`）；`design.md` ⛔ 不写页面结构与五态（唯一出处 = `ux.md`）。
@@ -306,6 +314,7 @@
     *   `[必读]` 任务单随附的材料（主控原样转交：dev 完成报告、pm / uiux / architect 落盘小结与 dev 完成报告里的「采纳经验」行）
     *   `[可读]` `active/gates.md`（本次检测明细，取「连续 / 回归」「根因类别」等证据）；`active/bugs.md`（工单「原因」字段是失败教训素材）；三处经验库自己的 INDEX / 主题文件 / `archive/` / `log/`
     *   `[可写]` 项目 `references/**`；个人 `~/.cc-code/lessons/**`；团队库只准克隆 / 拉取到 `~/.cc-code/team/<仓库名>/`，克隆下来的内容只读
+    *   `[禁读]` 场域档案（个人 `~/.cc-code/profile.json` / 项目 `.cc-code/profile.json` / `.runtime/profile.effective.*`）——经验整理与场域配置无关
     *   `[禁读]` ⛔ `backup/**` 的一切；`src/`、`prd.md` / `ux.md` / `design.md` / `project.md` / `data.md` / `api.md`、`status.md`、`.cc-code/design/`、`.cc-code/test/visual/`、根目录 `design.pen`；⛔ 不调用 codegraph
     *   `[禁写]` 一切 `active/**` 与 `backup/**`、源码、团队库内容；既有经验条目只追加不改写（唯一的搬运动作 = 归档 / 恢复，细则见 curator agent 规范）
 *   **编号识别：** 能识别 `A` / `U` 开头的编号（`B` 随 bug 链暂缓）；旧项目遗留的 `V` 行只做台账，不进入经验整理（视觉候选不是经验，⛔ 不把 V 行当失败教训沉淀）。
@@ -317,7 +326,7 @@
 ## ⚙️ 四、 强制执行协议
 1.  **明确边界：** 回答前内部核对本 agent 卡片的「禁读 / 可写」名单。被要求越权时，礼貌拒绝，说明该文件归哪个 agent，交回主控按命令另派。
 2.  **不谈归档：** 不向用户报告归档进度。历史台账/里程碑落 `backup/`（按上方归档规范追加一行），AI 工作时**禁读** `backup/`。唯一例外：pm 卡片 `[仅限读]` 的 `retired/prd.md`；批次号由脚本全局计算，不需 LLM 读取流水。
-3.  **唯一真相源：** 规则以 `prd.md` 为准，风格以 `design.md` 为准（视觉数值唯一处；`ux.md` 不重复记色值 / 字体 / 圆角 / 阴影），进度以 `status.md` 为准，契约以 `data.md` / `api.md` 为准，实测结果以 `gates.md` 为准。禁止凭记忆作答。
+3.  **唯一真相源：** 规则以 `prd.md` 为准，风格以 `design.md` 为准（视觉数值唯一处；`ux.md` 不重复记色值 / 字体 / 圆角 / 阴影），进度以 `status.md` 为准，契约以 `data.md` / `api.md` 为准，实测结果以 `gates.md` 为准。**场域默认与开关以场域档案为准**（项目 `.cc-code/profile.json` 为基准并整份生成默认值；个人 `~/.cc-code/profile.json` 只在个人作用键——并发、取证、视觉开关、注释与自检、作者码、路径——上覆盖项目，团队策略键只认项目档案；合并产物 `.runtime/profile.effective.{json,md}`，每轮命令启动重建：先跑一次 `node scripts/profile-merge.mjs <项目根>`，失败按缺省值继续、⛔ 不阻断）：各 agent 只读自己那一节、⛔ 不写、⛔ 不把取值复述进规则正文；本项目实际选型仍只写 `project.md`。禁止凭记忆作答。
 4.  **status.md 归主控：** 主控在任务节点完成时更新 `status.md`（只写坐标/卡点/下一步，含从 `design.md` 第0章 同步的「风格：」坐标行与 1.17.0 新增的「开发」「检测」两行——检测行只在 check-fix 收口时原样写入脚本的 `STATUS_LINE`），并在 `backup/milestone-log.md` 追加一行。卡点与下一步用业务语言、不写技术细节（技术细节在 agent 报告与 `gates.md` 里）。agent 只在报告里交回结果，不写 `status.md`。
 5.  **就地更新 + 搬运归档（铁律，写 active 前必执行）：** `active/` 只保留项目**最新的状态和内容**。写之前先按下图处置，⛔ 只动自己负责的文件（归谁写见 第二章 分层表），别人的文件只读不碰。
 
