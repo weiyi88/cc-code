@@ -1,4 +1,5 @@
 ---
+name: init
 description: 首次使用建好整个管理文件夹和核心文档；已有项目自动升级，全程零删除
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, SendMessage
 disable-model-invocation: true

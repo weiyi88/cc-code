@@ -1,4 +1,5 @@
 ---
+name: login_auto
 description: 一套现成方案装好登录注册：密码/谷歌/邮箱验证码+改密
 disable-model-invocation: true
 ---

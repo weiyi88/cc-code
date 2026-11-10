@@ -90,7 +90,7 @@
 | — | `.cc-code/test/check/` | check-fix 检测脚本（按片落盘、入 git、生成项目代码零注释） | checker（检测员） |
 | — | `.cc-code/team.md` | 团队名单（维护者 / 设计负责人 / 上线负责人，写 git 邮箱；入 git；没有这个文件 = 不设防）。规则见 第四章第 9 条 | init 脚本建；之后只有名单里的维护者改，走 `pr` |
 | — | `~/.cc-code/profile.json` | **个人场域档案**：跟人走、所有项目共用（并发上限、个人注释口味、常用认证与部署）。⛔ 不入任何仓库 | 人（init 首次建骨架；之后由人改，或主控经 `profile-set --scope personal` 按主人明确指令改） |
-| — | `.cc-code/profile.json` | **项目场域档案**（1.27.1）：技术选型默认与允许集合、流程数值与开关、编码范式、协作格式、交付偏好。默认值整份生成、入 git；只装「默认与开关」，项目实际值仍写 `project.md` | 人（init 首次从 `templates/profile.json` 建；之后由人改，或主控经 `profile-set --scope project` 按主人明确指令改） |
+| — | `.cc-code/profile.json` | **项目场域档案**（1.27.2）：技术选型默认与允许集合、流程数值与开关、编码范式、协作格式、交付偏好。默认值整份生成、入 git；只装「默认与开关」，项目实际值仍写 `project.md` | 人（init 首次从 `templates/profile.json` 建；之后由人改，或主控经 `profile-set --scope project` 按主人明确指令改） |
 | — | `.cc-code/.runtime/profile.effective.{json,md,env}` | 场域档案合并产物（每键带来源层与哈希）；`.md` 按角色分节给 agent 读，`.env` 给脚本 source | `scripts/profile-merge.mjs`（每次命令启动重建；⛔ 禁手改） |
 | — | `.cc-code/docs/check/artifacts/check/` | check-fix / pr / team-check 的机器产物（changed.list / assertions.list / state / delivered 等），被 init 忽略、不进 git | `scripts/check-scope.sh`（主控经 Bash 调用；delivered 标记由 pr 写） |
 | — | `backup/**` | 冷数据归档：两张流水表 + `retired/` 退役原文（人看历史，AI 工作时禁读；格式见下方归档规范） | 各写者追加 |

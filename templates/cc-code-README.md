@@ -1,4 +1,4 @@
-# 🧭 .cc-code 使用手册（cc-code 1.27.1）
+# 🧭 .cc-code 使用手册（cc-code 1.27.2）
 
 > 本文件由 `/cc-code:init` 生成并随插件版本刷新，是**给「不熟悉 cc-code 的人」的上手说明书**。
 > 项目业务状态永远在 `active/`；本手册只讲「这套系统怎么用」。
@@ -56,8 +56,7 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 | **L4 检测** | `active/gates.md` | 本次检测明细（check-fix 的检测员写，dev 禁读；只装最近一次检测结果） |
 | **L4** | `active/bugs.md` | 错误工单（检测员唯一写者；plan-debug 登记、check-fix 收口归档，常态为空；**本机文件不入 git**，复现脚本仍入 git 永久留作回归） |
 | — | `.cc-code/design/` | 方向卡、风格样板板与截图（uiux 写，**不是项目代码**，入 git） |
-| — | `.cc-code/test/check/` | 检测脚本与复现脚本（检测员写，入 git；deploy 上线前在主干重跑全部） |
-| — | `.cc-code/test/check/` | check-fix 的检测脚本（检测员写，入 git） |
+| — | `.cc-code/test/check/` | 检测脚本与复现脚本（检测员写，入 git；check-fix 零 LLM 重跑、deploy 上线前在主干重跑全部） |
 | — | `references/` | 项目级经验库（curator 全自动整理；INDEX 索引，architect / dev 按需读）。个人库 `~/.cc-code/lessons/`、团队库 `~/.cc-code/team/` 在项目外；主题文件写法范本见插件 `templates/references-example-async-queue.md` |
 | — | `docs/check/artifacts/check/` | check-fix 的机器产物（范围 / 断言 / 工单计数 / 状态），不进 git |
 | — | `backup/` | 冷数据归档：change-log.md / milestone-log.md / `retired/` 退役原文（人看历史，AI 工作时禁读） |
@@ -132,7 +131,7 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 
 ---
 
-## 三、Skill 一览（19 个）
+## 三、Skill 一览（17 个）
 
 ### 框架核心（管流程）
 
@@ -272,9 +271,9 @@ AI：（pm 推断：网页营销页 + 工作台；默认 React + Next.js + shadc
     （pm 逐点提问：一套几张？要不要文案？……直到逻辑通顺 → uiux 补页面清单与 ASCII 原型
       → architect 同步按模块写技术契约；你只回答问题，没有批准环节）
 你：/cc-code:plan-uiux
-AI：（design.md 数值表 → 静态自检全过即锁定并自动开工；想看效果回「看样板板」）
-你：定了
-AI：锁定 design.md → 自动接 agent-mvp（先做「公共」任务：主题 + 全局框架 + 组件陈列页）
+AI：（design.md 数值表 → 静态自检全过即锁定 → 自动接 agent-mvp）
+    （想看效果回「看样板板」，想改走模式二；首次定风格不用你说「定了」）
+AI：（先做「公共」任务：主题 + 全局框架 + 组件陈列页）
     （上线 / 交付前，你再手动跑一次 /cc-code:check-fix，符合才许 pr / deploy）
 ```
 
@@ -363,7 +362,7 @@ AI：Dev 一次完整实现（缺口挂起、结尾一次交人）
 | AI 会自己乱改需求吗？ | 权限卡片禁止：dev 禁改 prd / ux / design / api；改不动就上报，由主控交你裁决 |
 | 我能直接改 `Agent.md` / `CLAUDE.md` 吗？ | 不用也不建议：它们是插件规范文件，只有 init 脚本写，升级时会整份覆盖（旧版有快照）。项目自己的约定写进 `project.md` 的「特殊约束」，由 architect 写 |
 | 旧版场域升级会丢东西吗？ | 不会。全程零删除，旧物只 cp 快照与 mv 归位，永远可回溯 |
-| **前端风格谁定？我想换风格怎么办？** | 风格由 `plan-uiux` 定，**只有你说「定了」才锁定**。想换：新项目说方向或重跑 `plan-uiux`；已上线界面走 `plan-uiux` 模式二改版 → `agent-uiux` 落地。锁定后改数值只能经 `plan-uiux` |
+| **前端风格谁定？我想换风格怎么办？** | 风格由 `plan-uiux` 定：**首次定风格静态自检全过即锁定，不等你**；已上线界面改版才需要你说「定了」。想换：新项目说方向或重跑 `plan-uiux`；已上线界面走 `plan-uiux` 模式二改版 → `agent-uiux` 落地。锁定后改数值只能经 `plan-uiux` |
 | **老项目没有 `design.md` 怎么办？** | 首次执行可走**一次性的冷启动豁免**（执行器按三条件发放，只放行存量未改页面）；建议先跑 `plan-uiux` 补锁，豁免不重复发 |
 | **页面看着不齐 / 像 AI 做的，怎么让 AI 重做？** | 用人的话说清哪里不对（太廉价 / 太花 / 太挤 / 像模板）→ `plan-uiux` 模式二按翻译表**只改主题数值**并出对照样板板 → 你说「定了」→ `agent-uiux` 落地；不逐页重画 |
 | 验收标准在哪？ | 尺子只来自规格：`prd.md` 第1.5节 断言 A1..An + `ux.md` 各页五态与 testid + `api.md` / `data.md`（编号永久稳定、永不复用；作废条目搬进 `backup/retired/`，active 里不留） |

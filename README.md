@@ -1,8 +1,8 @@
 # cc-code
 
-> Version: **1.27.1** ｜ [English](./README.en.md) ｜ 简体中文
+> 简体中文 ｜ [English](./README.en.md) ｜ 版本见 [Releases](https://github.com/weiyi88/cc-code/releases)
 
-> 1.27.1 起带**场域档案**：项目 `.cc-code/profile.json`（默认值整份生成、入 git）为基准，个人 `~/.cc-code/profile.json`（跟人走）只在机器与个人口味类键上覆盖项目；技术默认、流程数值与开关收口一处，脚本直读、agent 只读自己那一节。详见 [docs/PROFILE.md](./docs/PROFILE.md)。
+> 1.27.2 起带**场域档案**：项目 `.cc-code/profile.json`（默认值整份生成、入 git）为基准，个人 `~/.cc-code/profile.json`（跟人走）只在机器与个人口味类键上覆盖项目；技术默认、流程数值与开关收口一处，脚本直读、agent 只读自己那一节。详见 [docs/PROFILE.md](./docs/PROFILE.md)。
 
 > 极简开发工作流系统 —— 把 LLM 装进「认知沙盒」，让它成为精确、稳定、可溯源的自动化软件工业母机。
 
@@ -284,7 +284,7 @@ cc-code/
 ├── agents/           6 个 agent（pm / architect / dev / checker / uiux / curator）
 ├── scripts/          context-pack.mjs + context-routes.json（按模块 / 页码切片取规格，零 LLM）/ plan-queue.mjs（提问队列：边界优先、按模块作废、待确认清单）/ spec-write.mjs（active 机械写入：标准输入、原子写、备份滚动 3 份）/ spec-lint.mjs（规格体检）/ spec-diagrams.mjs（从 data / api 机械出 ER 图与接口文档）/ init.sh（三轨脚手架 + 散落物迁移 + 升级归档/清点/归位，零 rm）/ sync-codex.sh / verify-codex.sh / check-scope.sh（check-fix 的范围 / 断言 / 工单计数 / 指纹复用判定 REUSE·STALE·NEW / 依赖面 / 全量重跑，零 LLM）/ tasks-lint.sh + tasks-plan.sh（任务清单体检与依赖就绪调度，零 LLM）/ team-check.sh（团队协作，零 LLM；tasks.md 本机后撞号检查不含 T 号）/ takeover-*（旧项目取证全家桶）
 ├── templates/        md 骨架（L0~L4 十件（含 design.md / tasks.md）+ bugs.md + 经验库 INDEX / 主题文件骨架）
-├── docs/             ARCHITECTURE.md
+├── docs/             ARCHITECTURE.md / CONTEXT.md / PROFILE.md / agent-audit-2026-10-24.md（历史存档）
 └── hooks/            唯一的 Stop hook（经验整理保底提醒：只比时间戳，不调 AI、不联网）
 ```
 
@@ -365,7 +365,7 @@ codex plugin marketplace add weiyi88/cc-code
 codex plugin add cc-code@cc-code-marketplace
 ```
 
-⚠️ **1.17.0 起 Codex 端未同步**（check-fix / tasks / 团队协作 / debug 链重做等均只在 Claude 端生效）；已知残余差异见 `scripts/verify-codex.sh` 输出与 git 历史。
+⚠️ **Codex 端版本号已对齐 1.27.2，但功能未逐条同步**（check-fix / tasks / 团队协作 / debug 链重做等均只在 Claude 端生效）；已知残余差异见 `scripts/verify-codex.sh` 输出与 git 历史。
 
 ## 可选增强：codegraph
 
