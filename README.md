@@ -2,7 +2,9 @@
 
 > 简体中文 ｜ [English](./README.en.md) ｜ 版本见 [Releases](https://github.com/weiyi88/cc-code/releases)
 
-> 1.27.2 起带**场域档案**：项目 `.cc-code/profile.json`（默认值整份生成、入 git）为基准，个人 `~/.cc-code/profile.json`（跟人走）只在机器与个人口味类键上覆盖项目；技术默认、流程数值与开关收口一处，脚本直读、agent 只读自己那一节。详见 [docs/PROFILE.md](./docs/PROFILE.md)。
+> **1.27.3 起宪法单一源**：宪法只在插件根 `CLAUDE.md` 写一份（带 `CONSTITUTION` 标记），`scripts/inject-constitution.mjs` 在 init 时机械注入到每个生成项目的根 `CLAUDE.md`——宪法是 cc-code 系统的最高指令，同时约束插件本身与它生成的全部项目。本版同时精简模板：写入纪律表由 10 份收缩为单一指针、重复章节合并，模板总量 2622 → 2531 行。
+>
+> 1.26.0 起带**场域档案**：项目 `.cc-code/profile.json`（默认值整份生成、入 git）为基准，个人 `~/.cc-code/profile.json`（跟人走）只在机器与个人口味类键上覆盖项目；技术默认、流程数值与开关收口一处，脚本直读、agent 只读自己那一节。详见 [docs/PROFILE.md](./docs/PROFILE.md)。
 
 > 极简开发工作流系统 —— 把 LLM 装进「认知沙盒」，让它成为精确、稳定、可溯源的自动化软件工业母机。
 
@@ -105,7 +107,7 @@ cc-code 的全部使用方式 = **三对配对链路 + 一条出错支线**。�
 - **前端项目**：`init` 建好 `.cc-code/design/`；无前端时 `design.md` 只建骨架并标「不适用（无前端）」。
 - **旧版场域（版本戳更旧）**：自动走升级迁移——归档 → 清点 → 迁移 → 校验 → 归位 → 盖戳，`init.sh` 中 `rm` 出现 0 次，零删除。
 
-> 根目录 `CLAUDE.md` 是纯入口引导（会话开启协议 + 三铁律 + 文件索引），不含业务状态。Claude Code 原生自动加载它，从而被引导进 `.cc-code/` 状态机。
+> 根目录 `CLAUDE.md` 是纯入口引导（会话开启协议 + 宪法四条 + 五铁律 + 文件索引 + 唯一真相源），不含业务状态；宪法段由 `scripts/inject-constitution.mjs` 从插件根 `CLAUDE.md` 机械注入。Claude Code 原生自动加载它，从而被引导进 `.cc-code/` 状态机。
 
 ## 完整生命周期
 
@@ -150,8 +152,8 @@ LLM 写代码有三病：**写着写着忘了目标、上下文越滚越脏、�
 cc-code 的处方：**把记忆、状态、规则全部外部寄存到 `.cc-code/` 静态文件**，AI 每次会话按协议读文件定位自己，而不是靠脑容量——
 ① 记忆/逻辑/状态全外部寄存；② 责任垂直化，每角色只掌一层、禁止越权；③ active 三判据（最新 + 最完整 + 最纯净）；④ 规则单一出处，一条规则只写在「受众必经之路」上一次，⛔禁复述。
 
-**宪法原则：只对结果负责，不在乎过程**（结果是否符合需求是唯一尺子）。
-**生成项目宪法：不允许有任何形式的代码注释，人不会 codereview**（细则 = `templates/project.md` 第二章第 6 条）。
+**宪法四条**（唯一源 = 仓库根 `CLAUDE.md`，init 时机械注入每个生成项目）：
+① 能用工具、脚本，就不要使用 LLM；② 只在乎结果，不在乎过程；③ 开发者心智负担只在项目逻辑与前端原型；④ 生成项目零注释（人不会 codereview，细则 = `templates/project.md` 第二章第 6 条）。
 **基于四大铁律：上下文最小化 · 调度异步化 · 记忆外部化 · active 三判据。**
 
 设计细节与规则归属判据表见 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)。
@@ -365,7 +367,7 @@ codex plugin marketplace add weiyi88/cc-code
 codex plugin add cc-code@cc-code-marketplace
 ```
 
-⚠️ **Codex 端版本号已对齐 1.27.2，但功能未逐条同步**（check-fix / tasks / 团队协作 / debug 链重做等均只在 Claude 端生效）；已知残余差异见 `scripts/verify-codex.sh` 输出与 git 历史。
+⚠️ **Codex 端版本号已对齐 1.26.0，但功能未逐条同步**（check-fix / tasks / 团队协作 / debug 链重做等均只在 Claude 端生效）；已知残余差异见 `scripts/verify-codex.sh` 输出与 git 历史。
 
 ## 可选增强：codegraph
 

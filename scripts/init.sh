@@ -683,10 +683,24 @@ overwrite_spec() {   # $1=现有文件 $2=插件模板 $3=快照内文件名
   log "  规范文件已覆盖为插件新版：${name}（旧版快照 → backup/$(date +%Y-%m)/$(basename "$SNAP_DIR")/spec/${name}）"
 }
 
+inject_constitution() {   # $1=目标 CLAUDE.md；宪法唯一源 = 插件根 CLAUDE.md，失败即硬停
+  local dst="$1" src="$PLUGIN_ROOT/CLAUDE.md"
+  [ -f "$src" ] || { err "宪法源缺失：$src"; exit 1; }
+  [ -f "$dst" ] || return 0
+  grep -qF 'CONSTITUTION:BEGIN' "$dst" || return 0
+  if command -v node >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/inject-constitution.mjs" ]; then
+    node "$SCRIPT_DIR/inject-constitution.mjs" "$src" "$dst" \
+      || { err "宪法注入失败：$dst"; exit 1; }
+  else
+    err "宪法注入需要 node 与 scripts/inject-constitution.mjs"
+    exit 1
+  fi
+}
+
 refresh_spec_files() {
-  local agents="$PROJECT_ROOT/AGENTS.md"
-  overwrite_spec "$TARGET/active/Agent.md" "$TEMPLATES/Agent.md"  "Agent.md"
+  local agents="$PROJECT_ROOT/AGENTS.md"  overwrite_spec "$TARGET/active/Agent.md" "$TEMPLATES/Agent.md"  "Agent.md"
   overwrite_spec "$PROJECT_ROOT/CLAUDE.md" "$TEMPLATES/CLAUDE.md" "CLAUDE.md"
+  inject_constitution "$PROJECT_ROOT/CLAUDE.md"
   # AGENTS.md：软链 → 指向 CLAUDE.md 即可；cc-code 旧版实体副本 → 快照后换成软链；
   # 其它来源的 AGENTS.md 属项目自己的文件，原地不动
   if [ -L "$agents" ]; then
@@ -997,6 +1011,7 @@ if [ -f "$LEGACY_CLAUDE" ]; then
   warn "→ 主控须按 /cc-code:init 第 2A 步对该 legacy 做原文分拣，再派各文件写者落盘。"
 fi
 cp "$TEMPLATES/CLAUDE.md" "$LEGACY_CLAUDE"
+inject_constitution "$LEGACY_CLAUDE"
 log "已生成根目录 CLAUDE.md（入口引导，纯协议不含业务状态）。"
 
 # 散落物迁移 + .gitignore 联动

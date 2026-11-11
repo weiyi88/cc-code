@@ -90,7 +90,7 @@
 | — | `.cc-code/test/check/` | check-fix 检测脚本（按片落盘、入 git、生成项目代码零注释） | checker（检测员） |
 | — | `.cc-code/team.md` | 团队名单（维护者 / 设计负责人 / 上线负责人，写 git 邮箱；入 git；没有这个文件 = 不设防）。规则见 第四章第 9 条 | init 脚本建；之后只有名单里的维护者改，走 `pr` |
 | — | `~/.cc-code/profile.json` | **个人场域档案**：跟人走、所有项目共用（并发上限、个人注释口味、常用认证与部署）。⛔ 不入任何仓库 | 人（init 首次建骨架；之后由人改，或主控经 `profile-set --scope personal` 按主人明确指令改） |
-| — | `.cc-code/profile.json` | **项目场域档案**（1.27.2）：技术选型默认与允许集合、流程数值与开关、编码范式、协作格式、交付偏好。默认值整份生成、入 git；只装「默认与开关」，项目实际值仍写 `project.md` | 人（init 首次从 `templates/profile.json` 建；之后由人改，或主控经 `profile-set --scope project` 按主人明确指令改） |
+| — | `.cc-code/profile.json` | **项目场域档案**（1.26.0）：技术选型默认与允许集合、流程数值与开关、编码范式、协作格式、交付偏好。默认值整份生成、入 git；只装「默认与开关」，项目实际值仍写 `project.md` | 人（init 首次从 `templates/profile.json` 建；之后由人改，或主控经 `profile-set --scope project` 按主人明确指令改） |
 | — | `.cc-code/.runtime/profile.effective.{json,md,env}` | 场域档案合并产物（每键带来源层与哈希）；`.md` 按角色分节给 agent 读，`.env` 给脚本 source | `scripts/profile-merge.mjs`（每次命令启动重建；⛔ 禁手改） |
 | — | `.cc-code/docs/check/artifacts/check/` | check-fix / pr / team-check 的机器产物（changed.list / assertions.list / state / delivered 等），被 init 忽略、不进 git | `scripts/check-scope.sh`（主控经 Bash 调用；delivered 标记由 pr 写） |
 | — | `backup/**` | 冷数据归档：两张流水表 + `retired/` 退役原文（人看历史，AI 工作时禁读；格式见下方归档规范） | 各写者追加 |
@@ -112,46 +112,18 @@
 | :--- | :--- | :--- |
 | `backup/change-log.md` | 任何写 active 的 agent（增量 F-n 落盘时）；主控搬运 `status.md` 内容时 | F 号 ｜ 日期 ｜ 层 ｜ 文件 ｜ 模块 ｜ 改了什么 ｜ 冲突裁决 ｜ 详情 |
 | `backup/milestone-log.md` | 主控（任务节点完成时） | 日期 ｜ 模块 ｜ 里程碑 ｜ 关联（检测收口记 `检测＝符合 · <范围>`，bug 修复关联填期望出处断言号或 B-n） |
-| `backup/retired/<源文件名>.md` | 从 active 搬出过期内容的那个写者（即该源文件的写者；`status.md` 的搬运由主控做） | 不是表：**原文整段照搬**（见下方「退役搬运规范」） |
+| `backup/retired/<源文件名>.md` | 从 active 搬出过期内容的那个写者（即该源文件的写者；`status.md` 的搬运由主控做） | 不是表：**原文整段照搬**（搬运流程见 第四章第 5 条） |
 
 > **tasks.md 完成行的归档例外：** `tasks.md` 的「完成」行在 pr 时由脚本（`tasks-plan.sh`）搬进 `backup/retired/tasks.md`，不走写者手工搬运；architect 只在改版行清理时手搬。归档后 `tasks.md` 里永远只剩当前分支的任务。
 
 ### 退役搬运规范（active 不删内容，只搬走）
 
-> `backup/` 不怕大。active 里一行都不许留历史，但**内容一个字都不许丢**。
-
-```
-  active 里某段内容过期了（做完 / 修好 / 作废 / 旧轮次）
-            │
-            ▼
-  原文整段 append 到 backup/retired/<源文件名>.md
-  （带一行搬运头：日期 ｜ 来源小节 ｜ 为什么退役）
-            │
-            ▼
-  active 里移除这几行    ⛔ 不是 rm，是「搬走后原位不留」
-            │
-            ▼
-  backup/change-log.md 追加 1 行（详情列写 retired/<源文件名>.md）
-```
-
-| 规矩 | 说明 |
-| :--- | :--- |
-| **一源一档** | `prd.md` 的退役内容只进 `retired/prd.md`，不混档 |
-| **只追加** | retired 文件只在末尾加，⛔ 不改写、⛔ 不删除、⛔ 不压缩摘要 |
-| **原文照搬** | 连编号带原文一起搬（`A12`、`U2.1.e`、`B-3` 原样），搬完才算可追溯 |
-| **AI 工作时禁读** | 与 backup 其余部分同规矩：只写不读，读了就是把历史拖回上下文 |
+> 规则与流程图唯一出处 = 第四章第 5 条。本节只留两条硬约束：**一源一档**（`prd.md` 的退役内容只进 `retired/prd.md`，不混档）；**原文照搬**（连编号带原文一起搬，`A12`、`U2.1.e`、`B-3` 原样；retired 只追加，⛔ 不改写、不删除、不压缩）。
 
 ```
 示例（change-log.md）：
 | F 号 | 日期 | 层 | 文件 | 模块 | 改了什么 | 冲突裁决 | 详情 |
-| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | F-3 | 2026-09-03 | L1 | prd.md | 登录 | 新增会话过期规则 A12 | 共存 | — |
-
-示例（milestone-log.md）：
-| 日期 | 模块 | 里程碑 | 关联 |
-| :-- | :-- | :-- | :-- |
-| 2026-09-03 | 登录 | check-fix 符合（含 1 轮修复） | F-3 |
-| 2026-09-04 | 登录 | 检测＝符合（含 B-3 重复提交修复） | A12.4 |
 ```
 
 ### 信息流铁律（单向，违反即系统失效）
@@ -383,7 +355,7 @@
 | 项 | 规则 |
 | :--- | :--- |
 | **谁整理** | curator 是所有经验库的唯一写者；主控只派单、原样转交报告，不写经验库 |
-| **何时派** | agent-mvp / agent-feature / agent-uiux / just-do-it（有 `.cc-code` 时）/ check-fix（收口时）每次结算都由主控后台派一次；plan-mvp / plan-feature / plan-debug 里 architect / pm / uiux 落盘完成后，主控再后台派一次，只转交落盘小结里的采纳经验行供记账。**执行器清单与插件 Stop hook 的清单是同一处事实，改一处必须改另一处**（hook 见 `hooks/curator-reminder.sh`） |**执行器清单与插件 Stop hook 的清单是同一处事实，改一处必须改另一处**（hook 见 `hooks/curator-reminder.sh`） |
+| **何时派** | agent-mvp / agent-feature / agent-uiux / just-do-it（有 `.cc-code` 时）/ check-fix（收口时）每次结算都由主控后台派一次；plan-mvp / plan-feature / plan-debug 里 architect / pm / uiux 落盘完成后，主控再后台派一次，只转交落盘小结里的采纳经验行供记账。**执行器清单与插件 Stop hook 的清单是同一处事实，改一处必须改另一处**（hook 见 `hooks/curator-reminder.sh`） |
 | **保底** | 插件的 Stop hook 只比时间戳（验收记录修改时间 vs curator 开工时间戳），不调 AI、不联网；漏派时以非错误的提示提醒主控补派，**同一次改动最多提醒一次**；只管执行器结算；plan-debug 自身收尾（工单落盘）不算结算——它的 check-fix 调起会结算，deploy 引起的记录变化不算结算，一律忽略；已处于 hook 续跑中则不再提醒（防循环） |
 | **谁读、何时读** | pm / uiux / architect：plan-mvp / plan-feature 首次派出时读项目 / 个人 / 团队三处 INDEX（architect 另在 plan-debug 因契约错路由派它时读；不存在跳过；按项目类型与本次涉及的模块对「何时读」列，命中主题才开主题文件，休眠条目可跳过），其余时候不读；三者对经验库**只读**；dev：执行器派单明确列出项目 `references/INDEX.md`，并读 `project.md`（含 architect 转写的跨项目经验）；checker 不读任何经验库 |
 | **经验的用法** | 规划侧：经验是第 10 条「规划完整」第 ② 步的输入——命中的约束必须在本角色对应小节落成结论，与主人需求冲突时才问主人。pm / uiux 采纳的经验直接体现为 `prd` / `ux` 对应小节的结论（来源只记在采纳经验行，不进 active）；个人 / 团队级技术经验由 architect 在方案落盘时转写成本项目约束，写进 `project.md` 第五章 特殊约束（一行一条，注明来源级别与条目标题）；项目级经验直接用于设计 / 实现。经验只当自检问题，不当验收尺子。dev 的「禁止套用其他项目的既定习惯」与此不冲突：项目级经验属于本项目约定，跨项目经验只经 architect 写进 `project.md` 第五章才进入 |

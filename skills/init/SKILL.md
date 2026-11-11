@@ -244,7 +244,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/init.sh" --codex
 | 业务规则、功能逻辑、模块职责、边界约束 | `active/prd.md` | pm | 按模块填入「核心规则 / 边界与异常」 |
 | 验收标准、测试要求 | `active/prd.md` 的 第1.5节 | pm | 填为**编号稳定**的验收断言（A1..An）；`gates.md` 只装实测结果，不装标准 |
 | 技术栈、框架、语言、目录结构、编码原则（KISS/SOLID 等） | `active/project.md` | architect | 填入「技术栈概览 / 目录规约 / 特殊约束」 |
-| 数据模型 interface、字段规则、DB 列对齐 | `active/data.md` | architect | 填入「Interface / 字段规则矩阵 / 原型↔真实切换 / DB 列对齐」 |
+| 数据模型 interface、字段规则、DB 列对齐 | `active/data.md` | architect | 填入「Interface / 字段规则矩阵 / DB 列对齐」 |
 | API 路由、请求响应格式、错误码 | `active/api.md` | architect | 按模块填入接口契约 + 状态标记 |
 | 当前进度、待办、卡点、正在做的模块 | `active/status.md` | 主控 | 填入「当前坐标 / 下一步目标」 |
 | 历史变更、版本记录、里程碑 | `backup/milestone-log.md` | 主控 | 按 `Agent.md` 归档规范逐条追加流水行；全文已在 `CLAUDE.md.legacy` 快照留档；⛔ 不落 `active/status.md` |
