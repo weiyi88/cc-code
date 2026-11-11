@@ -88,7 +88,7 @@ Do not output this list. Use it internally to track your work.
 
 ### Step 3: Test（条件化，默认整节不执行）
 
-**不写测试、不跑任何自检。** 修复是否修好由检测员的检测脚本（复现脚本转绿）判定，不由你自证；验证缺失（`project.md` 没有测试基建契约）写进报告「挂起」段（补契约归 architect），任务照常完成。
+**不写测试、不跑任何自检。** 修复是否修好由检测员的检测脚本（工单锚定的断言脚本转绿）判定，不由你自证；验证缺失（`project.md` 没有测试基建契约）写进报告「挂起」段（补契约归 architect），任务照常完成。
 
 ### Step 4: Verify & Report（条件化，默认不跑任何检查）
 

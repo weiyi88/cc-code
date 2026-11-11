@@ -16,6 +16,8 @@
 #       无该选择器任务 → PLAN=none … exit 2；体检不过（与本选择器相关）→ PLAN=invalid + ERROR 行 exit 1
 #   bash tasks-plan.sh owners <changed.list> [--file <tasks.md>]
 #       改读 project.md 模块归属表按最长前缀归属（不再用它管模块；断言展示取 tasks.md 各模块覆盖断言）：
+#       入参两用：changed.list 行「状态<TAB>路径」(A/M/D/S)，或纯文件清单每行一个路径（无制表符即视作 M）——
+#       plan-debug 诊断阶段用后者（影响面文件清单），check-fix 用前者（本次 git 改动）。
 #         SHARD <模块码> | ASSERT <断言,…|-> | FILES <f1,f2>
 #         UNOWNED <文件>              不属于任何模块
 #         ESCALATE <模块码,…>         改到「公共」路径 → 升级为全部依赖公共的模块（即除公共外的全部模块）
@@ -207,8 +209,8 @@ case "$SUB" in
 
   owners)
     CL="$ARG1"
-    [ -n "$CL" ] || { echo "用法: tasks-plan.sh owners <changed.list> [--file <tasks.md>]"; exit 3; }
-    [ -f "$CL" ] || { echo "ERROR 找不到 changed.list：$CL"; exit 3; }
+    [ -n "$CL" ] || { echo "用法: tasks-plan.sh owners <文件清单|changed.list> [--file <tasks.md>]"; exit 3; }
+    [ -f "$CL" ] || { echo "ERROR 找不到清单：$CL"; exit 3; }
     awk -v FILE="$FILE" -v PROJ="$PROJECT" -v CL="$CL" '
     '"$PARSE"'
     BEGIN {
@@ -217,6 +219,7 @@ case "$SUB" in
       nu = 0; nsh = 0; esc = 0
       while ((getline line < CL) > 0) {
         n = split(line, f, "\t"); st = f[1]; path = f[2]
+        if (n < 2) { st = "M"; path = line }
         if (st == "S" || path == "" || path ~ /^\.cc-code\//) continue
         bestlen = -1; bestcode = ""
         for (i = 1; i <= nown; i++) {

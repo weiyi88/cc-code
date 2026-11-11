@@ -7,10 +7,11 @@ disable-model-invocation: true
 
 # /cc-code:check-fix — 交付前闸门（一次跑完：圈范围 → 顺编号 → 检测 → 当场修 → 收口）
 
-> **定位**：出口侧命令，和 `pr` / `deploy` 同组，排在它们前面。**只比对本次改动是否符合需求**，有问题当场修（最多 3 轮，修不动先诊断再修），符合才许交付。人手动触发；**也被 `/cc-code:plan-debug` 在第 ⑧ 步自动调起**（修错误工单）——两种触发走同一条流程。
+> **定位**：出口侧命令，和 `pr` / `deploy` 同组，排在它们前面。**只比对本次改动是否符合需求**，有问题当场修（最多 3 轮，修不动先诊断再修），符合才许交付。人手动触发；**也被 `/cc-code:plan-debug` 在第 ④ 步自动调起**（修错误工单）——两种触发走同一条流程。
 > **轮数上限**：以上下文里的场域生效值 `workflow.rounds.checkfix` 为准（缺省 3）；下文出现的「3 轮」都是这个缺省值的写法。
 > **一次跑完**：修复、诊断、重跑都在同一次调用里完成，主人不需要跑第二次。收口只有两种结果：符合（可 pr）或交人（附现成的续跑命令）。
-> **合格标准（只有四个机器判定）**：① 能跑起来（第六章 构建成功 + 应用启动）② 本次断言的检测脚本全过 ③ 错误工单复现脚本全过 ④ 已落盘检测脚本重跑全过。四个全过 = 合格收口；有不过进修复回环（≤3 轮）；3 轮仍不过、或需求本身矛盾 / 缺口，才交人——这是交人的唯二情形。
+> **合格标准（只有四个机器判定）**：① 能跑起来（第六章 构建成功 + 应用启动）② 本次断言的检测脚本全过 ③ 错误工单锚定的断言脚本全过 ④ 已落盘检测脚本重跑全过。四个全过 = 合格收口；有不过进修复回环（≤3 轮）；3 轮仍不过、或需求本身矛盾 / 缺口，才交人——这是交人的唯二情形。
+> **开工报预算**：进入 ① 前给主人一行「本次预计检测 + 修复时长」；运行中不再提问，收尾一次交人。
 > **一个要点：能用脚本、工具完成的，就不用 agent**——范围、断言 diff、工单计数、编号、依赖面、起应用、构建、检测脚本重跑，全是脚本或 Bash 命令；agent 只做脚本做不了的（读规格、把断言翻成脚本、诊断、改代码）。
 > **主控是编排者，不扮演任何角色**：派哪个 agent 就是哪个角色，权限唯一出处 = `active/Agent.md` 第三章；主控只写 `status.md` 的「开发」「检测」两行与里程碑，经 Bash 调脚本，⛔ 不读 `src/`、⛔ 不替检测员判断。
 > **运行中零提问**：规格矛盾 / 缺口的条目挂起，其余照跑，结尾一次交人（唯一出处 = `../cc-code/references/handoff.md` 第九章）。
@@ -19,7 +20,7 @@ disable-model-invocation: true
 | 用法 | 场景 |
 | --- | --- |
 | `/cc-code:check-fix` | 开发完成后、`pr` 之前跑一次；改动后状态自动「过期」，再跑即可 |
-| 自动调起 | plan-debug 第 ⑧ 步；有「待修复」工单时即使代码没改也开跑 |
+| 自动调起 | plan-debug 第 ④ 步；有「待修复」工单时即使代码没改也开跑 |
 
 ## 两个状态（分开记，不采信 dev 的完成声明）
 
@@ -36,7 +37,7 @@ disable-model-invocation: true
 | :-- | :-- | :-- | :-- |
 | ① | 本次改动文件 | `check-scope.sh scope` | 当前工作区（含未提交）vs **远端主干**已交付版本；无远端回退本机基线。各分支各测各的 |
 | ② | 新需求检测点 | `check-scope.sh assertions` | 本次规格改动里新增 / 改写的断言号 |
-| ③ | 错误检测点 | `check-scope.sh bugs` | `active/bugs.md` 里「待修复」工单（B-n）：复现脚本（落 `.cc-code/test/check/<模块码>/bug-*/`）必须转绿 |
+| ③ | 错误检测点 | `check-scope.sh bugs` | `active/bugs.md` 里「待修复」工单（B-n）：工单「断言锚点」指向的断言脚本必须转绿 |
 | ④ | 回归检测点 | `tasks-plan.sh owners` | 改动文件按 `project.md`「模块归属」表归属 → 模块覆盖断言（改到公共路径 → ESCALATE → 全部模块断言） |
 | ⑤ | 稳定性材料 | `check-scope.sh deps` | 依赖改动文件的文件（2 层）：不扩断言，只作检测员读材料 |
 
@@ -46,7 +47,7 @@ disable-model-invocation: true
 | :--- | :--- | :--- |
 | 1 | 项目根有 `.cc-code/` | 提示先 `/cc-code:init` |
 | 2 | `dev`、`checker` agent 可用 | 拒跑 |
-| 3 | `status.md`「开发」行不是「进行中」**且**没有「待修复」工单（有工单即放行——plan-debug 自动调起的形态） | 拒跑，指路对应 `agent-*` |
+| 3 | `status.md`「开发」行不是「进行中」**或**有「待修复」工单（任一满足即放行——后者是 plan-debug 自动调起的形态） | 拒跑，指路对应 `agent-*` |
 | 4 | 本次范围含运行类断言或工单时，`project.md` 第六章 有「启动命令」 | 拒跑，一句话说清缺什么，下一步 `/cc-code:plan-feature`（补 第六章 归 architect） |
 | 5 | 本次范围含前端项时，可用浏览器工具恰好一套（规则 `../cc-code/references/modules.md` 第九章，主控只检查唯一性，⛔ 不代开代关） | 拒跑 |
 | 6 | codegraph 索引静默体检：`codegraph status --json`，`pendingChanges` 非 0 → 静默 `codegraph sync`；`initialized:false` → 报一行，⛔ 不自动重建；CLI 未装静默跳过 | 不拒跑；依赖面降级为只测改动文件本身 |
@@ -67,7 +68,7 @@ disable-model-invocation: true
   ④ 硬证据（主控 Bash）     起应用 + 第六章 构建命令；构建失败即「不符合（构建失败）」；
                             第六章 类型 / 静态检查命令不参与判定（跑不跑都不拦交付）
   ⑤ 检测员并发（每模块一个，全新上下文）
-        范围 = ①改动文件 ②新断言 ③工单复现脚本 ④模块断言；只写 STALE / NEW 的断言脚本，落 .cc-code/test/check/<模块码>/，写完 covers-write 登记
+        范围 = ①改动文件 ②新断言 ③工单断言脚本 ④模块断言；只写 STALE / NEW 的断言脚本，落 .cc-code/test/check/<模块码>/，写完 covers-write 登记
         → 脚本跑 → 结论只认脚本结果；只判断言原文写了的（⛔ 加码：措辞 / 顺序 / 断言没写的一律不测）
   ⑥ 汇总（一个检测员）     各模块报告 → 就地更新 gates.md
   ⑦ 判定 ─┬─ 无「不符合」「挂起」 ─► check-scope.sh pass → 收口
@@ -98,13 +99,13 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" deps
 | `BASELINE=exists` / `none` | 无远端：回退本机基线（上次「符合」）；`none` = 首次，范围是全部 |
 | `ASSERTIONS=n` + `assertions.list` | 本次规格改动新增 / 改写的断言号（新需求检测点） |
 | `covers` 每断言一行 `REUSE` / `STALE` / `NEW` | REUSE = 脚本在且断言原文没变 → 直接复用，不重写；STALE = 断言改了 → 检测员重写该脚本；NEW = 没有 → 检测员新写。检测员只处理 STALE 与 NEW（指纹由脚本计算与核对，⛔ 不手算） |
-| `BUGS_PENDING=n` | 待修复工单数；>0 → 即使 CHANGED_CODE=0 也开跑，每条工单的复现脚本必须转绿 |
+| `BUGS_PENDING=n` | 待修复工单数；>0 → 即使 CHANGED_CODE=0 也开跑，每条工单锚定的断言脚本必须转绿 |
 | `FINGERPRINT` | 当前指纹 |
 | `LIST` | `changed.list`（A 新增 / M 修改 / D 删除 / S 规格变了）与 `deps.list`，在 `.cc-code/docs/check/artifacts/check/` |
 
 | 情形 | 范围 |
 | :--- | :--- |
-| `BUGS_PENDING>0` 且代码无改动 | 只测工单复现脚本 + 工单「范围」字段点名的断言（小而快，紧急修复靠这个） |
+| `BUGS_PENDING>0` 且代码无改动 | 只测工单锚定的断言脚本（小而快，紧急修复靠这个） |
 | `BASELINE=none`（首次，MVP） | 已开发模块各测一次（每模块一个检测员） |
 | 有改动，且 `status.md` 点名了 F-n | F-n 的模块 + 脚本归属出的模块 |
 | 只有规格变（`CHANGED_CODE=0`）且无工单、有新断言 | 测新断言本身；无新断言 → 报「规格有改动但没有对应的开发范围」，下一步 `/cc-code:plan-feature`，结束 |
@@ -134,10 +135,10 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" deps
 
 | 项 | 内容 |
 | :--- | :--- |
-| 读 | 本模块断言号（原文自己去 `prd.md` / `ux.md` / `api.md` / `data.md` 读）；`changed.list` 里本模块的文件；`deps.list`；`assertions.list` 中落在本模块的断言（连同 ①′ 的 covers 判定：REUSE / STALE / NEW）；工单（B-n）的「出处」「复现脚本」「范围」；④ 的硬证据；`project.md` 第六章 的启动命令 / 浏览器工具 / 日志契约；最小必测集 `$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/assertions.md`（命中类别才读） |
-| 做 | 先按 ①′ 的 covers 分工：REUSE 项直接复用已有脚本（不重写），只把 STALE / NEW 的断言翻成可执行脚本，落 `.cc-code/test/check/<模块码>/`（模块码 = prd 模块清单第一列），模块目录一个入口 `run.sh`（退出码 0 = 全过；非 0 时每行打印一个失败的断言号和一句原因），修复轮零 LLM 重跑它；每写 / 改一个脚本就跑 `check-scope.sh covers-write <模块码> <断言号> <脚本路径>` 登记（指纹由脚本计算与核对，⛔ 不手算）；工单的复现脚本已落本模块目录 `test/check/<模块码>/bug-*/`，纳入本模块 run.sh 一起跑，**必须转绿**；接口真请求；前端用浏览器真点击，核对 `ux.md` 的 testid 与五态；结论只认脚本结果，只判断言原文写了的内容（⛔ 加码、⛔ 代码印象出判词），读代码只用来定位入口与依赖面 |
+| 读 | 本模块断言号（原文自己去 `prd.md` / `ux.md` / `api.md` / `data.md` 读）；`changed.list` 里本模块的文件；`deps.list`；`assertions.list` 中落在本模块的断言（连同 ①′ 的 covers 判定：REUSE / STALE / NEW）；工单（B-n）的「逻辑点」「断言锚点」；④ 的硬证据；`project.md` 第六章 的启动命令 / 浏览器工具 / 日志契约；最小必测集 `$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/assertions.md`（命中类别才读） |
+| 做 | 先按 ①′ 的 covers 分工：REUSE 项直接复用已有脚本（不重写），只把 STALE / NEW 的断言翻成可执行脚本，落 `.cc-code/test/check/<模块码>/`（模块码 = prd 模块清单第一列），模块目录一个入口 `run.sh`（退出码 0 = 全过；非 0 时每行打印一个失败的断言号和一句原因），修复轮零 LLM 重跑它；每写 / 改一个脚本就跑 `check-scope.sh covers-write <模块码> <断言号> <脚本路径>` 登记（指纹由脚本计算与核对，⛔ 不手算）；工单「断言锚点」指向的断言脚本（复用或新写，落本模块目录并登记 `covers.list`）纳入本模块 run.sh 一起跑，**必须转绿**；接口真请求；前端用浏览器真点击，核对 `ux.md` 的 testid 与五态；结论只认脚本结果，只判断言原文写了的内容（⛔ 加码、⛔ 代码印象出判词），读代码只用来定位入口与依赖面 |
 | 三个维度 | 需求正确性（是否满足断言）／实现一致性（入参出参是否与 `api.md`、`data.md` 一致）／系统稳定性（依赖面是否被改坏） |
-| 输出 | 每条断言：断言号 + 判定（通过 / 不符合〔没做·做一半·做反〕/ 挂起 / 未验证）+ 证据 + 业务语言复现步骤 + 涉及文件 + 脚本位置 |
+| 输出 | 每条断言：断言号 + 判定（通过 / 不符合〔没做·做一半·做反〕/ 挂起 / 未验证）+ 证据 + 业务语言触发步骤 + 涉及文件 + 脚本位置 |
 | 汇总（⑥） | 一个检测员把各模块报告汇总，就地更新 `gates.md`（只留最新态）；浏览器实例由它在最后关闭（规则 `modules.md` 第九章） |
 
 判定口径：
@@ -165,7 +166,7 @@ Workflow 的 `args`：
 | `mode` | `detect`（⑤⑥）／`recheck`（⑧ 复判失败模块 + 汇总）／`reduce`（⑧ 全过后只更新 `gates.md`）／`fix`（⑧ 修复） |
 | `projectRoot` | 生成项目的 `.cc-code` 路径 |
 | `changedList` / `depsList` / `assertionsList` | ① 产出的清单路径 |
-| `bugs` | 待修复工单数组：`{ id, source, script, scope }`（工单字段原文） |
+| `bugs` | 待修复工单数组：`{ id, point, anchor, plan }`（工单字段原文：「逻辑点」「断言锚点」「方案」） |
 | `shards` | 模块数组（分模块 = `tasks-plan.sh owners` 按 `project.md` 模块归属表归出；改到公共路径 → ESCALATE = 全部模块断言）：`{ name, slug, assertions[], files[], failures[]（fix / recheck 用）, plan[]（第 2 轮起：诊断出的原因与方案） }` |
 | `evidence` | ④ 硬证据摘要（含失败的构建 / 类型命令输出要点） |
 | `concurrency` | 并发上限，读 `tasks.md` 头部，缺省 3 |
@@ -190,7 +191,7 @@ Workflow 的 `args`：
  3 轮用完仍不过 → 收口为「不符合」
 ```
 
-> 回环成本靠脚本压住：检测脚本落盘留用，重跑不调 LLM；诊断只在「失败集合不变」时才派（避免每轮空转）；工单的复现脚本任何一轮都必须转绿，转不了即该轮失败。
+> 回环成本靠脚本压住：检测脚本落盘留用，重跑不调 LLM；诊断只在「失败集合不变」时才派（避免每轮空转）；工单锚定的断言脚本任何一轮都必须转绿，转不了即该轮失败。
 
 ## 收口
 

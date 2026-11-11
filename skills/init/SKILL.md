@@ -120,7 +120,7 @@ CLAUDE.md 处理（init.sh 自动完成，机械活）：
 | 目录 | 写者 | 入库 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `.cc-code/design/` | uiux | ✅ 必须入 git | 方向卡、风格样板板与样板板截图（不是项目代码） |
-| `.cc-code/test/check/` | 检测员独占 | ✅ 必须入 git | 检测脚本与复现脚本（修复轮零 LLM 重跑、deploy 主干重跑的数据基础） |
+| `.cc-code/test/check/` | 检测员独占 | ✅ 必须入 git | 检测脚本与断言脚本（修复轮零 LLM 重跑、deploy 主干重跑的数据基础） |
 
 - 升级轨做一次**机械前端探测**（`package.json` 前端依赖，或源码里的页面组件文件）：无前端 → `design.md` 只建骨架并把状态标成「不适用（无前端）」，**不派 uiux**；有前端 → 建空骨架，交给 uiux 按审计迁移。
 - 忽略口径：只忽略临时产物（`docs/check/artifacts/`、`coverage/`、`test-results/`）；⛔ 不许全局忽略截图，设计目录与基线必须入库。
