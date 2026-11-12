@@ -4,6 +4,9 @@
  *
  * 用法:
  *   node profile-merge.mjs <project_root> [--get <键>] [--print]
+ *   node profile-merge.mjs <project_root> --ensure
+ *     --ensure：快照缺失或任一来源（项目 / 个人 / 插件模板 profile.json）比
+ *     .runtime/profile.env 新才重建；否则打印 PROFILE=noop 直接退出（快照不动）。
  *
  * 两层:
  *   项目 .cc-code/profile.json 为基准（init 整份生成默认值）
@@ -17,8 +20,10 @@
  *   profile.env             给 bash 脚本 source
  *
  * 输出（stdout 每行一个事实）:
- *   PROFILE=ok hash=<8位> layers=<n>
- *   PROFILE=template-only hash=<8位> layers=<n>   （项目还没建 profile.json）
+ *   PROFILE=ok hash=<8位> layers=<n> personal=<个人档案层>
+ *   PROFILE=template-only hash=<8位> layers=<n> personal=…   （项目还没建 profile.json）
+ *   PROFILE=noop personal=…                                  （--ensure：快照已最新，未写文件）
+ *   PROFILE=fail <原因>                                      （exit 1，不写半成品）
  *   源文件缺失走 stderr，不污染 stdout。
  */
 import fs from 'node:fs';
@@ -82,6 +87,11 @@ export function resolveProject(projectRoot) {
     personal: path.join(personalDir, 'profile.json'),
     personalDir
   };
+}
+
+/** 输出里标注个人档案位置：默认 `~/.cc-code`；被 CC_CODE_HOME 改写时给真实目录。 */
+function personalLabel(personalDir) {
+  return personalDir === path.join(os.homedir(), '.cc-code') ? '~/.cc-code' : personalDir;
 }
 
 /** 个人档案允许覆盖的前缀（机器相关 / 个人口味）；其余键只认项目档案。 */
@@ -261,27 +271,76 @@ export function renderEnv(merged, meta) {
   return rows.map(([k, v]) => `${k}=${shq(v)}`).join('\n') + '\n';
 }
 
-function atomicWrite(file, content) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
-  fs.writeFileSync(tmp, content);
-  fs.renameSync(tmp, file);
+/** 合并产物：先在内存里全部渲染完，再逐件落盘（env 最后，缺任一来源都不会只写一半）。 */
+export function renderAll(projectRoot) {
+  const { merged, meta, paths } = mergeProfile(projectRoot);
+  return {
+    merged,
+    meta,
+    files: [
+      [path.join(paths.runtime, 'profile.effective.json'), JSON.stringify({ ...merged, _meta: meta }, null, 2) + '\n'],
+      [path.join(paths.runtime, 'profile.effective.md'), renderMarkdown(merged, meta)],
+      [path.join(paths.runtime, 'profile.env'), renderEnv(merged, meta)]
+    ]
+  };
 }
 
-/** 合并并落盘产物。返回 { merged, meta }。 */
 export function writeEffective(projectRoot) {
-  const { merged, meta, paths } = mergeProfile(projectRoot);
-  atomicWrite(path.join(paths.runtime, 'profile.effective.json'), JSON.stringify({ ...merged, _meta: meta }, null, 2) + '\n');
-  atomicWrite(path.join(paths.runtime, 'profile.effective.md'), renderMarkdown(merged, meta));
-  atomicWrite(path.join(paths.runtime, 'profile.env'), renderEnv(merged, meta));
+  const { merged, meta, files } = renderAll(projectRoot);
+  const staged = [];
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const [file, content] = files[i];
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const tmp = `${file}.tmp-${process.pid}-${Date.now()}-${i}`;
+      fs.writeFileSync(tmp, content);
+      staged.push([tmp, file]);
+    }
+    for (const [tmp, file] of staged) fs.renameSync(tmp, file);
+  } finally {
+    for (const [tmp] of staged) { try { fs.unlinkSync(tmp); } catch { /* 已 rename 或已删 */ } }
+  }
   return { merged, meta };
+}
+
+/** 快照是否该重建：按内容比对（忽略生成时间这一唯一易变字段），同一秒内连续修改也判得出。 */
+export function needsRebuild(projectRoot) {
+  const { files } = renderAll(projectRoot);
+  const canonical = (text, isJson) => {
+    if (!isJson) return text;
+    const obj = JSON.parse(text);
+    if (obj && obj._meta) delete obj._meta.generatedAt;
+    return JSON.stringify(obj);
+  };
+  return !files.every(([file, content]) => {
+    try {
+      const isJson = file.endsWith('profile.effective.json');
+      return canonical(fs.readFileSync(file, 'utf8'), isJson) === canonical(content, isJson);
+    } catch { return false; }
+  });
+}
+
+function emit(line) {
+  process.stdout.write(line + '\n');
 }
 
 function main() {
   const argv = process.argv.slice(2);
   const projectRoot = path.resolve(argv[0] || '.');
+  const ensure = argv.includes('--ensure');
   const getKey = (() => { const i = argv.indexOf('--get'); return i >= 0 ? argv[i + 1] : undefined; })();
   try {
+    if (ensure) {
+      const label = `personal=${personalLabel(resolveProject(projectRoot).personalDir)}`;
+      if (!needsRebuild(projectRoot)) {
+        emit(`PROFILE=noop ${label}`);
+        return;
+      }
+      const { meta } = writeEffective(projectRoot);
+      const state = meta.templateUsed ? 'template-only' : 'ok';
+      emit(`PROFILE=${state} hash=${meta.hash} layers=${meta.layers.length} ${label}`);
+      return;
+    }
     if (getKey) {
       const { merged } = writeEffective(projectRoot);
       const v = getPath(merged, getKey);
@@ -295,9 +354,11 @@ function main() {
     }
     const { meta } = writeEffective(projectRoot);
     const state = meta.templateUsed ? 'template-only' : 'ok';
-    process.stdout.write(`PROFILE=${state} hash=${meta.hash} layers=${meta.layers.length}\n`);
+    emit(`PROFILE=${state} hash=${meta.hash} layers=${meta.layers.length} personal=${personalLabel(resolveProject(projectRoot).personalDir)}`);
   } catch (e) {
-    process.stderr.write(`PROFILE=fail ${e.message}\n`);
+    const line = `PROFILE=fail ${e.message}`;
+    process.stdout.write(line + '\n');
+    process.stderr.write(line + '\n');
     process.exit(1);
   }
 }

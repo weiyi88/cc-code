@@ -102,6 +102,30 @@ function resolvePathHeading(headings, pathSels, totalLines) {
   return matched;
 }
 
+/* ---------- 目录化规格（modules/<码>-<名>/、pages/<页>-<名>/） ---------- */
+
+/** 目录名分隔符前那一段就是模块码 / 页码；无分隔符时整名即码。 */
+function splitDirName(name) {
+  const m = /^([A-Za-z0-9]+)[-‐—](.+)$/.exec(name);
+  return m ? { code: m[1], label: m[2].trim() } : { code: name, label: name };
+}
+
+/** 目录名以编码开头（分隔符前那一段等于编码）才命中：CONF 不命中 CONFIG-…。 */
+function pickDir(dirAbs, code) {
+  if (!code) return null;
+  let names;
+  try {
+    names = fs.readdirSync(dirAbs, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+  } catch {
+    return null;
+  }
+  const hit = names.find((n) => splitDirName(n).code === code);
+  return hit ? path.join(dirAbs, hit) : null;
+}
+
 /* ---------- 按模块 / 页码切片（锚点） ---------- */
 
 const ANCHOR_KEYS = { module: 'module', page: 'page' };
@@ -124,6 +148,15 @@ function resolveSelections(text, selections, anchors = {}) {
   const headings = parseHeadings(lines);
   const parts = [];
   const meta = [];
+  const emitted = new Set();
+  // 同一标题节只输出一次：多个选择器（如新旧标题变体）命中同一节时不重复正文。
+  const emit = (h, sel) => {
+    const [s, e] = sectionRange(headings, h, lines.length);
+    if (emitted.has(s)) return;
+    emitted.add(s);
+    parts.push(renderSection(lines, s, e, sel));
+    meta.push({ heading: h.text, lines: [s + 1, e + 1] });
+  };
   for (const sel of selections) {
     if (sel.path) {
       const h = resolvePathHeading(headings, sel.path, lines.length);
@@ -131,20 +164,14 @@ function resolveSelections(text, selections, anchors = {}) {
         meta.push({ heading: sel.path.join(' > '), missing: true });
         continue;
       }
-      const [s, e] = sectionRange(headings, h, lines.length);
-      parts.push(renderSection(lines, s, e, sel));
-      meta.push({ heading: h.text, lines: [s + 1, e + 1] });
+      emit(h, sel);
     } else if (sel.contains) {
       const level = sel.level || 2;
       const want = norm(sel.contains);
       const hit = sel.mode === 'prefix'
         ? (x) => x.level === level && x.text.startsWith(want)
         : (x) => x.level === level && x.text.includes(want);
-      for (const h of headings.filter(hit)) {
-        const [s, e] = sectionRange(headings, h, lines.length);
-        parts.push(renderSection(lines, s, e, sel));
-        meta.push({ heading: h.text, lines: [s + 1, e + 1] });
-      }
+      for (const h of headings.filter(hit)) emit(h, sel);
     } else if (sel.anchor) {
       const key = ANCHOR_KEYS[sel.anchor];
       if (!key) throw new PackError(`routes: 未知 anchor「${sel.anchor}」，只许 ${Object.keys(ANCHOR_KEYS).join(' | ')}`);
@@ -155,14 +182,9 @@ function resolveSelections(text, selections, anchors = {}) {
       }
       const level = sel.level || 2;
       const hit = anchorMatcher(sel.anchor, code, level);
-      let n = 0;
-      for (const h of headings.filter(hit)) {
-        const [s, e] = sectionRange(headings, h, lines.length);
-        parts.push(renderSection(lines, s, e, sel));
-        meta.push({ heading: h.text, lines: [s + 1, e + 1] });
-        n++;
-      }
-      if (!n) meta.push({ heading: `${sel.anchor}=${code}`, missing: true });
+      const hits = headings.filter(hit);
+      for (const h of hits) emit(h, sel);
+      if (!hits.length) meta.push({ heading: `${sel.anchor}=${code}`, missing: true });
     } else {
       throw new PackError(`routes: 非法选择器（需 path / contains / anchor）：${JSON.stringify(sel)}`);
     }
@@ -279,13 +301,54 @@ function resolveTarget(args, routes) {
   return { projectRoot, command: args.command, role, stage, mode, packs: stages[stage], outputDir };
 }
 
-/** 把 pack 列表展开成「输出文件名 → 解析后的源 + 选择器」组。 */
-function expandGroups(routes, packNames, mode, projectRoot, inputPath) {
+/** 解析 source 到具体文件：paths 按序取首个存在者；dir 按 --module/--page 目录名取文件。 */
+function resolveSourcePath(routes, src, projectRoot, args) {
+  const base = rootBase(routes, src.root, projectRoot);
+  if (src.dir) {
+    if (!src.file) throw new PackError(`routes: 目录来源缺 file：${JSON.stringify(src)}`);
+    if (src.pick !== 'module' && src.pick !== 'page') {
+      throw new PackError(`routes: 目录来源 pick 只许 module | page：${JSON.stringify(src)}`);
+    }
+    const hit = pickDir(safeJoin(base, src.dir), args[src.pick]);
+    if (!hit) return null;
+    const abs = safeJoin(hit, src.file);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return null;
+    return { root: src.root, path: path.relative(base, abs), abs };
+  }
+  const rels = src.paths || (src.path ? [src.path] : []);
+  if (!rels.length) throw new PackError(`routes: 来源缺 path / paths / dir：${JSON.stringify(src)}`);
+  for (const rel of rels) {
+    const abs = safeJoin(base, rel);
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+      return { root: src.root, path: rel, abs };
+    }
+  }
+  return null;
+}
+
+/** 单条 pack 条目解析：主来源 → mvp 模板 fallback。 */
+function resolveEntry(routes, entry, projectRoot, mode, args) {
+  const src = routes.sources[entry.source];
+  if (!src) throw new PackError(`routes: 未知 source "${entry.source}"`);
+  const direct = resolveSourcePath(routes, src, projectRoot, args);
+  if (direct) return { resolved: direct, usedFallback: false };
+  if (mode === 'mvp' && entry.fallback) {
+    const fsrc = routes.sources[entry.fallback];
+    if (!fsrc) throw new PackError(`routes: 未知 fallback source "${entry.fallback}"`);
+    const r = resolveSourcePath(routes, fsrc, projectRoot, args);
+    if (r) return { resolved: r, usedFallback: true };
+  }
+  return null;
+}
+
+/** 把 pack 列表展开成「输出文件名 → 解析后的源 + 选择器」组。
+ *  同一 pack 的多条目按顺序择一：先解析到文件者生效（旧的单条目路由行为不变）。 */
+function expandGroups(routes, packNames, mode, projectRoot, inputPath, args = {}) {
   const groups = new Map();
   const missing = [];
   let sawInput = false;
 
-  const put = (key, val) => {
+  const put = (key) => {
     if (!groups.has(key)) groups.set(key, { outName: key, resolved: null, usedFallback: false, selections: [], whole: false });
     return groups.get(key);
   };
@@ -293,48 +356,37 @@ function expandGroups(routes, packNames, mode, projectRoot, inputPath) {
   for (const packName of packNames) {
     const entries = routes.packs[packName];
     if (!entries) throw new PackError(`routes: 未知 pack "${packName}"`);
+    let g = null;
+    let missingNote = null;
+    let isInputPack = false;
     for (const entry of entries) {
       if (entry.source === INPUT_ID) {
         sawInput = true;
+        isInputPack = true;
         if (!inputPath) {
-          missing.push({ source: INPUT_ID, note: '路由包含 input，但未提供 --input；已跳过（不虚构摘要）' });
+          missingNote = { source: INPUT_ID, note: '路由包含 input，但未提供 --input；已跳过（不虚构摘要）' };
           continue;
         }
         const inAbs = path.resolve(inputPath);
-        const g = put('input');
+        g = put('input');
         g.resolved = { root: 'input', path: inputPath, abs: inAbs };
+        g.usedFallback = false;
         g.whole = true;
-        continue;
+        g.selections = [];
+        break;
       }
-      const src = routes.sources[entry.source];
-      if (!src) throw new PackError(`routes: 未知 source "${entry.source}"`);
-      const abs = safeJoin(rootBase(routes, src.root, projectRoot), src.path);
-      let resolved = null;
-      let usedFallback = false;
-      if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
-        resolved = { root: src.root, path: src.path, abs };
-      } else if (mode === 'mvp' && entry.fallback) {
-        const fsrc = routes.sources[entry.fallback];
-        if (!fsrc) throw new PackError(`routes: 未知 fallback source "${entry.fallback}"`);
-        const fabs = safeJoin(rootBase(routes, fsrc.root, projectRoot), fsrc.path);
-        if (fs.existsSync(fabs) && fs.statSync(fabs).isFile()) {
-          resolved = { root: fsrc.root, path: fsrc.path, abs: fabs };
-          usedFallback = true;
-        }
-      }
-      const g = put(packName); // 摘录文件按 pack 命名（input 除外）
-      if (resolved) {
-        // active 命中后覆盖同组此前的 fallback。
-        if (!g.resolved || (g.usedFallback && !usedFallback)) {
-          g.resolved = resolved;
-          g.usedFallback = usedFallback;
-        }
-      }
-      if (entry.sections === undefined) {
-        g.whole = true;
-      } else {
-        g.selections.push(...entry.sections);
-      }
+      const hit = resolveEntry(routes, entry, projectRoot, mode, args);
+      if (!hit) continue;
+      g = put(packName);
+      g.resolved = hit.resolved;
+      g.usedFallback = hit.usedFallback;
+      g.whole = entry.sections === undefined;
+      g.selections = entry.sections === undefined ? [] : [...entry.sections];
+      break;
+    }
+    if (!g) {
+      if (missingNote) missing.push(missingNote);
+      else if (!isInputPack) put(packName); // 保留未解析组，generate 统一记缺失
     }
   }
 
@@ -356,7 +408,7 @@ function atomicWrite(file, content) {
 /* ---------- 生成 ---------- */
 
 function generate(target, routes, args) {
-  const { groups, missing } = expandGroups(routes, target.packs, target.mode, target.projectRoot, args.input);
+  const { groups, missing } = expandGroups(routes, target.packs, target.mode, target.projectRoot, args.input, args);
 
   fs.mkdirSync(target.outputDir, { recursive: true });
 

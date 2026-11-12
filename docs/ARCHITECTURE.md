@@ -11,10 +11,10 @@
 
 ```
 skills/      17 个目录  → /cc-code:<name> 显式调用 或 自然语言自动触发
-agents/       6 个 .md → pm / architect / dev / checker / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 双文件写者，只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者；checker 自 1.17.0 起改造为检测员——check-fix 检测 / 汇总 / 复判、plan-debug 诊断，bugs.md 工单唯一写者，1.23.0 起由 `qa` 更名 `checker`、名字与职责对齐；agent-whole-qa 与 agent-debug 已于 1.21.0 删除）
+agents/       6 个 .md → pm / architect / dev / checker / uiux / curator（角色 = agent：主控只编排、派谁谁就是当前角色；uiux 为 L2 三件写者（`pages/<页码>-<页面名>/ux.md` / `global/ux-flow.md` / `global/design.md`），只在规划侧出场；curator 为经验整理 agent，后台静默，是经验库唯一写者；checker 自 1.17.0 起改造为检测员——check-fix 检测 / 汇总 / 复判、plan-debug 诊断，bugs.md 工单唯一写者，1.23.0 起由 `qa` 更名 `checker`、名字与职责对齐；agent-whole-qa 与 agent-debug 已于 1.21.0 删除）
 hooks/        hooks.json + curator-reminder.sh（唯一的 Stop hook：经验整理保底提醒，只比时间戳，不调 AI、不联网；日常执行已不写验收记录，hook 仅在验收记录变化时触发）
 scripts/     init.sh + sync-codex.sh（codex 生成器）+ verify-codex.sh（codex 漂移校验）+ check-scope.sh（check-fix 的范围 / 指纹复用判定 REUSE·STALE·NEW / 依赖面 / 检测状态，零 LLM）+ tasks-lint.sh（tasks.md 体检，零 LLM）+ team-check.sh（团队协作：任务分支判定 / 编号撞车与名单守卫 / 版本比较，零 LLM；1.23.0 起 tasks.md 本机、撞号检查不含 T 号）+ takeover-*（1.20.0 旧项目接管取证全家桶，零 LLM）+ tasks-plan.sh（plan / owners 调度：依赖就绪模块 / 并发上限 / 已完成 / 模块归属分片，零 LLM）+ profile-merge / profile-lint / profile-set（1.26.0 场域档案：个人 + 项目两层合并 / 校验 / 机械写入，零 LLM）
-templates/   md 骨架：L0~L4 十件（含 design.md / tasks.md）+ bugs.md 错误工单（1.23.0 起为本机文件）+ team.md 团队名单（1.19.0）+ profile.json 场域档案默认值模板（1.26.0，init 整份生成到项目）+ review.md 审查规则模板（1.26.0）+ cc-code-README.md 使用手册 + references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
+templates/   目录化 md 骨架：`global-prd` / `global-api` / `global-ux-flow` / `module-prd` / `module-api` / `module-data` / `page-ux` + `design.md` / `project.md` / `status.md` / `tasks.md` / `gates.md` / `bugs.md` 等 + team.md 团队名单（1.19.0）+ profile.json 场域档案默认值模板（1.26.0，init 整份生成到项目）+ review.md 审查规则模板（1.26.0）+ cc-code-README.md 使用手册 + references-INDEX.md（init 时 cp 进 .cc-code/references/）+ references-example-async-queue.md（主题文件写法范本，不拷贝）
 skills/cc-code/references/  共用参考（modules.md 模块协议唯一出处（1.23.0 起为模块化拆分 + 依赖驱动异步）+ modules.workflow.js 模块 Workflow 脚本（一次 Workflow 调用跑完一个功能）等，执行器正文一行指针引用）
 assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→ init.sh --codex 落用户项目
 
@@ -34,7 +34,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 > 1.17.0 起 **交付前闸门 check-fix**：新增 `/cc-code:check-fix`（人手动触发，出口侧与 `pr` / `deploy` 同组、排在其前）——主链收敛为 plan（人批准）→ agent-*（dev 一次完整实现）→ check-fix（人手动）→ pr / deploy（只认「检测＝符合」）。开发状态与检测状态在 `status.md` 分开记，出口命令只认检测状态；检测指纹绑定当前代码，改动后由 `check-scope.sh verify` 判「过期」。范围 / 指纹 / 依赖面由 `scripts/check-scope.sh` 机械产出（零 LLM）。checker 改造为**检测员**（agent 不变）：只比对本次改动、写脚本跑脚本取证。`agent-whole-qa`、bug 链（plan-debug / agent-debug / bugs.md）由「暂缓」改标「暂停」，原样保留待重新设计；Codex 端本版未同步（流程图见下节）。
 > 1.18.0 起 **任务清单 + 脚本化调度 + Workflow 模块并发**：新增 `templates/tasks.md`（L3，architect 唯一写者，阶段 / 模块 / 任务三张表 + 并发上限与五条铁律），`project.md` 第九章 就地改成一句指针（原文迁 backup/retired/）；新增零 LLM 脚本 `scripts/tasks-lint.sh`（体检，architect 落盘前必过）与 `tasks-plan.sh`（`plan` 出分层 / 并发 / 已完成，`owners` 按「只准写」归属 check-fix 分片），主控照抄输出不推理；新增 `skills/cc-code/references/modules.workflow.js`（模块 Workflow 脚本，一次调用一层，一条模块一个 dev subagent；Workflow 不可用回退单条消息并发 Agent）；模块表不合规规划期拦截、执行期**响亮降级**（单线程跑完，报告首行明说「本次未并发」）；进度只记 `status.md`「任务进度」一行，续跑粒度 = 模块、可跨会话；旧项目升级缺 tasks.md 由 init 补建、第九章 有实质内容则派 architect 迁入；Codex 端本版未同步（调度图现见「模块化拆分与依赖驱动调度」节）。
 
-> 1.23.0 起 **任务清单按模块重做 + 检测脚本可复用 + agent qa 更名 checker**：「泳道」概念废除，拆分单位统一为 prd 模块清单的模块码；模块间依赖记在 `project.md`「模块归属」表（模块码 | 只准写 | 依赖模块，入 git——check-fix 分片与 deploy 主干重跑都按它圈范围）；`tasks.md` 改为**本机文件**单表（任务号 | 功能 | 模块 | 内容 | 覆盖断言 | 状态），状态列由脚本改、`pr` 时脚本把「完成」行归档进 `backup/retired/tasks.md`，`status.md` 不再记「任务进度」行；开发改为**依赖驱动异步**（一次 Workflow 调用跑完一个功能，失败只挂起依赖者）；检测脚本按模块目录组织（`test/check/<模块码>/`，run.sh + covers.list + bug-* 复现脚本），check-fix 由 `check-scope.sh` 判 REUSE / STALE / NEW，只重写后两类；`bugs.md` 改为本机文件；agent `qa` 更名 `checker`；视觉门改为开工判定（`design.md` 已锁定）；`init` 升级迁移把 tasks/bugs 摘出 git 索引、旧任务表派 architect 迁入模块归属表。Codex 端本版未逐条同步（生成链照常）。
+> 1.23.0 起 **任务清单按模块重做 + 检测脚本可复用 + agent qa 更名 checker**：「泳道」概念废除，拆分单位统一为 prd 模块清单的模块码；模块间依赖记在 `project.md`「模块归属」表（模块码 | 只准写 | 依赖模块，入 git——check-fix 分片与 deploy 主干重跑都按它圈范围）；`tasks.md` 改为**本机文件**单表（任务号 | 功能 | 模块 | 内容 | 覆盖断言 | 状态），状态列由脚本改、`pr` 时脚本把「完成」行归档进 `backup/retired/tasks.md`，`status.md` 不再记「任务进度」行；开发改为**依赖驱动异步**（一次 Workflow 调用跑完一个功能，失败只挂起依赖者）；检测脚本按模块目录组织（`test/check/<模块码>/`，run.sh + covers.list + bug-* 复现脚本），check-fix 由 `check-scope.sh` 判 REUSE / STALE / NEW，只重写后两类；`bugs.md` 改为本机文件；agent `qa` 更名 `checker`；视觉门改为开工判定（`design.md` 已锁定）；`init` 升级迁移把 tasks/bugs 摘出 git 索引、旧任务表派 architect 迁入模块归属表。Codex 端本版未逐条同步（生成链照常）。（其中 bug-* 复现脚本于 1.28.0 废止，改为断言锚点）
 
 > 1.24.0 起 **规划轻量上下文与持久异步角色**：固定资料由 `context-pack.mjs` 按唯一读取路由机械抽取，项目 docs 只存导航，精确片段落 `.cc-code/.runtime/context/`；plan-mvp / plan-feature 启动同消息创建 pm / uiux / architect 三个持久 agent，预热返回 READY 后保留上下文，pm 稳定摘要后 uiux 与 architect 双轨工作，architect 先做页面无关部分、收到页面摘要后补齐，最终落盘前读已批准 prd / ux 校准。多角色异步产出候选问题，主控按依赖单队列逐题交给主人，不批量提问、不轮询。`spec-lint.mjs` 负责结构、编号、状态与 UTF-8 检查，`spec-write.mjs` 负责角色授权的原子机械写入、全局批次号、归档与日志；不引入规划 Workflow。同步清理执行器遗留 `--done` / 任务进度、旧编号与暂停视觉职责。
 
@@ -42,7 +42,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 
 > 1.26.0 起 **场域档案（profile）**：把「会随人和项目变的默认值与开关」收进两层档案——个人 `~/.cc-code/profile.json`（跟人走、不入仓库）与项目 `.cc-code/profile.json`（init 从 `templates/profile.json` 整份生成默认值、入 git），**项目为基准、个人只覆盖机器与口味类键**（个人作用键：并发 / 取证上限 / 视觉与 whole-qa 开关 / 注释与自检 / 函数长度 / 作者码 / 文档语言 / 路径；其余团队策略键只认项目档案）；由 `scripts/profile-merge.mjs` 合并成 `.runtime/profile.effective.{json,md,env}`（脚本直读 / agent 只读自己那一节 / bash source）；`profile-lint.mjs` 查枚举与范围，`profile-set.mjs` 按 `--scope project|personal` 做机械写入并记对应作用域的 change-log（主控仅在主人明确指令时调起）。已迁的消费者：并发上限（`tasks-plan.sh`）、检测与风格轮数、分支格式与作者码（`team-check.sh`）、接管取证上限（`takeover-*`）、零注释开关（`project.md` 第二章）、基座版本策略、认证提供方（`login_auto` 前置门）、部署平台、pr 平台与 `review.md` 审查规则路径（新增 `templates/review.md`）。边界：档案只装默认与开关，本项目实际值仍写 `project.md`；architect 只读、⛔ 不回写；生效语义是**每条命令启动时快照**，运行中改不影响本轮。老项目无项目档案时按 `templates/profile.json` 运行（合并输出标 `template-only`）。Codex 端本版未逐条同步（生成链照常）。
 
-> 1.27.4 起 **debug 链提速**：`/cc-code:plan-debug` 收敛为「访谈 → 逻辑点 → 半径 → 一屏结论 → 自动接 check-fix」五段。①**报案即事实**：删去「复现必须失败」铁律与复现脚本，诊断阶段不起应用、不构建、不跑检测脚本，机器只在修完之后取证（锚定断言脚本转绿才算修好，占位不再另立「验收脚本」——避免规格外的野生脚本）。②**诊断两段化**：定位 = prd 缩模块 → `project.md` 缩目录 → 候选 1~3 并行读 + 直接上游 → 定案 `文件:行｜期望 X，实际 Y`（硬截止 5 分钟，到点写「未锁定」+ 方向 + 方案照样往下）；半径 = 一条 `codegraph impact` 查询（符号 / 文件 / 调用者），删除诊断阶段对 `tasks-plan.sh owners` / `check-scope.sh deps` 的调用（两者输入是「本次 git 改动」，诊断时为空，实测 `DEPS=0` / `shards=0`，属空转）。③**锚点脚本算**：影响面文件清单 → `tasks-plan.sh owners` 映射模块与覆盖断言（该命令新增「纯文件清单」入参，无制表符即视作 `M` 行），命中断言复用其脚本、无断言补记一条（标来源 B-n），LLM 不再翻规格找断言号。④**访谈唯一交互段**：三要素（问题点在哪 / 怎么出现 / 想要什么效果）+ 不限轮数 + 能推断的不问 + 缺项标「未知」不阻塞；之后零交互，只有修 3 轮不过才交人。⑤**顺序与并行**：分支挪到结论成形之后（转出口时零残留）；入口即派检测员异步预热（页面 / 路由 / 命令候选 + 索引体检），检索与访谈后半并行，结论与修复并行。`bugs.md` 字段瘦为五项（现象 / 逻辑点 / 断言锚点 / 方案 / 待裁决），状态机去掉复现分支。Codex 端本版未逐条同步（生成链照常）。
+> 1.28.0 起 **debug 链提速**：`/cc-code:plan-debug` 收敛为「访谈 → 逻辑点 → 半径 → 一屏结论 → 自动接 check-fix」五段。①**报案即事实**：删去「复现必须失败」铁律与复现脚本，诊断阶段不起应用、不构建、不跑检测脚本，机器只在修完之后取证（锚定断言脚本转绿才算修好，占位不再另立「验收脚本」——避免规格外的野生脚本）。②**诊断两段化**：定位 = prd 缩模块 → `project.md` 缩目录 → 候选 1~3 并行读 + 直接上游 → 定案 `文件:行｜期望 X，实际 Y`（硬截止 5 分钟，到点写「未锁定」+ 方向 + 方案照样往下）；半径 = 一条 `codegraph impact` 查询（符号 / 文件 / 调用者），删除诊断阶段对 `tasks-plan.sh owners` / `check-scope.sh deps` 的调用（两者输入是「本次 git 改动」，诊断时为空，实测 `DEPS=0` / `shards=0`，属空转）。③**锚点脚本算**：影响面文件清单 → `tasks-plan.sh owners` 映射模块与覆盖断言（该命令新增「纯文件清单」入参，无制表符即视作 `M` 行），命中断言复用其脚本、无断言补记一条（标来源 B-n），LLM 不再翻规格找断言号。④**访谈唯一交互段**：三要素（问题点在哪 / 怎么出现 / 想要什么效果）+ 不限轮数 + 能推断的不问 + 缺项标「未知」不阻塞；之后零交互，只有修 3 轮不过才交人。⑤**顺序与并行**：分支挪到结论成形之后（转出口时零残留）；入口即派检测员异步预热（页面 / 路由 / 命令候选 + 索引体检），检索与访谈后半并行，结论与修复并行。`bugs.md` 字段瘦为五项（现象 / 逻辑点 / 断言锚点 / 方案 / 待裁决），状态机去掉复现分支。Codex 端本版未逐条同步（生成链照常）。
 
 > 1.20.0 起 **旧项目接管取证（takeover）**：`/cc-code:init` 的 Track A/Track D 在脚手架完成后走「第 2T 步接管取证」——全部事实由脚本从代码确定性取得（零 LLM）：`takeover-env.sh`（环境检查与降级说明）→ `takeover-buckets.mjs`（文件分桶恒等式）→ `takeover-static.mjs`（接口/页面/数据表/设计变量/环境变量/命令/依赖，规则+字面两路并集）→ `takeover-graph.mjs`（依赖图/模块聚类/循环依赖）→ `takeover-runtime.mjs`（只加载应用读框架路由表与 SQLite 只读内省，失败带原因降级）‖ `takeover-ux.mjs`（系统 Chrome 逐页三断点四态截图与实际样式，写请求全拦截）→ `takeover-accounts.mjs`（方案 A 建号）→ `takeover-merge.mjs`（多路并集）→ `takeover-write.mjs`（事实区块，区块内唯一写者=脚本，规则唯一出处=Agent.md 第一章）→ `takeover-audit.sh`（写回/幽灵项/占位）→ `takeover-docs-build.mjs`（六页自包含静态文档站）+ `takeover-serve.sh` + `takeover-report.sh`（收尾结果表）。`check-fix` 判「符合」后 `takeover-run.sh refresh` 重建。探针在 `scripts/takeover-probes/`。Codex 端本版未同步。
 
@@ -106,16 +106,16 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 ## 前端与视觉子系统（1.11.0）
 
 > 目标：生成项目的前端**剔除 AI 味、有格调、视觉对齐**（元素在栅格、边缘、基线、间距上对整齐）。
-> 基本单位是**项目**：一个项目可含网页 / 移动 / 后台多端：后台端固定 shadcn-admin 基座，非后台端合起来只用一个组件库家族、各端用家族对应版本；全项目一份 `design.md`，数值灌进各端主题。
+> 基本单位是**项目**：一个项目可含网页 / 移动 / 后台多端：后台端固定 shadcn-admin 基座，非后台端合起来只用一个组件库家族、各端用家族对应版本；全项目一份 `active/global/design.md`，数值灌进各端主题。
 
 ### 日常链路
 
 ```
  启动即创建并预热 pm / uiux / architect（全程复用原实例）
  pm 稳定摘要 → uiux ∥ architect → 页面摘要补齐技术依赖 → dev
-(推断端与形态)  (ux.md + design.md)   (家族与视觉基建契约)   (生成主题/实现页面)
+(推断端与形态)  (pages/ux + ux-flow + design)   (家族与视觉基建契约)   (生成主题/实现页面)
    │                    │                     │                     │
- prd.md             L2 双文件            project.md 第一章第1节/第六章 + tasks.md   主题文件是生成物
+ prd.md (global + modules)  L2 三件      global/project.md 第一章第1节/第六章 + global/tasks.md   主题文件是生成物
                                       （不读 design.md）              （禁手改）
 ```
 
@@ -128,29 +128,29 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 | 视觉判词、规则号、阈值、允许值集合、基线纪律、`gates.md` V 段写法 | 插件 `skills/cc-code/references/ui-gates.md` |
 | 一轮定义、按失败项计轮、≤3 轮、升级包、任务单最小字段 | 插件 `skills/cc-code/references/handoff.md` |
 | 页面 / 五态 / 断点 / 转场的断言写法 | 插件 `skills/cc-code/references/assertions.md`（检测员最小必测集） |
-| 设计规格章节 | `templates/design.md`（生成项目 `.cc-code/active/design.md`） |
+| 设计规格章节 | `templates/design.md`（生成项目 `.cc-code/active/global/design.md`） |
 
 ### 两个模式与一个视觉门
 
 ```
  plan-uiux（人参与）                              agent-uiux（纯机器）
  ─────────────────                              ────────────────
- 模式一 定风格：方向卡（有条件）→ design.md 草稿    只接「风格：已定未实现」
+ 模式一 定风格：方向卡（有条件）→ global/design.md 草稿    只接「风格：已定未实现」
         → 风格样板板 → 自检 → 主人「定了」→ 锁定     dev 重生成主题 + 调长相布局
  模式二 改版：uiux 依主人原话 + design/ux 出目标     dev 一次完整实现改版
         → 改前改后对照样板板 →「定了」→ 改版待实现
 ```
 
-- **视觉门（1.25.0 起）**：模式一静态自检全过即锁定、不等主人、默认不开浏览器，样板板按需才出；模式二改版保留主人说「定了」；`design.md` 第0章 状态四值（草稿 / 已锁定 / 改版待实现 / 不适用（无前端））与 `status.md`「风格：」五值一一对应（对应关系只写在 `templates/design.md` 第0.2节）。
+- **视觉门（1.25.0 起）**：模式一静态自检全过即锁定、不等主人、默认不开浏览器，样板板按需才出；模式二改版保留主人说「定了」；`active/global/design.md` 第0章 状态四值（草稿 / 已锁定 / 改版待实现 / 不适用（无前端））与 `active/global/status.md`「风格：」五值一一对应（对应关系只写在 `templates/design.md` 第0.2节）。
 - **uiux 只在规划侧**：`plan-mvp` / `plan-feature` / `plan-uiux` 派它，任何 `agent-*` 都不派。风格落地与改版落地由 dev / `agent-uiux` 一次完整实现（1.16.0 起无验收环节）。
-- **执行器的开工视觉门按开工判定（1.23.0 起）**：有前端项目 agent-* 开工检查 `design.md` 已锁定 → 未锁拒跑；纯后端 / 无 UI 模块放行并标「不适用」；老项目冷启动只豁免一次。
+- **执行器的开工视觉门按开工判定（1.23.0 起）**：有前端项目 agent-* 开工检查 `active/global/design.md` 已锁定 → 未锁拒跑；纯后端 / 无 UI 模块放行并标「不适用」；老项目冷启动只豁免一次。
 - **检查时机只剩锁定前的 uiux 自检**（模式一风格样板板）；现状体检与开发后检查随 1.16.0 去验收取消，日常无视觉判词。
 - **pen 降级**：旧 `design.pen` 只作方向卡可选介质，**原地保留、不读不写不转换**；「加密禁读 / osascript 保存 / pen 底稿三步 / pen 导出格式」全部退役。
 
 ### 公共模块与基线（1.23.0 重定）
 
-- 1.21.0 及以前「首阶段固定一套视觉铺垫模块」的做法已废除：主题入口 + 全局框架 + 组件陈列页（不上线路由）不再是固定首阶段，而是归入「公共」模块，与业务模块一样按依赖驱动排程；开工唯一前提是 `design.md` 已锁定（开工判定）。
-- 模块归属（含「公共」模块覆盖哪些共享文件）唯一出处 = `project.md`「模块归属」表；任务落 `tasks.md` 本机单表。
+- 1.21.0 及以前「首阶段固定一套视觉铺垫模块」的做法已废除：主题入口 + 全局框架 + 组件陈列页（不上线路由）不再是固定首阶段，而是归入「公共」模块，与业务模块一样按依赖驱动排程；开工唯一前提是 `active/global/design.md` 已锁定（开工判定）。
+- 模块归属（含「公共」模块覆盖哪些共享文件）唯一出处 = `active/global/project.md`「模块归属」表；任务落 `active/global/tasks.md` 本机单表。
 - 视觉测试 `.cc-code/test/visual/`、截图基线：**暂停层**（1.17.0 起，1.21.0 不再新建目录）；`.cc-code/design/` 必须入库，⛔ 不许用 `*.png` / `screenshots/` 全局通配忽略截图。
 - 运行时视觉检查（浏览器层）1.16.0 起日常不跑；视觉检测层暂停。
 
@@ -158,7 +158,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
 
 ## 状态机
 
-详见 `skills/cc-code/SKILL.md`。核心：所有 `.cc-code/` 文件都由 AI 在对话内顺手写（需理解力），无自动化机械活。`status.md` 只答坐标 / 卡点 / 下一步，长度恒定一屏；里程碑一律落 `backup/milestone-log.md`。
+详见 `skills/cc-code/SKILL.md`。核心：所有 `.cc-code/` 文件都由 AI 在对话内顺手写（需理解力），无自动化机械活。`active/global/status.md` 只答坐标 / 卡点 / 下一步，长度恒定一屏；里程碑一律落 `backup/milestone-log.md`。
 
 ## 规则归属：单一出处（SSOT）分层 — 0.13.1 立规
 
@@ -178,7 +178,7 @@ assets/codex/  codex 侧生成物与分发源（hooks 模板 + agents toml）→
                           （subagent 独立上下文，读不到 Agent.md，
                             自带系统提示词才是它的必经之路 → 不算副本）
    ③ 约束的是「产物长什么样」吗？
-        └─ 是     ──────► 写进该文件的模板头部（gates.md / prd.md 等）
+        └─ 是     ──────► 写进该文件的模板头部（`global/gates.md` / 各模块 `prd.md` 等）
    ⛔ 任何情况都不写进 skills/*/SKILL.md 正文
 ```
 
@@ -226,8 +226,8 @@ codegraph MCP server **只暴露 `codegraph_explore` 一个工具**。
 
 | 部件 | 唯一出处 | 写者 / 读者 |
 | :--- | :--- | :--- |
-| 模块归属表（模块码 / 只准写 / 依赖模块，入 git） | `templates/project.md`「模块归属」表（生成项目 `active/project.md`，L3） | Architect 唯一写者 · check-fix 分片与 deploy 主干重跑按它圈范围 |
-| 任务清单单表（任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态） | `templates/tasks.md`（生成项目 `active/tasks.md`，L3，**本机文件不入 git**） | Architect 唯一写者；状态列由脚本改，`pr` 时脚本把「完成」行归档进 `backup/retired/tasks.md` |
+| 模块归属表（模块码 / 只准写 / 依赖模块，入 git） | `templates/project.md`「模块归属」表（生成项目 `active/global/project.md`，L3） | Architect 唯一写者 · check-fix 分片与 deploy 主干重跑按它圈范围 |
+| 任务清单单表（任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态） | `templates/tasks.md`（生成项目 `active/global/tasks.md`，L3，**本机文件不入 git**） | Architect 唯一写者；状态列由脚本改，`pr` 时脚本把「完成」行归档进 `backup/retired/global/tasks.md` |
 | 模块体检 | `scripts/tasks-lint.sh`（零 LLM） | architect 落盘前必过（LINT=ok 才许交付）；主控执行期复跑 |
 | 调度（依赖就绪模块 / 并发上限 / 已完成 / owners 分片） | `scripts/tasks-plan.sh plan / owners`（零 LLM） | 执行器主控 `plan` 照抄取调度；check-fix 主控 `owners` 读模块归属表取检测分片 |
 | 依赖驱动异步纪律 / 写回纪律 / Workflow 编排 | `skills/cc-code/references/modules.md` | 三个执行器主控 |
@@ -243,7 +243,7 @@ codegraph MCP server **只暴露 `codegraph_explore` 一个工具**。
 执行器主控的调度分支（照抄 `tasks-plan.sh plan` 输出，不自己推理）：
 
 ```
- architect 落盘 project.md「模块归属」表 + tasks.md 本机单表（先过 tasks-lint.sh 体检）
+ architect 落盘 `global/project.md`「模块归属」表 + `global/tasks.md` 本机单表（先过 tasks-lint.sh 体检）
         │
         ▼
  tasks-plan.sh plan <选择器> ──► 依赖就绪的模块清单（零 LLM）
@@ -262,7 +262,7 @@ codegraph MCP server **只暴露 `codegraph_explore` 一个工具**。
  全部就绪 ──► 结算（curator 后台整理）
 ```
 
-> 选型：依赖驱动异步（1.21.0 及以前的分层同步已废除——前置一完成就开工，进度不靠层坐标）；同一工作区 + 只准写边界（不选每模块一个 git worktree，免合并步骤；冲突多了再升级）。`just-do-it` 不并行。模块只服务 `agent-mvp` / `agent-feature` / `agent-uiux`，⛔ 不一任务一 subagent。进度不写 status.md（「任务进度」行已删），只看 tasks.md 状态列；续跑粒度 = 模块。
+> 选型：依赖驱动异步（1.21.0 及以前的分层同步已废除——前置一完成就开工，进度不靠层坐标）；同一工作区 + 只准写边界（不选每模块一个 git worktree，免合并步骤；冲突多了再升级）。`just-do-it` 不并行。模块只服务 `agent-mvp` / `agent-feature` / `agent-uiux`，⛔ 不一任务一 subagent。进度不写 status.md（「任务进度」行已删），只看 `active/global/tasks.md` 状态列；续跑粒度 = 模块。
 
 ## 散落物迁移（init.sh 的判定链）
 

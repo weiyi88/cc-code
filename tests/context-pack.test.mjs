@@ -96,7 +96,7 @@ test('plan-mvp 0→1：active 缺失时回退模板，manifest 标记 fallback',
   const prd = m.files.find((f) => f.file === 'prd-summary.md');
   assert.ok(prd, '应有 prd-summary 摘录');
   assert.equal(prd.fallback, true, '应标记 fallback=true');
-  assert.ok(prd.source.path.endsWith('templates/prd.md'), `应来自模板，实际 ${prd.source.path}`);
+  assert.match(prd.source.path, /templates\/(global-prd|prd)\.md$/, `应来自模板，实际 ${prd.source.path}`);
   const text = fs.readFileSync(path.join(dir, 'prd-summary.md'), 'utf8');
   assert.match(text, /需求摘要/);
 });
@@ -356,6 +356,67 @@ test('新增 module 阶段不改变各角色缺省阶段', () => {
       assert.notEqual(stages[0], 'module', `${cmd}/${role} 缺省阶段不得是 module`);
     }
   }
+});
+
+test('目录化规格：--module / --page 按目录名命中整份文件，CONF 不误中 CONFIG', () => {
+  const { root } = makeProject();
+  const bc = path.join(root, '.cc-code', 'active');
+  const mk = (rel, content) => {
+    const fp = path.join(bc, rel);
+    fs.mkdirSync(path.dirname(fp), { recursive: true });
+    fs.writeFileSync(fp, content, 'utf8');
+  };
+  mk('global/prd.md', '# 全局需求\n\n## 0、需求摘要\n\nMARKER-GLOBAL-PRD-SUM\n\n## 一、模块清单\n\nMARKER-GLOBAL-PRD-MODS\n');
+  mk('global/status.md', '# 状态\n\nMARKER-GLOBAL-STATUS\n');
+  mk('modules/CONF-订单确认/prd.md', '# 模块需求\n\nMARKER-DIR-CONF-PRD\n');
+  mk('modules/CONF-订单确认/api.md', '# 模块接口\n\nMARKER-DIR-CONF-API\n');
+  mk('modules/CONF-订单确认/data.md', '# 模块数据\n\nMARKER-DIR-CONF-DATA\n');
+  mk('modules/CONFIG-配置管理/prd.md', '# 模块需求\n\nMARKER-DIR-CONFIG-PRD\n');
+  mk('modules/CONFIG-配置管理/api.md', '# 模块接口\n\nMARKER-DIR-CONFIG-API\n');
+  mk('pages/CF-订单确认页/ux.md', '# 页面：订单确认页\n\nMARKER-DIR-UX-CF\n');
+  mk('pages/CFG-配置页/ux.md', '# 页面：配置页\n\nMARKER-DIR-UX-CFG\n');
+
+  const r = run(root, '--command', 'plan-mvp', '--role', 'architect', '--stage', 'module', '--module', 'CONF', '--page', 'CF');
+  assert.equal(r.status, 0, r.stderr);
+  const dir = ctxDir(root, 'plan-mvp', 'architect', 'module');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+
+  const prd = read('prd-module.md');
+  assert.match(prd, /MARKER-DIR-CONF-PRD/, '应按目录命中模块 prd');
+  assert.doesNotMatch(prd, /MARKER-DIR-CONFIG-PRD/, 'CONF 不应误中 CONFIG-…');
+  assert.match(read('api-module.md'), /MARKER-DIR-CONF-API/);
+  assert.doesNotMatch(read('api-module.md'), /MARKER-DIR-CONFIG-API/);
+  assert.match(read('data-module.md'), /MARKER-DIR-CONF-DATA/);
+  const ux = read('ux-page.md');
+  assert.match(ux, /MARKER-DIR-UX-CF/, '应按目录命中页面 ux');
+  assert.doesNotMatch(ux, /MARKER-DIR-UX-CFG/, 'CF 不应误中 CFG-…');
+
+  const toc = read('prd-toc.md');
+  assert.match(toc, /MARKER-GLOBAL-PRD-SUM/, '目录化 global 应优先于旧单文件');
+  assert.doesNotMatch(toc, /MARKER-PRD-SUMMARY/);
+  assert.match(read('status-now.md'), /MARKER-GLOBAL-STATUS/, 'global/status.md 应优先');
+
+  const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+  const modEntry = m.files.find((f) => f.file === 'prd-module.md');
+  assert.equal(modEntry.source.path, 'active/modules/CONF-订单确认/prd.md', `来源路径应指向目录文件，实际 ${modEntry.source.path}`);
+  const uxEntry = m.files.find((f) => f.file === 'ux-page.md');
+  assert.equal(uxEntry.source.path, 'active/pages/CF-订单确认页/ux.md');
+});
+
+test('目录化规格：目录未命中时回退旧标题锚点（旧项目行为不变）', () => {
+  const { root } = makeProject();
+  const bc = path.join(root, '.cc-code', 'active');
+  fs.mkdirSync(path.join(bc, 'modules', 'CONFIG-配置管理'), { recursive: true });
+  fs.writeFileSync(path.join(bc, 'modules', 'CONFIG-配置管理', 'prd.md'), 'MARKER-DIR-CONFIG-ONLY\n', 'utf8');
+  fs.writeFileSync(path.join(bc, 'prd.md'), [
+    '# prd', '', '## 一、模块清单', '', '| 模块码 | 模块 |', '| :-- | :-- |', '| CONF | 订单确认 |', '',
+    '## M-CONF 订单确认', '', 'MARKER-LEGACY-CONF', '', '## M-CONFIG 配置', '', 'MARKER-LEGACY-CONFIG', '',
+  ].join('\n'), 'utf8');
+  const r = run(root, '--command', 'plan-mvp', '--role', 'pm', '--stage', 'module', '--module', 'CONF');
+  assert.equal(r.status, 0, r.stderr);
+  const mod = fs.readFileSync(path.join(ctxDir(root, 'plan-mvp', 'pm', 'module'), 'prd-module.md'), 'utf8');
+  assert.match(mod, /MARKER-LEGACY-CONF/, '无 CONF 目录时应回退旧标题锚点');
+  assert.doesNotMatch(mod, /MARKER-LEGACY-CONFIG/);
 });
 
 /* ---------- 运行器 ---------- */

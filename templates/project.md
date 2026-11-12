@@ -1,7 +1,7 @@
 # 🏗️ 项目技术架构与开发宪法 (project.md)
 
 > 本文件由 architect agent 维护。dev 必须将此文件作为唯一的编码准则。
-> **数据结构细节不在本文件**——interface / 字段规则 / DB 列对齐统一由 `active/data.md` 承载，本文件只在第四节引用。
+> **数据结构细节不在本文件**——interface / 字段规则 / DB 列对齐统一由 `active/modules/<模块码>-<中文名>/data.md` 承载，本文件只在第四节引用。
 
 ### ⛔ 写入纪律（active = 最新 + 最完整 + 最纯净）
 
@@ -95,8 +95,8 @@
 *   [待填写]
 
 ## 四、 数据契约 (Data Contract)
-> 数据层唯一真相源：`.cc-code/active/data.md`（architect 维护，dev 必读）。
-> 本文件不重复 interface 字段定义。涉及数据结构时，统一 `@active/data.md` 引用。
+> 数据层唯一真相源：`.cc-code/active/modules/<模块码>-<中文名>/data.md`（每模块一份，architect 维护，dev 必读）。
+> 本文件不重复 interface 字段定义。涉及数据结构时，统一引用 `active/modules/<模块码>-<中文名>/data.md`。
 > architect 须保证：DB schema 列名 ↔ `data.md` interface 字段一一对齐；跨 ORM 栈时在 `data.md` 第五节记录差异。
 
 ## 五、 特殊约束 (Constraints)
@@ -172,7 +172,7 @@
 ## 六.1 模块归属 (Module Ownership)
 
 > ⭐ 本节是**模块依赖与归属的唯一出处**（architect 写，**入 git**——它是长期架构事实）：谁只准写哪些文件、模块之间谁依赖谁，全项目只在这一张表。
-> `/cc-code:check-fix` 与 `/cc-code:deploy` 主干重跑用它圈范围（脚本 `tasks-plan.sh owners` 读本表）；任务清单 `active/tasks.md` 的「模块」列只准写本表的模块码或「公共」。
+> `/cc-code:check-fix` 与 `/cc-code:deploy` 主干重跑用它圈范围（脚本 `tasks-plan.sh owners` 读本表）；任务清单 `active/global/tasks.md` 的「模块」列只准写本表的模块码或「公共」。
 > 落盘后必须过 `scripts/tasks-lint.sh`（体检内容含：任务模块必须在 prd 模块清单、本表路径两两不重叠、依赖不成环），`LINT=ok` 才交回。
 
 | 模块码 | 模块 | 只准写（目录/文件/glob） | 依赖模块 |
@@ -297,7 +297,7 @@
 
 ## 九、 任务清单与模块依赖（指针）
 
-> 任务清单见 `active/tasks.md`（本机文件，不入 git，architect 写）；模块依赖见本文件 第六章第1节 模块归属表。执行器只读、⛔ 绝不自己拆任务。
+> 任务清单见 `active/global/tasks.md`（本机文件，不入 git，architect 写）；模块依赖见本文件 第六章第1节 模块归属表。执行器只读、⛔ 绝不自己拆任务。
 
 ## 十、 架构图与时序图（architect 写，固定章节）
 

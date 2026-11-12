@@ -1,4 +1,4 @@
-# 🧭 .cc-code 使用手册（cc-code 1.27.4）
+# 🧭 .cc-code 使用手册（cc-code 1.27.5）
 
 > 本文件由 `/cc-code:init` 生成并随插件版本刷新，是**给「不熟悉 cc-code 的人」的上手说明书**。
 > 项目业务状态永远在 `active/`；本手册只讲「这套系统怎么用」。
@@ -24,37 +24,40 @@ cc-code 的处方：**把记忆、状态、规则全部外部寄存到 `.cc-code
 
 ```
 启动即并行创建 pm / uiux / architect（全程复用原实例）
-pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页面相关契约 → dev（一次完整实现）
+pm 模块清单 → uiux ∥ architect 按模块追（project/data/api 三件不等页面）→ 页面清单到达补 tasks 前端行 → dev（一次完整实现）
 
 旁路：curator（结算后静默整理经验）
 风格改版：agent-uiux（只接「已定未实现」，不派 uiux；uiux 只在规划侧出场）
 
 主控 = 编排者：派 agent、按依赖逐题转问、原样续接你的回答；
-         不读代码、不替你回答、不代写任何角色的文件（含 init 升级迁移，要改一律派该文件的写者 agent），只记坐标（`status.md`）与里程碑（`backup/milestone-log.md`）
+         不读代码、不替你回答、不代写任何角色的文件（含 init 升级迁移，要改一律派该文件的写者 agent），只记坐标（`active/global/status.md`）与里程碑（`backup/milestone-log.md`）
 ```
 
 派哪个 agent，它就是哪个角色，没有「切角色」这一步。每个 agent 只许按自己的权限卡片读写文件（卡片只在 `active/Agent.md` 第三章 写一次），越权即违规。
 
-- **uiux 写两份**：`ux.md`（交互与布局：形态表 / 页面清单 / ASCII 原型 / testid / 五态 / 断点 / 流转）与 `design.md`（风格与长相：色彩 / 字体 / 间距栅格 / 形状深度 / 动效 / 组件长相 / 各端主题映射 / 页面构图）。判据一句话：**换一套皮肤仍然成立 → `ux.md`；换皮肤就会变 → `design.md`**。
+- **uiux 写 L2**：`pages/<页码>-<页面名>/ux.md`（每页 ASCII 原型 / testid / 五态 / 断点 / 边界）与 `global/ux-flow.md`（前端形态表 / 页面清单 / 跨页流转），以及 `global/design.md`（风格与长相：色彩 / 字体 / 间距栅格 / 形状深度 / 动效 / 组件长相 / 各端主题映射 / 页面构图）。判据一句话：**换一套皮肤仍然成立 → `pages/` 的 `ux.md`；换皮肤就会变 → `global/design.md`**。
 - **uiux 不写项目代码**，只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场；`agent-*` 命令里没有它。
 
-> **角色并发 ≠ 文件混写**：规划阶段三个角色可异步工作，但每个文件仍只有一个写者；执行阶段 `active/tasks.md` 把任务按模块拆开后，同一 dev 角色可多人同时干，模块归属与依赖见 `project.md` 模块归属表。只拆出一条模块就照旧单线程。
+> **角色并发 ≠ 文件混写**：规划阶段三个角色可异步工作，但每个文件仍只有一个写者；执行阶段 `active/global/tasks.md` 把任务按模块拆开后，同一 dev 角色可多人同时干，模块归属与依赖见 `global/project.md` 模块归属表。只拆出一条模块就照旧单线程。
 
 ### 文件分层（先认层，再认谁写）
 
 | 层 | 文件 | 装什么 |
 | --- | --- | --- |
 | **L0 控制** | `active/Agent.md` | 最高宪法：agent 分工 + 权限卡片 |
-| | `active/status.md` | 当前坐标 + 卡点 + 下一步（含「风格：」坐标行；里程碑不落此文件） |
-| **L1 意图** | `active/prd.md` | 分模块业务逻辑 + 规则 + 验收断言 A1..An + 第0章 需求摘要（端与形态、默认栈与家族） |
-| **L2 表现** | `active/ux.md` | 交互与布局：前端形态表 / 页面清单 / ASCII 原型 / 元素 testid / 五态矩阵 / 断点 / 流转（uiux） |
-| | `active/design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 图标图像 / 组件长相 / 各端主题映射 / 页面构图（uiux） |
-| **L3 实现** | `active/project.md` | 技术宪法（架构 / 选型 / `第一章第1节` 组件库家族 / `第六章` 测试与视觉基建 / `第六章第1节` 模块归属表：模块依赖与归属 / `第八章` 部署） |
-| | `active/tasks.md` | 本机任务清单：功能×模块×任务×状态（**本机文件不入 git**，architect 写，一张表；状态列由脚本改，pr 时脚本归档「完成」行） |
-| | `active/data.md` | 数据契约（interface ↔ DB 列） |
-| | `active/api.md` | 接口契约（method/path/入参/出参/错误码） |
-| **L4 检测** | `active/gates.md` | 本次检测明细（check-fix 的检测员写，dev 禁读；只装最近一次检测结果） |
-| **L4** | `active/bugs.md` | 错误工单（检测员唯一写者；plan-debug 登记、check-fix 收口归档，常态为空；**本机文件不入 git**，断言脚本仍入 git 永久留作回归） |
+| | `active/global/status.md` | 当前坐标 + 卡点 + 下一步（含「风格：」坐标行；里程碑不落此文件） |
+| — | `active/INDEX.md` | 规格索引：模块表 + 页面表（脚本生成，⛔ 手改） |
+| **L1 意图** | `active/global/prd.md` | 需求摘要 / 模块清单 / 全局规则 / 不做清单（无断言） |
+| | `active/modules/<模块码>-<中文名>/prd.md` | 本模块业务逻辑 + 规则 + 本模块断言 `A-<模块码>-<序号>` |
+| **L2 表现** | `active/pages/<页码>-<页面名>/ux.md` | 每页一份：`> 所属模块：` 元数据 / ASCII 原型 / 组件清单 / 元素 testid / 五态矩阵 / 断点 / 边界（uiux） |
+| | `active/global/design.md` | 风格与长相：色彩 / 字体排版 / 间距栅格 / 形状深度 / 动效 / 图标图像 / 组件长相 / 各端主题映射 / 页面构图（uiux） |
+| **L3 实现** | `active/global/project.md` | 技术宪法（架构 / 选型 / `第一章第1节` 组件库家族 / `第六章` 测试与视觉基建 / `第六章第1节` 模块归属表：模块依赖与归属 / `第八章` 部署） |
+| | `active/global/tasks.md` | 本机任务清单：功能×模块×任务×状态（**本机文件不入 git**，architect 写，一张表；状态列由脚本改，pr 时脚本归档「完成」行） |
+| | `active/modules/<模块码>-<中文名>/contract.md` | 契约卡（职责 / 对外提供 / 依赖模块 三行元数据 + 对外提供清单） |
+| | `active/modules/<模块码>-<中文名>/data.md` | 本模块数据契约（interface ↔ DB 列） |
+| | `active/modules/<模块码>-<中文名>/api.md` | 本模块接口契约（method/path/入参/出参/错误码） |
+| **L4 检测** | `active/global/gates.md` | 本次检测明细（check-fix 的检测员写，dev 禁读；只装最近一次检测结果） |
+| **L4** | `active/global/bugs.md` | 错误工单（检测员唯一写者；plan-debug 登记、check-fix 收口归档，常态为空；**本机文件不入 git**，断言脚本仍入 git 永久留作回归） |
 | — | `.cc-code/design/` | 方向卡、风格样板板与截图（uiux 写，**不是项目代码**，入 git） |
 | — | `.cc-code/test/check/` | 检测脚本与断言脚本（检测员写，入 git；check-fix 零 LLM 重跑、deploy 上线前在主干重跑全部） |
 | — | `references/` | 项目级经验库（curator 全自动整理；INDEX 索引，architect / dev 按需读）。个人库 `~/.cc-code/lessons/`、团队库 `~/.cc-code/team/` 在项目外；主题文件写法范本见插件 `templates/references-example-async-queue.md` |
@@ -63,9 +66,9 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 | — | `.cc-code_version` | 场域版本戳 |
 
 > 谁写哪个文件、各 agent 的读写范围，单一出处 = `active/Agent.md` 第二章 / 第三章，此处不抄副本。`Agent.md` 与根目录 `CLAUDE.md` / `AGENTS.md` 是插件规范文件，唯一写者 = init 脚本（升级时机械覆盖，旧版先快照），项目内不手改。
-> 旧项目根目录的 `design.pen` 原地保留：**不读、不写、不转换**，不再是视觉事实源；视觉事实源是 `active/design.md`。
+> 旧项目根目录的 `design.pen` 原地保留：**不读、不写、不转换**，不再是视觉事实源；视觉事实源是 `active/global/design.md`。
 
-**信息流单向**：`L1 → L2（ux.md 交互布局 + design.md 设计规格）→ L3 → 代码`；L4 检测由 `/cc-code:check-fix` 产出（只比对本次改动，dev 一次完整实现、不自检不预检）。L4 只拿 L1/L2 当尺子，绝不拿代码当尺子。
+**信息流单向**：`L1 → L2（pages/ 的 ux.md 交互布局 + global/ux-flow.md 形态与页面清单 + global/design.md 设计规格）→ L3 → 代码`；L4 检测由 `/cc-code:check-fix` 产出（只比对本次改动，dev 一次完整实现、不自检不预检）。L4 只拿 L1/L2 当尺子，绝不拿代码当尺子。
 
 ### active 为什么不会越用越胖（1.7.0）
 
@@ -99,28 +102,28 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 
 ### 前端长什么样，怎么定（1.11.0）
 
-前端不再靠「口头说好看」：全项目**一份设计规格**（`active/design.md`）+ 一套可判的视觉规则，谁也改不了口。
+前端不再靠「口头说好看」：全项目**一份设计规格**（`active/global/design.md`）+ 一套可判的视觉规则，谁也改不了口。
 
 ```
  规划期（人参与）                        执行期（纯机器）
  ─────────────                        ─────────────
  pm 推断端与形态 + 默认栈/家族           公共任务：dev 搭主题 + 全局框架 + 组件陈列页（不上线）
         │                                     │
- uiux 写 ux.md（行为/布局）                 做完即接着做业务任务
+ uiux 写 pages/ 的 ux.md（行为/布局）          做完即接着做业务任务
         │                                     │
  plan-uiux 定风格 → 主人「定了」           后续任务：页面只引用主题数值、每端只用一个家族
         │
- design.md 锁定
+ `global/design.md` 锁定
 ```
 
 | 事项 | 口径 |
 | --- | --- |
-| 十种前端形态 | 营销落地页 / SaaS 工具 / B 端中后台 / 内容与文档 / 跨平台原生 App / 移动 H5 微站 / 混合 App / 跨端编译小程序 / 原生小程序 / 无前端。pm 从你的产品雏形**推断**，不发问卷；结论写 `prd.md` 第0章 |
+| 十种前端形态 | 营销落地页 / SaaS 工具 / B 端中后台 / 内容与文档 / 跨平台原生 App / 移动 H5 微站 / 混合 App / 跨端编译小程序 / 原生小程序 / 无前端。pm 从你的产品雏形**推断**，不发问卷；结论写 `global/prd.md` 第0章，形态表与页面清单落 `global/ux-flow.md` |
 | 默认技术栈 | React + Next.js（你没要求就不问）；所有后台端固定 shadcn-admin 基座（Vite 栈）；第一版只承诺网页四种 + 移动 H5；原生 App 不承诺，小程序只留契约位 |
 | 组件库家族 | 后台端固定 shadcn-admin 基座；非后台端合起来只用一个家族，各端用家族对应版本（如 shadcn / Ant Design / TDesign）；没有家族能覆盖全部非后台端 → pm 在 第0章 说明后果请你定 |
-| 一份设计规格 | `design.md` 灌进各端主题入口；dev 生成的主题文件是**生成物，禁手改**——要改数值 → 改 `design.md` → 重新生成 |
-| 两个模式 | `plan-uiux` **模式一 定风格**（新项目）、**模式二 改版**（已上线界面要改长相，uiux 依据主人原话与现有 design.md / ux.md 直接出目标） |
-| 三道门 | ① 开工视觉门：有前端项目的执行命令（agent-*）开工时检查 `design.md`「已锁定」，未锁 → 拒跑并指路 `plan-uiux`；纯后端任务放行标「不适用」<br>② 视觉门：首次定风格静态自检全过即锁定（不等你），改版才需你说「定了」<br>③ 组件陈列页（不上线）是 MVP「公共」模块的任务内容，做完即接着做业务任务；无复核无基线 |
+| 一份设计规格 | `global/design.md` 灌进各端主题入口；dev 生成的主题文件是**生成物，禁手改**——要改数值 → 改 `global/design.md` → 重新生成 |
+| 两个模式 | `plan-uiux` **模式一 定风格**（新项目）、**模式二 改版**（已上线界面要改长相，uiux 依据主人原话与现有 `global/design.md` / 页面 `ux.md` 直接出目标） |
+| 三道门 | ① 开工视觉门：有前端项目的执行命令（agent-*）开工时检查 `global/design.md`「已锁定」，未锁 → 拒跑并指路 `plan-uiux`；纯后端任务放行标「不适用」<br>② 视觉门：首次定风格静态自检全过即锁定（不等你），改版才需你说「定了」<br>③ 组件陈列页（不上线）是 MVP「公共」模块的任务内容，做完即接着做业务任务；无复核无基线 |
 | 检查时机 | 锁定前（uiux 自检）—— 判据与规则号见插件 `skills/cc-code/references/ui-gates.md` |
 | 视觉检测 | **暂停层**：日常不产出视觉判词、不跑截图基线；视觉靠「锁定前 uiux 自检」+ `deploy` 双屏宽冒烟（只作证据） |
 | 组件陈列页 | MVP「公共」模块的任务内容：主题入口 + 全局框架 + 组件陈列页（项目里的**不上线路由**，逐项展示组件全部状态）；无复核无基线，做完即接着做业务任务 |
@@ -141,10 +144,10 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 | `cc-code` | 自动 | 含 `.cc-code/` 的项目自动加载的流程管家：规划（pm→uiux→architect）→ 开发（dev 一次完整实现） |
 | `plan-mvp` | `/cc-code:plan-mvp` | 做新项目：pm 逐条问清需求并推断端与形态（不发问卷），uiux 与 architect 按模块并行追，各自边问边写，没有批准环节 |
 | `plan-feature` | `/cc-code:plan-feature` | 加新功能：pm→uiux→architect 查冲突；新页版式两档（只用已锁数值免门但要登记；引入新数值/组件/母题回 `plan-uiux`） |
-| `plan-uiux` | `/cc-code:plan-uiux` | 定前端风格：方向卡（有条件）→ `design.md` 数值表 → 静态自检全过即锁定（样板板按需）；已上线界面要改版也走这里（模式二，uiux 依据主人原话与现有 design.md / ux.md 出目标） |
-| `agent-mvp` | `/cc-code:agent-mvp` | 按定好的方案写码：先做「公共」任务（主题 + 全局框架 + 组件陈列页，不上线，做完即接着做业务任务），之后页面只引用主题数值；按 `tasks.md` 调度，模块≥2 自动并发；dev 一次完整实现，缺口挂起、结尾一次交人 |
+| `plan-uiux` | `/cc-code:plan-uiux` | 定前端风格：方向卡（有条件）→ `global/design.md` 数值表 → 静态自检全过即锁定（样板板按需）；已上线界面要改版也走这里（模式二，uiux 依据主人原话与现有 `global/design.md` / 页面 `ux.md` 出目标） |
+| `agent-mvp` | `/cc-code:agent-mvp` | 按定好的方案写码：先做「公共」任务（主题 + 全局框架 + 组件陈列页，不上线，做完即接着做业务任务），之后页面只引用主题数值；按 `global/tasks.md` 调度，模块≥2 自动并发；dev 一次完整实现，缺口挂起、结尾一次交人 |
 | `agent-uiux` | `/cc-code:agent-uiux` | 把「风格已定未实现」落进代码：dev 重新生成主题、调长相与布局，一次完整实现 |
-| `agent-feature` | `/cc-code:agent-feature` | 只写 status 点名的 F-n 断言涉及的代码；按 `tasks.md` 调度，模块≥2 自动并发；dev 一次完整实现，缺口挂起、结尾一次交人 |
+| `agent-feature` | `/cc-code:agent-feature` | 只写 status 点名的 F-n 断言涉及的代码；按 `global/tasks.md` 调度，模块≥2 自动并发；dev 一次完整实现，缺口挂起、结尾一次交人 |
 | `plan-debug` | `/cc-code:plan-debug` | 出错后的唯一入口：访谈（三要素：问题点在哪 / 怎么出现 / 想要什么效果）→ 定位逻辑点 → 一条影响面查询算半径 → 一屏结论（错误 / 原因 / 方案 / 效果 / 怎么验）→ 自动接 check-fix 修好。报案即事实、不复核；访谈之后零交互，只有修 3 轮不过才交你 |
 | `short` | `/cc-code:short` | 简单问题只回一句话（≤50 字），绝不啰嗦 |
 | `just-do-it` | `/cc-code:just-do-it` | 小改动一句话就干：dev 一次写完，记一笔就完事；命中前端文件只做静态扫描、只记录 |
@@ -166,7 +169,7 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 
 > **1.25.0 起规划不设批准、边问边写**：规划写完后，对应的执行命令会自己接着跑，不用再敲（改版风格才需要你说「定了」）。下面路线里标「自动」的步骤就是这样接上的；想停下随时按 Esc。上线（`deploy`）与交付（`pr`）仍只能你自己敲。
 >
-> **1.14.0 起执行命令运行中零提问**：开工后碰到规格缺口不会停下问你、也不会自己乱补：只把那一处挂起，其余照常做完。最后给你一份报告——先讲结果，再列挂起的问题和推荐答案，并附下一步命令和一段可直接粘贴的完整 prompt（同时写进 `status.md` 下一步），你补答一次就接着跑。
+> **1.14.0 起执行命令运行中零提问**：开工后碰到规格缺口不会停下问你、也不会自己乱补：只把那一处挂起，其余照常做完。最后给你一份报告——先讲结果，再列挂起的问题和推荐答案，并附下一步命令和一段可直接粘贴的完整 prompt（同时写进 `global/status.md` 下一步），你补答一次就接着跑。
 
 > **1.15.0 起生成项目的代码零注释**：写出来的代码自己说明自己，不再带注释、被注释掉的代码和 `TODO` 标记，只留达成需求的最短实现。工具读取的指令（shebang、lint / 类型检查 / 编译器指令）不算注释。
 
@@ -174,9 +177,9 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 
 > **1.17.0 起交付前先过 check-fix**：`/cc-code:check-fix` 是交付前闸门——脚本圈出本次改动范围 → 检测员把断言翻成脚本、真跑真点取证 → 有问题当场修（最多 3 轮）→ 结论「符合」才许 `pr`。
 
-> **1.27.4 起 debug 链提速**：`/cc-code:plan-debug` 是出错后的唯一入口（访谈 → 逻辑点 → 半径 → 一屏结论 → 自动接 check-fix）；**报案即事实，不复核**（不起应用、不构建），机器只在修完之后取证；访谈之后零交互，只有修 3 轮不过才交你。`agent-debug`、`agent-whole-qa` 已删除。`pr` 只改文档免检测、撞号自动处理、推送与建合并请求转后台；`deploy` 在合并后的主干上重跑全部检测脚本，换机器换人都能上线。
+> **1.28.0 起 debug 链提速**：`/cc-code:plan-debug` 是出错后的唯一入口（访谈 → 逻辑点 → 半径 → 一屏结论 → 自动接 check-fix）；**报案即事实，不复核**（不起应用、不构建），机器只在修完之后取证；访谈之后零交互，只有修 3 轮不过才交你。`agent-debug`、`agent-whole-qa` 已删除。`pr` 只改文档免检测、撞号自动处理、推送与建合并请求转后台；`deploy` 在合并后的主干上重跑全部检测脚本，换机器换人都能上线。
 
-> **任务清单 tasks.md 与模块并发**：任务清单在 `active/tasks.md`（**本机文件不入 git**，architect 写，一张表：功能×模块×任务×状态，任务号 `T-<模块码>-<序>`）；模块归属与依赖在 `project.md` 模块归属表；脚本算调度（`tasks-lint.sh` 体检 / `tasks-plan.sh` 算并发与归属），模块≥2 用 Workflow 一层一层并发，一条模块一个 dev；不合规时规划期拦截，执行期会在报告首行明说「本次未并发」；进度 = 任务表的状态列，pr 时脚本把「完成」行归档，中断可按模块续跑。
+> **任务清单 tasks.md 与模块并发**：任务清单在 `active/global/tasks.md`（**本机文件不入 git**，architect 写，一张表：功能×模块×任务×状态，任务号 `T-<模块码>-<序>`）；模块归属与依赖在 `global/project.md` 模块归属表；脚本算调度（`tasks-lint.sh` 体检 / `tasks-plan.sh` 算并发与归属），模块≥2 用 Workflow 一层一层并发，一条模块一个 dev；不合规时规划期拦截，执行期会在报告首行明说「本次未并发」；进度 = 任务表的状态列，pr 时脚本把「完成」行归档，中断可按模块续跑。
 
 ### 路线 A：全新项目（0 → MVP）
 
@@ -186,7 +189,7 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
                               → uiux、architect 按模块并行追 → 边问边写落盘（没有批准环节）
                               （无前端 → 自动接 ④）
 /cc-code:plan-uiux       ← ③（有前端）定风格：方向卡（营销/品牌类且你没给方向时才给）
-                              → design.md 数值表 → 静态自检全过即锁定 → 自动接 ④（想看样板板说一声）
+                              → global/design.md 数值表 → 静态自检全过即锁定 → 自动接 ④（想看样板板说一声）
 （自动）agent-mvp         ← ④ 纯执行：先做「公共」任务（主题 + 全局框架 + 组件陈列页，不上线；做完即接着做业务任务），
                               之后业务页面只引用主题数值；dev 一次完整实现（运行中不问你，缺口挂起、结尾一次交你）
 /cc-code:check-fix       ← ⑤（手动）交付前检测：脚本圈范围 → 检测员取证 → 当场修（≤3 轮，一次跑完）→ 符合才许 pr / deploy
@@ -216,7 +219,7 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 ### 路线 D：已上线界面要改长相（需求不变）
 
 ```
-/cc-code:plan-uiux     ← ① 模式二 改版：uiux 依据主人原话与现有 design.md / ux.md 写目标 design.md
+/cc-code:plan-uiux     ← ① 模式二 改版：uiux 依据主人原话与现有 global/design.md / 页面 ux.md 写目标 global/design.md
                            → 改前改后对照样板板 → 你说「定了」→ status 标「已定未实现」
 （自动）agent-uiux      ← ② 「定了」后自动接：dev 重生成主题 + 调长相与布局，一次完整实现
                           （碰流转 / 五态 / 接口就停下交你；功能与长相都改 → 先做本命令，再走 agent-feature）
@@ -251,7 +254,7 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 | 你要知道的 | 说明 |
 | --- | --- |
 | 分支名 | `作者码/类型/内容-年月日`，如 `rongyeliu/feature/order-filter-261103`；一眼看清谁在做什么。卡就是这条分支 |
-| `status.md` / `gates.md` | 是你本机的进度，不入 git，别人看不到也不会和你冲突；换人接手时重新跑一次 `plan-*` 定位 |
+| `active/global/status.md` / `active/global/gates.md` | 是你本机的进度，不入 git，别人看不到也不会和你冲突；换人接手时重新跑一次 `plan-*` 定位 |
 | 编号 | 新断言 / 任务 / 页面编号带模块码（`A-LG-3`、`T-LG-1`、`U-LG.1.e`），旧编号不动；撞了只顺延你这条分支新增的，`pr` 开头自动查 |
 | 团队名单 | `.cc-code/team.md`（写 git 邮箱）：维护者改名单与规范文件、设计负责人跑 `plan-uiux` / `agent-uiux`、上线负责人跑 `deploy`。没有这个文件就不设防。是君子协定，不是权限系统 |
 | 版本 | 拉取项目后先 `/cc-code:version`；你的插件比项目旧就先更新插件，⛔ 别跑 `init` |
@@ -266,11 +269,11 @@ pm 模块清单 → uiux ∥ architect 按模块追 → 页面清单到达补页
 你：/cc-code:init
 AI：检测到旧项目（Track A）→ 备份旧 CLAUDE.md → 搭场域 → 请你补需求
 你：/cc-code:plan-mvp 我要做一个「上传产品图自动生成小红书种草图」的工具
-AI：（pm 推断：网页营销页 + 工作台；默认 React + Next.js + shadcn 家族，写进 prd.md 第0章）
+AI：（pm 推断：网页营销页 + 工作台；默认 React + Next.js + shadcn 家族，写进 global/prd.md 第0章）
     （pm 逐点提问：一套几张？要不要文案？……直到逻辑通顺 → uiux 补页面清单与 ASCII 原型
       → architect 同步按模块写技术契约；你只回答问题，没有批准环节）
 你：/cc-code:plan-uiux
-AI：（design.md 数值表 → 静态自检全过即锁定 → 自动接 agent-mvp）
+AI：（global/design.md 数值表 → 静态自检全过即锁定 → 自动接 agent-mvp）
     （想看效果回「看样板板」，想改走模式二；首次定风格不用你说「定了」）
 AI：（先做「公共」任务：主题 + 全局框架 + 组件陈列页）
     （上线 / 交付前，你再手动跑一次 /cc-code:check-fix，符合才许 pr / deploy）
@@ -281,24 +284,24 @@ AI：（先做「公共」任务：主题 + 全局框架 + 组件陈列页）
 ```
 你：/cc-code:plan-feature 加一个「429 限流自动退避重试」
 AI：pm 先把需求问通；uiux 判页面侧、architect 侦察现状 → 有冲突逐条请你裁决，你的回答随时到达
-AI：边问边就地收敛写入（prd.md 改写模块小节 + 断言进 第1.5节 主表 / api.md 改写该 path 小节）
-    过程不落盘　过期内容搬 backup/retired/　change-log 追加 1 行　status.md 点名 F-n
+AI：边问边就地收敛写入（`global/prd.md` 改写全局小节 / 对应模块 `modules/<模块码>/prd.md` 改写模块小节 + 断言进本模块断言表 `A-<模块码>-<序>` / 对应模块 `modules/<模块码>/api.md` 改写该 path 小节）
+    过程不落盘　过期内容搬 backup/retired/　change-log 追加 1 行　global/status.md 点名 F-n
 AI：（自动接 agent-feature）增量定位 → Dev 一次完整实现
     → 结尾报告：结果 + 挂起清单（无）；有挂起时附 /cc-code:plan-feature 和可直接粘贴的完整 prompt
 你：/cc-code:check-fix
-AI：脚本圈范围 → 检测员取证 → 结论「符合」写入 status.md 检测行 → 之后才许 pr / deploy
+AI：脚本圈范围 → 检测员取证 → 结论「符合」写入 global/status.md 检测行 → 之后才许 pr / deploy
 ```
 
 ### 示例 3：去 AI 味 / 改长相（需求不变）
 
 ```
 你：/cc-code:plan-uiux 这个页面看着太廉价、像模板
-AI：（模式二）uiux 依据主人原话与现有 design.md 出目标：
+AI：（模式二）uiux 依据主人原话与现有 global/design.md 出目标：
     把「太廉价」翻成数值：阴影透明度降到 ≤0.08 并带色调 / 强调色降饱和 10~20 点 /
-    补 500/600 字重 / 圆角并成 1 套 → 写目标 design.md
+    补 500/600 字重 / 圆角并成 1 套 → 写目标 global/design.md
     出改前改后对照样板板 → 你逐点说改，最多 3 轮
 你：定了
-AI：status.md 点「已定未实现」→ 自动接 agent-uiux
+AI：global/status.md 点「已定未实现」→ 自动接 agent-uiux
     dev 重新生成主题、调组件长相与布局，一次完整实现
 ```
 
@@ -329,7 +332,7 @@ AI：Dev 一次完整实现（缺口挂起、结尾一次交人）
 
 ## 六、references 经验库怎么用
 
-经验由 **curator** 在每次阶段/增量完成或检测收口后后台静默整理，你零操作；它是所有经验库的唯一写者。经验目前只记采纳经验；失败教训的来源 = `/cc-code:check-fix` 产出的 `gates.md`（本次检测明细，靠「连续/回归」「根因类别」两列定位失败行）。
+经验由 **curator** 在每次阶段/增量完成或检测收口后后台静默整理，你零操作；它是所有经验库的唯一写者。经验目前只记采纳经验；失败教训的来源 = `/cc-code:check-fix` 产出的 `global/gates.md`（本次检测明细，靠「连续/回归」「根因类别」两列定位失败行）。
 
 ```
 阶段/增量完成结算 → 主控后台派 curator
@@ -340,7 +343,7 @@ AI：Dev 一次完整实现（缺口挂起、结尾一次交人）
 | 级别 | 位置 | 说明 |
 | --- | --- | --- |
 | 项目 | `.cc-code/references/` | 跟项目走；architect / dev 读 |
-| 个人 | `~/.cc-code/lessons/` | 跟人走；curator 写，architect 读，经 architect 转写进 `project.md` 第五章 才影响开发 |
+| 个人 | `~/.cc-code/lessons/` | 跟人走；curator 写，architect 读，经 architect 转写进 `global/project.md` 第五章 才影响开发 |
 | 团队 | `~/.cc-code/team/<仓库名>/` | 只读；把 git 地址发给 AI 并说明是团队经验，由 curator 克隆 |
 
 - **渐进式披露**：每级一个 `INDEX.md`（每个主题一行：主题、何时读、有效条数、休眠条目）+ 按主题的资料文件（如 `async-queue.md`）+ `archive/`。读的人先扫 INDEX，命中主题才打开，未命中一个都不读，零负担。
@@ -358,16 +361,16 @@ AI：Dev 一次完整实现（缺口挂起、结尾一次交人）
 | --- | --- |
 | 我要手动切角色吗？ | 不用。角色就是被派出的 agent，命令会按顺序派；`Agent.md` 里没有「当前角色」字段 |
 | AI 会自己乱改需求吗？ | 权限卡片禁止：dev 禁改 prd / ux / design / api；改不动就上报，由主控交你裁决 |
-| 我能直接改 `Agent.md` / `CLAUDE.md` 吗？ | 不用也不建议：它们是插件规范文件，只有 init 脚本写，升级时会整份覆盖（旧版有快照）。项目自己的约定写进 `project.md` 的「特殊约束」，由 architect 写 |
+| 我能直接改 `Agent.md` / `CLAUDE.md` 吗？ | 不用也不建议：它们是插件规范文件，只有 init 脚本写，升级时会整份覆盖（旧版有快照）。项目自己的约定写进 `global/project.md` 的「特殊约束」，由 architect 写 |
 | 旧版场域升级会丢东西吗？ | 不会。全程零删除，旧物只 cp 快照与 mv 归位，永远可回溯 |
 | **前端风格谁定？我想换风格怎么办？** | 风格由 `plan-uiux` 定：**首次定风格静态自检全过即锁定，不等你**；已上线界面改版才需要你说「定了」。想换：新项目说方向或重跑 `plan-uiux`；已上线界面走 `plan-uiux` 模式二改版 → `agent-uiux` 落地。锁定后改数值只能经 `plan-uiux` |
-| **老项目没有 `design.md` 怎么办？** | 首次执行可走**一次性的冷启动豁免**（执行器按三条件发放，只放行存量未改页面）；建议先跑 `plan-uiux` 补锁，豁免不重复发 |
+| **老项目没有 `global/design.md` 怎么办？** | 首次执行可走**一次性的冷启动豁免**（执行器按三条件发放，只放行存量未改页面）；建议先跑 `plan-uiux` 补锁，豁免不重复发 |
 | **页面看着不齐 / 像 AI 做的，怎么让 AI 重做？** | 用人的话说清哪里不对（太廉价 / 太花 / 太挤 / 像模板）→ `plan-uiux` 模式二按翻译表**只改主题数值**并出对照样板板 → 你说「定了」→ `agent-uiux` 落地；不逐页重画 |
-| 验收标准在哪？ | 尺子只来自规格：`prd.md` 第1.5节 断言 A1..An + `ux.md` 各页五态与 testid + `api.md` / `data.md`（编号永久稳定、永不复用；作废条目搬进 `backup/retired/`，active 里不留） |
-| 检测结果在哪？ | `gates.md`（本次检测明细；check-fix 的检测员写，Dev 禁读 —— 防拿答案做题）。检测状态看 `status.md` 的「检测」行，机器真值以 `check-scope.sh verify` 为准。1.19.0 起这两个文件是**本机文件，不入 git** |
-| **队友的进度我怎么看？** | 看分支名（谁、做什么、哪天）和提交记录；`status.md` 是各人本机的，不共享 |
+| 验收标准在哪？ | 尺子只来自规格：各模块 `modules/<模块码>/prd.md` 的断言表（`A-<模块码>-<序>`）+ `pages/<页码>/ux.md` 各页五态与 testid + 各模块 `api.md` / `data.md`（编号永久稳定、永不复用；作废条目搬进 `backup/retired/`，active 里不留） |
+| 检测结果在哪？ | `active/global/gates.md`（本次检测明细；check-fix 的检测员写，Dev 禁读 —— 防拿答案做题）。检测状态看 `active/global/status.md` 的「检测」行，机器真值以 `check-scope.sh verify` 为准。1.19.0 起这两个文件是**本机文件，不入 git** |
+| **队友的进度我怎么看？** | 看分支名（谁、做什么、哪天）和提交记录；`active/global/status.md` 是各人本机的，不共享 |
 | **我的插件比项目版本旧，跑了 init 会怎样？** | 被拒绝，不改任何文件，提示先更新插件。cc-code 只升不降 |
-| **为什么没并发？** | 看交人报告首行与 `status.md` 卡点：模块归属表或任务行不合规会被降级为单线程（规划期 `tasks-lint.sh` 拦截），原因写在报告首行；修表走 `/cc-code:plan-feature`，修好下次自动并发 |
+| **为什么没并发？** | 看交人报告首行与 `active/global/status.md` 卡点：模块归属表或任务行不合规会被降级为单线程（规划期 `tasks-lint.sh` 拦截），原因写在报告首行；修表走 `/cc-code:plan-feature`，修好下次自动并发 |
 
 ---
 

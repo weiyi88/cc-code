@@ -57,13 +57,79 @@ ALLCAPS_MD='^[A-Z0-9_]+\.md$'
 SHOT_RE='(screenshot|screen-shot|screen_shot|snap|capture|Snipaste|CleanShot|图片|截图)'
 
 # ══════════════════════════════════════════════════════════════════════════
+# 目录化规格（1.29.0）—— active/global|modules|pages 是唯一形态。
+# 旧形态只有四个单文件（prd/ux/api/data），迁移由 scripts/migrate-layout.mjs 机械完成。
+# ══════════════════════════════════════════════════════════════════════════
+spec_global_dir() {
+  if [ -d "$TARGET/active/global" ] || [ -d "$TARGET/active/modules" ] || [ -d "$TARGET/active/pages" ]; then
+    printf '%s\n' "$TARGET/active/global"
+  else
+    printf '%s\n' "$TARGET/active"
+  fi
+}
+
+# 旧项目里 design/project/tasks/status/gates/bugs 仍在 active 根；迁到 active/global/。
+# 只搬不删；目标已存在时原地保留（交给人工判断）。
+normalize_global_files() {
+  local base g="$TARGET/active/global"
+  mkdir -p "$g"
+  for base in design.md project.md tasks.md status.md gates.md bugs.md; do
+    if [ -f "$TARGET/active/$base" ] && [ ! -f "$g/$base" ]; then
+      mv "$TARGET/active/$base" "$g/$base"
+      log "已归位 active/$base → active/global/$base"
+    fi
+  done
+}
+
+# 目录化骨架补建：active/Agent.md 留在根，其余九件进 global/。
+# 只补不存在的，已存在的角色文件一个字不动。
+ensure_global_skeleton() {
+  local g="$TARGET/active/global" pair base tpl
+  mkdir -p "$g"
+  for pair in prd:global-prd api:global-api ux-flow:global-ux-flow \
+              design:design project:project tasks:tasks status:status gates:gates bugs:bugs; do
+    base="${pair%%:*}"; tpl="${pair#*:}"
+    [ -f "$g/$base.md" ] && continue
+    [ -f "$TEMPLATES/$tpl.md" ] || continue
+    if [ "$base" = "design" ] && ! has_frontend; then
+      awk 'BEGIN{done=0}
+           /^\| \*\*状态\*\* \|/ && !done { print "| **状态** | 不适用（无前端） |"; done=1; next }
+           { print }' "$TEMPLATES/$tpl.md" > "$g/design.md"
+      log "  缺失骨架已补建（机械探测无前端，状态标「不适用（无前端）」）：active/global/design.md"
+    else
+      cp "$TEMPLATES/$tpl.md" "$g/$base.md"
+      log "  缺失骨架已补建（空模板，内容由该文件写者填）：active/global/$base.md"
+    fi
+  done
+  if [ ! -f "$TARGET/active/Agent.md" ] && [ -f "$TEMPLATES/Agent.md" ]; then
+    cp "$TEMPLATES/Agent.md" "$TARGET/active/Agent.md"
+    log "  缺失骨架已补建：active/Agent.md（权限唯一出处，留在 active 根）"
+  fi
+}
+
+run_spec_index() {
+  local out
+  if command -v node >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/spec-index.mjs" ]; then
+    if out="$(node "$SCRIPT_DIR/spec-index.mjs" "$PROJECT_ROOT" 2>&1)"; then
+      log "  $out"
+    else
+      warn "spec-index 生成失败：$out"
+    fi
+  else
+    warn "缺少 node 或 scripts/spec-index.mjs，跳过 INDEX.md 生成"
+  fi
+}
+
+# ══════════════════════════════════════════════════════════════════════════
 # bugs.md 补建—— 错误工单（检测员唯一写者；plan-debug 登记、check-fix 收口归档，常态为空）。
 # 只补建缺失，绝无脑覆盖（里面可能有未修复的 B-n 条目）。
 # ══════════════════════════════════════════════════════════════════════════
 ensure_bugs() {
-  if [ ! -f "$TARGET/active/bugs.md" ]; then
-    [ -f "$TEMPLATES/bugs.md" ] && cp "$TEMPLATES/bugs.md" "$TARGET/active/bugs.md" && \
-      log "已补建 active/bugs.md（0.13.0 debug 链施工便签）"
+  local g; g="$(spec_global_dir)"
+  mkdir -p "$g"
+  if [ ! -f "$g/bugs.md" ]; then
+    [ -f "$TEMPLATES/bugs.md" ] && cp "$TEMPLATES/bugs.md" "$g/bugs.md" && \
+      log "已补建 active/global/bugs.md（debug 链施工便签）"
   fi
 }
 
@@ -73,9 +139,11 @@ ensure_bugs() {
 # 旧表（阶段 / 泳道分层）迁成 1.23.0 单一任务表属理解力活，由 skills/init/SKILL.md 派 architect 完成，脚本不碰已存在的 tasks.md。
 # ══════════════════════════════════════════════════════════════════════════
 ensure_tasks() {
-  if [ ! -f "$TARGET/active/tasks.md" ]; then
-    [ -f "$TEMPLATES/tasks.md" ] && cp "$TEMPLATES/tasks.md" "$TARGET/active/tasks.md" && \
-      log "已补建 active/tasks.md（1.18.0 阶段 / 模块 / 任务清单）"
+  local g; g="$(spec_global_dir)"
+  mkdir -p "$g"
+  if [ ! -f "$g/tasks.md" ]; then
+    [ -f "$TEMPLATES/tasks.md" ] && cp "$TEMPLATES/tasks.md" "$g/tasks.md" && \
+      log "已补建 active/global/tasks.md（阶段 / 模块 / 任务清单）"
   fi
 }
 
@@ -85,11 +153,13 @@ ensure_tasks() {
 # 新克隆的人没有这两个文件，按模板补建；已存在的绝不覆盖（里面是本机进度）。
 # ══════════════════════════════════════════════════════════════════════════
 ensure_local_files() {
-  local f
+  local g f
+  g="$(spec_global_dir)"
+  mkdir -p "$g"
   for f in status.md gates.md; do
-    if [ ! -f "$TARGET/active/$f" ]; then
-      [ -f "$TEMPLATES/$f" ] && cp "$TEMPLATES/$f" "$TARGET/active/$f" && \
-        log "已补建 active/${f}（1.19.0 起为本机文件，不入 git）"
+    if [ ! -f "$g/$f" ]; then
+      [ -f "$TEMPLATES/$f" ] && cp "$TEMPLATES/$f" "$g/$f" && \
+        log "已补建 active/global/${f}（本机文件，不入 git）"
     fi
   done
   return 0
@@ -361,7 +431,6 @@ JSONEOF
   else
     warn ".claude/settings.local.json 不是合法 JSON 对象，未改动；修好后重跑 init 即可补权限"
   fi
-  rm -f "$tmp"
 }
 
 IS_GIT_REPO=0
@@ -570,12 +639,25 @@ update_gitignore() {
     } >> "$GI"
     log "已追加 tasks.md / bugs.md 到 .gitignore（1.23.0 起为本机文件）"
   fi
+  # 1.29.0：目录化后本机文件在 active/global/ 下，按新路径再补齐一份（老路径保留，兼容未迁移项目）
+  if ! grep -qF '.cc-code/active/global/status.md' "$GI"; then
+    {
+      echo ""
+      echo "# cc-code 目录化规格的本机文件（不入库，避免多人合并冲突）"
+      echo ".cc-code/active/global/status.md"
+      echo ".cc-code/active/global/gates.md"
+      echo ".cc-code/active/global/tasks.md"
+      echo ".cc-code/active/global/bugs.md"
+    } >> "$GI"
+    log "已追加 active/global/{status,gates,tasks,bugs}.md 到 .gitignore（本机文件）"
+  fi
   if git -C "$PROJECT_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     local f
-    for f in status.md gates.md tasks.md bugs.md; do
-      if git -C "$PROJECT_ROOT" ls-files --error-unmatch ".cc-code/active/$f" >/dev/null 2>&1; then
-        git -C "$PROJECT_ROOT" rm --cached -q ".cc-code/active/$f" 2>/dev/null && \
-          log "已把 active/${f} 从 git 索引摘除（文件保留在本机；下一次提交会带走这次摘除）"
+    for f in active/status.md active/gates.md active/tasks.md active/bugs.md \
+             active/global/status.md active/global/gates.md active/global/tasks.md active/global/bugs.md; do
+      if git -C "$PROJECT_ROOT" ls-files --error-unmatch ".cc-code/$f" >/dev/null 2>&1; then
+        git -C "$PROJECT_ROOT" rm --cached -q ".cc-code/$f" 2>/dev/null && \
+          log "已把 $f 从 git 索引摘除（文件保留在本机；下一次提交会带走这次摘除）"
       fi
     done
   fi
@@ -910,12 +992,13 @@ case "$SUBCMD" in
 esac
 
 # ══════════════════════════════════════════════════════════════════════════
-# 三轨闸门
-#   Track B 新建   —— 无 active/Agent.md
-#   Track C 已最新 —— 版本戳 == 插件版本，只搬散落物
-#   Track D 升级   —— 版本戳缺失/更旧，走 D1 归档 → D2 清点 → D1.5 规范文件覆盖 → 缺失骨架补建 → 交写者 agent 迁移
+# 形态闸门（1.29.0）—— 按目录形态判，不只看版本号
+#   有 active/modules/                       → Track C 已最新：只搬散落物、补本机文件、跑 spec-index
+#   只有 active/{prd,ux,api,data}.md 单文件  → Track D-单文件：migrate-layout 迁移后跑 spec-index
+#   其余（含无 active/）                     → Track A 新建/补建目录化骨架
+#   版本戳比插件新 → 照旧拒绝（只升不降）
 # ══════════════════════════════════════════════════════════════════════════
-if [ -f "$TARGET/active/Agent.md" ]; then
+if [ -d "$TARGET/active" ]; then
   OLD_STAMP="$(read_stamp)"
 
   # 只升不降（1.19.0）：项目版本戳比插件新 → 一律拒绝，不改任何文件。
@@ -926,70 +1009,60 @@ if [ -f "$TARGET/active/Agent.md" ]; then
     exit 3
   fi
 
-  if [ "$OLD_STAMP" = "$PLUGIN_VERSION" ]; then
-    warn "Track C：场域已是 ${PLUGIN_VERSION}，跳过脚手架，仅执行散落物迁移 + 手册刷新。"
+  if [ -d "$TARGET/active/modules" ]; then
+    warn "Track C：检测到 active/modules/（目录化规格已最新），只执行散落物迁移 + 本机文件补建 + spec-index。"
+    normalize_global_files
     migrate_scattered
     update_gitignore
     ensure_bugs
     ensure_tasks
     ensure_local_files
     refresh_handbook
-    ensure_experience_perms   # 1.10.0：curator 静默工作所需权限（幂等合并）
+    ensure_experience_perms   # curator 静默工作所需权限（幂等合并）
     ensure_codegraph
+    run_spec_index
+    [ "$OLD_STAMP" = "$PLUGIN_VERSION" ] || stamp_version
     exit 0
   fi
 
-  # ── Track D 升级迁移 ────────────────────────────────────────────────
-  warn "Track D 升级：场域形态 [${OLD_STAMP:-无版本戳}] → 插件 [$PLUGIN_VERSION]"
-  warn "⛔ 全程零删除：只 cp 快照 + mv 归位，原位内容在校验通过前一个字不动。"
-
-  archive_legacy "${OLD_STAMP:-unstamped}"
-  audit_layout
-  refresh_spec_files   # 1.9.3：Agent.md / CLAUDE.md / AGENTS.md 机械覆盖（先快照），角色文件一个字不动
-  fill_missing_skeleton # 缺的角色文件才补模板骨架；已存在的不碰
-  migrate_scattered
-  update_gitignore
-  ensure_bugs
-  ensure_tasks
-  ensure_local_files
-  ensure_experience_perms   # 1.10.0：curator 静默工作所需权限（幂等合并；经验库骨架已由 D2 清点里的 refresh_handbook 补好）
-  ensure_codegraph
-
-  YM="$(date +%Y-%m)"
-  warn ""
-  warn "══════════ 脚手架侧完成，以下是 AI 的活 ══════════"
-  warn "主控必须按 /cc-code:init 第 2C 步「升级迁移协议」继续（主控只派不写）："
-  warn "  已完成    Agent.md / CLAUDE.md / AGENTS.md 已机械覆盖为插件新版（旧版在 D1 快照 spec/），脚本不改任何角色文件内容"
-  warn "  D3 迁移   读 backup/$YM/upgrade_audit.md，按文件派写者 agent（prd→pm；ux/design→uiux；project/data/api→architect；gates/bugs→checker 检测员），顺序 pm→uiux→architect→checker；status 主控自己写"
-  warn "  D4 补层   同上，各写者按 templates/ 骨架补齐自己的文件；design.md 归 uiux（⛔ 脚本不机械覆盖角色文件）"
-  if ! has_frontend; then
-    warn "  机械探测   本项目无前端 → design.md 只建骨架并标「不适用（无前端）」，⛔ 不派 uiux 做视觉迁移"
+  if [ -f "$TARGET/active/prd.md" ] || [ -f "$TARGET/active/ux.md" ] || \
+     [ -f "$TARGET/active/api.md" ] || [ -f "$TARGET/active/data.md" ]; then
+    warn "Track D-单文件：场域形态 [${OLD_STAMP:-无版本戳}] → 目录化规格，开始机械切分。"
+    warn "⛔ 全程零删除：旧四件校验通过后 mv 进 backup/YYYY-MM/superseded/，原文快照在 pre-split/。"
+    command -v node >/dev/null 2>&1 || { warn "迁移需要 node（scripts/migrate-layout.mjs）"; exit 1; }
+    [ -f "$SCRIPT_DIR/migrate-layout.mjs" ] || { warn "缺 scripts/migrate-layout.mjs，无法迁移"; exit 1; }
+    warn "── migrate-layout 输出 ──"
+    node "$SCRIPT_DIR/migrate-layout.mjs" "$PROJECT_ROOT"
+    warn "── migrate-layout 结束 ──"
+    normalize_global_files
+    ensure_global_skeleton
+    migrate_scattered
+    update_gitignore
+    ensure_bugs
+    ensure_tasks
+    ensure_local_files
+    refresh_handbook
+    ensure_profile
+    ensure_experience_perms
+    ensure_codegraph
+    run_spec_index
+    stamp_version
+    warn "迁移完成：旧四件已归位 backup/YYYY-MM/superseded/（零删除），未归属原文在 pre-split/UNASSIGNED.md。"
+    exit 0
   fi
-  warn "  D5 校验门 各写者自检交回，主控只跑机械检查（grep / 计数），未全命中即停手报清单，禁止归位"
-  warn "  D6 归位   校验通过 → bash init.sh --relocate <路径...> 把旧物 mv 进 superseded/"
-  warn "  D7 盖戳   bash init.sh --stamp"
-  warn "  D8 取证   盖戳后按 /cc-code:init 第 2T 步「接管取证」：先 bash scripts/takeover-env.sh 查环境并问主人一次，再 bash scripts/takeover-run.sh facts / finish（一次做完）"
-  warn "⛔ 版本戳未盖前，下次 init 仍判为待升级 —— 迁移没做完不会被误认为完成。"
-  exit 0
+
+  warn "Track A：active/ 存在但既无 modules/ 也无四个单文件，按目录化形态补建缺失骨架（不覆盖已有文件）。"
 fi
 
-log "在 $PROJECT_ROOT 创建 .cc-code/ 目录树..."
-mkdir -p "$TARGET/active" "$TARGET/backup" "$TARGET/backup/retired" "$TARGET/docs/check" \
+log "在 $PROJECT_ROOT 创建 .cc-code/ 目录树（目录化规格）..."
+mkdir -p "$TARGET/active/global" "$TARGET/active/modules" "$TARGET/active/pages" \
+         "$TARGET/backup" "$TARGET/backup/retired" "$TARGET/docs/check" \
          "$TARGET/images" "$TARGET/scripts" "$TARGET/references" "$TARGET/test" \
          "$TARGET/design"
 
-# 热区骨架（9 个 active 文件，按 L0~L4 分层）
-cp "$TEMPLATES/Agent.md"      "$TARGET/active/Agent.md"      # L0 控制
-cp "$TEMPLATES/status.md"     "$TARGET/active/status.md"     # L0 控制
-cp "$TEMPLATES/prd.md"        "$TARGET/active/prd.md"        # L1 意图
-cp "$TEMPLATES/ux.md"         "$TARGET/active/ux.md"         # L2 表现（交互与布局）
-cp "$TEMPLATES/design.md"     "$TARGET/active/design.md"     # L2 表现（风格与长相，uiux 写）
-cp "$TEMPLATES/project.md"    "$TARGET/active/project.md"    # L3 实现
-cp "$TEMPLATES/data.md"       "$TARGET/active/data.md"       # L3 实现
-cp "$TEMPLATES/api.md"        "$TARGET/active/api.md"        # L3 实现
-cp "$TEMPLATES/gates.md"      "$TARGET/active/gates.md"      # L4 验收
-cp "$TEMPLATES/bugs.md"       "$TARGET/active/bugs.md"       # debug 链施工便签（B-n）
-cp "$TEMPLATES/tasks.md"      "$TARGET/active/tasks.md"      # L3 实现：阶段 / 模块 / 任务清单（architect 写）
+# 目录化骨架：Agent.md 留在 active 根；其余九件进 global/；
+# modules/ 与 pages/ 只建容器，⛔ 不建空的模块/页面子目录。
+ensure_global_skeleton
 
 # references 索引（经验资料库，按需读取）+ 使用手册
 refresh_handbook
@@ -1022,6 +1095,7 @@ ensure_profile   # ⭐1.26.0：场域档案，默认 solo 档（只补缺失，�
 ensure_experience_perms   # ⭐1.10.0：curator 静默工作所需权限（经验库骨架已由 refresh_handbook 建好）
 ensure_codegraph   # ⭐0.10.0：codegraph 可选增强静默装载（任何分支都不阻塞）
 stamp_version   # ⭐新建即盖戳，否则下次 init 会误判为待升级
+run_spec_index  # INDEX.md 由 spec-index.mjs 从 modules/ pages/ 机械生成
 
 # 渐进披露导航：只生成路径与小节索引，不复制规则正文；失败不阻断脚手架
 if command -v node >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/context-pack.mjs" ]; then
@@ -1029,8 +1103,12 @@ if command -v node >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/context-pack.mjs" ]; the
     || warn "上下文导航暂未生成，首次 plan 时会自动重建"
 fi
 
-log "脚手架完成："
-log "  active/   L0 Agent status │ L1 prd │ L2 ux design │ L3 project data api │ L4 gates"
+log "脚手架完成（目录化规格）："
+log "  active/Agent.md   L0 权限唯一出处（留在 active 根）"
+log "  active/global/    prd api ux-flow design project tasks status gates bugs"
+log "  active/modules/   <模块码>-<中文名>/{contract,prd,api,data}.md（按模块新建，不预建空目录）"
+log "  active/pages/     <页码>-<页面名>/ux.md（按页新建，不预建空目录）"
+log "  active/INDEX.md   spec-index.mjs 从模块/页面目录机械生成"
 log "  docs/check/artifacts/check/  check-fix 的机器产物（范围 / 断言 / 工单计数 / 状态）"
 log "  test/     ⭐测试代码（源码，必须入库；affected 精准回归的索引基础）"
 log "  test/check/            检测脚本与复现脚本（检测员写，必须入库，deploy 主干重跑的数据基础）"

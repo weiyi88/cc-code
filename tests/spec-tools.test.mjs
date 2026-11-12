@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -46,6 +47,23 @@ function runWf(root, args, stdin) {
   return spawnSync(process.execPath, [WRITE, root, ...args], { encoding: 'utf8', input: stdin });
 }
 const rd = (root, f) => fs.readFileSync(path.join(root, '.cc-code', 'active', f), 'utf8');
+const sha256 = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+
+function lockPathOf(root, fp) {
+  const abs = path.resolve(fp);
+  return path.join(root, '.cc-code', '.runtime', 'spec-write', 'locks', `${path.basename(fp)}.${sha256(abs).slice(0, 16)}.lock`);
+}
+
+function runConcurrent(root, a, b) {
+  const inA = path.join(TMP, `stdin-a-${process.pid}-${Math.random().toString(36).slice(2)}.txt`);
+  const inB = path.join(TMP, `stdin-b-${process.pid}-${Math.random().toString(36).slice(2)}.txt`);
+  fs.writeFileSync(inA, a.stdin);
+  fs.writeFileSync(inB, b.stdin);
+  const cmd = (x, f) => `${[process.execPath, WRITE, root, ...x.args].map(shq).join(' ')} < ${shq(f)}`;
+  const script = `${cmd(a, inA)} & p1=$!\n${cmd(b, inB)} & p2=$!\nwait $p1; s1=$?\nwait $p2; s2=$?\necho "PAIR-EXIT $s1 $s2"`;
+  return spawnSync('sh', ['-c', script], { encoding: 'utf8' });
+}
 
 test('lint: 合规格式 draft 全过（LINT=ok 退出 0）', () => {
   const r = runL(makeProject(), ['--mode', 'draft']);
@@ -376,6 +394,117 @@ test('write: 用法错误退出 2', () => {
   assertEq(runWf(root, ['bogus-cmd', '--role', 'pm']).status, 2, '未知子命令');
   assertEq(runWf(root, ['next-batch']).status, 2, '缺 --role');
   assertEq(runWf(root, ['set-status', '--role', 'pm', '--file', 'prd.md', '--field', 'x', '--value', 'y']).status, 1, 'set-status 不支持 prd');
+});
+
+test('write: 并发写同一文件不同小节零丢失（2 进程 × 20 轮）', () => {
+  const root = makeProject();
+  const file = 'ux.md';
+  let lost = 0, badExit = 0;
+  for (let round = 1; round <= 20; round++) {
+    const a = { args: ['replace-section', '--role', 'uiux', '--file', file, '--heading', '二、页面：登录页', '--stdin', '--no-lint'], stdin: `并发乙-${round}。\n` };
+    const b = { args: ['replace-section', '--role', 'uiux', '--file', file, '--heading', '三、跨页流转', '--stdin', '--no-lint'], stdin: `并发丙-${round}。\n` };
+    const r = runConcurrent(root, a, b);
+    const exits = (r.stdout.match(/PAIR-EXIT (\d+) (\d+)/) || []).slice(1);
+    if (exits.length !== 2 || exits.some((x) => x !== '0')) badExit++;
+    const t = rd(root, file);
+    if (!t.includes(`并发乙-${round}`) || !t.includes(`并发丙-${round}`)) lost++;
+  }
+  console.log(`  并发 20 轮：丢失=${lost} 非零退出=${badExit}`);
+  assertEq(lost, 0, '并发写丢失次数必须为 0');
+  assertEq(badExit, 0, '并发写不应出现非零退出');
+});
+
+test('write: 台账每次成功写入一行，含时间/角色/文件/操作/前后哈希', () => {
+  const root = makeProject();
+  const before0 = rd(root, 'prd.md');
+  const r1 = runWf(root, ['replace-section', '--role', 'pm', '--file', 'prd.md', '--heading', '二、登录规则', '--stdin', '--no-lint'], '第一版。');
+  assertEq(r1.status, 0, `w1 ${r1.stdout}${r1.stderr}`);
+  const after1 = rd(root, 'prd.md');
+  const table = '| 模块码 | 模块 | 优先级 | 依赖模块 | 状态 |\n| :-- | :-- | :-- | :-- | :-- |\n| 登录 | 登录 | P0 | — | 待做 |';
+  const r2 = runWf(root, ['replace-section', '--role', 'pm', '--file', 'prd.md', '--heading', '一、模块清单', '--stdin', '--no-lint'], table);
+  assertEq(r2.status, 0, `w2 ${r2.stdout}${r2.stderr}`);
+  const after2 = rd(root, 'prd.md');
+  const raw = fs.readFileSync(path.join(root, '.cc-code', '.runtime', 'spec-write', 'ledger.jsonl'), 'utf8');
+  const ledger = raw.trim().split('\n').map((l) => JSON.parse(l));
+  assertEq(ledger.length, 2, '两次写入应有 2 行台账');
+  assertEq(ledger[0].role, 'pm', '角色');
+  assertEq(ledger[0].file, '.cc-code/active/prd.md', '文件');
+  assertEq(ledger[0].action, 'replace-section', '操作');
+  assert(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(ledger[0].time), `时间 ISO: ${ledger[0].time}`);
+  assertEq(ledger[0].before, sha256(before0), '第一行改前哈希');
+  assertEq(ledger[0].after, sha256(after1), '第一行改后哈希');
+  assertEq(ledger[1].before, sha256(after1), '第二行改前=第一行改后');
+  assertEq(ledger[1].after, sha256(after2), '第二行改后哈希');
+  assert(ledger[0].after !== ledger[0].before, '改前改后哈希不同');
+});
+
+test('write: 抢锁超时打印 REFUSED 且退出 1，文件不动', () => {
+  const root = makeProject();
+  const fp = path.join(root, '.cc-code', 'active', 'prd.md');
+  const lockPath = lockPathOf(root, fp);
+  fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+  fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, ts: Date.now() }));
+  const before = rd(root, 'prd.md');
+  const t0 = Date.now();
+  const r = runWf(root, ['replace-section', '--role', 'pm', '--file', 'prd.md', '--heading', '二、登录规则', '--stdin', '--no-lint'], '不应写入。');
+  const elapsed = Date.now() - t0;
+  assertEq(r.status, 1, `退出码 ${r.status} ${r.stdout}${r.stderr}`);
+  assert(/REFUSED .*抢锁超时/.test(r.stdout), `缺 REFUSED 抢锁超时: ${r.stdout}`);
+  assert(elapsed >= 4800, `应等待约 5 秒，实际 ${elapsed}ms`);
+  assertEq(rd(root, 'prd.md'), before, '超时拒绝后文件未变');
+});
+
+test('write: 死亡进程残留锁被接管；锁粒度=单文件', () => {
+  const root = makeProject();
+  const prd = path.join(root, '.cc-code', 'active', 'prd.md');
+  const staleLock = lockPathOf(root, prd);
+  fs.mkdirSync(path.dirname(staleLock), { recursive: true });
+  fs.writeFileSync(staleLock, JSON.stringify({ pid: 999999, ts: Date.now() }));
+  const t0 = Date.now();
+  const r1 = runWf(root, ['replace-section', '--role', 'uiux', '--file', 'ux.md', '--heading', '三、跨页流转', '--stdin', '--no-lint'], '别的文件不受影响。');
+  assertEq(r1.status, 0, `锁粒度：prd.md 的锁不该挡住 ux.md\n${r1.stdout}${r1.stderr}`);
+  assert(Date.now() - t0 < 2000, '不同文件不应等待锁');
+  const r2 = runWf(root, ['replace-section', '--role', 'pm', '--file', 'prd.md', '--heading', '二、登录规则', '--stdin', '--no-lint'], '接管残留锁后写入。');
+  assertEq(r2.status, 0, `残留锁应被接管\n${r2.stdout}${r2.stderr}`);
+  assert(rd(root, 'prd.md').includes('接管残留锁后写入。'), '写入成功');
+  assert(!fs.existsSync(staleLock), '写完后锁已释放');
+});
+
+test('lint: 目录化结构提示 spec-check，旧单文件缺失不报错', () => {
+  const root = path.join(TMP, `dirs-${++n}`);
+  const A = path.join(root, '.cc-code', 'active');
+  const w = (rel, text) => {
+    const fp = path.join(A, rel);
+    fs.mkdirSync(path.dirname(fp), { recursive: true });
+    fs.writeFileSync(fp, text, 'utf8');
+  };
+  w('global/prd.md', '# 全局需求\n\n## 一、模块清单\n\n| 模块码 | 模块 | 优先级 | 依赖模块 | 状态 |\n| :-- | :-- | :-- | :-- | :-- |\n| CONF | 配置管理 | P0 | — | 已锁定 |\n');
+  w('modules/CONF-配置管理/prd.md', '# 模块需求\n\n| 编号 | 断言 |\n| :-- | :-- |\n| A-CONF-1 | 保存后立即可读。 |\n');
+  w('pages/CF-配置页/ux.md', '# 页面：配置页\n\n> 所属模块：CONF\n');
+  const r = runL(root);
+  assertEq(r.status, 0, `目录化结构不应因旧单文件缺失失败\n${r.stdout}`);
+  assert(/spec-check/.test(r.stdout), `应提示跑 spec-check：${r.stdout}`);
+  assert(!/文件不存在/.test(r.stdout), r.stdout);
+});
+
+test('lint: 目录化结构跳过 testid 全局唯一性（交 spec-check），旧结构仍查', () => {
+  const DUPS = '# ux\n\n## 元素清单\n\n| 序号 | 元素 | 类型 | testid | 点击后期望 | 适用态 |\n| :-- | :-- | :-- | :-- | :-- | :-- |\n| 1 | 甲 | button | dup-id | 甲 | i |\n| 2 | 乙 | button | dup-id | 乙 | i |\n';
+  const root = path.join(TMP, `dirs-${++n}`);
+  const A = path.join(root, '.cc-code', 'active');
+  fs.mkdirSync(path.join(A, 'modules'), { recursive: true });
+  fs.mkdirSync(path.join(A, 'global'), { recursive: true });
+  fs.writeFileSync(path.join(A, 'global', 'ux.md'), DUPS, 'utf8');
+  const dirRes = runL(root, ['--only', 'ux']);
+  assertEq(dirRes.status, 0, `目录化结构不应查跨文件 testid 唯一性\n${dirRes.stdout}`);
+  assert(!/testid「dup-id」.*重复/.test(dirRes.stdout), dirRes.stdout);
+
+  const legacy = path.join(TMP, `dirs-${++n}`);
+  const LA = path.join(legacy, '.cc-code', 'active');
+  fs.mkdirSync(LA, { recursive: true });
+  fs.writeFileSync(path.join(LA, 'ux.md'), DUPS, 'utf8');
+  const legacyRes = runL(legacy, ['--only', 'ux']);
+  assertEq(legacyRes.status, 1, '旧结构仍应报 testid 重复');
+  assert(/testid「dup-id」.*重复/.test(legacyRes.stdout), legacyRes.stdout);
 });
 
 console.log(`\nRESULT pass=${pass} fail=${fail}`);

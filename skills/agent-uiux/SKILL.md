@@ -6,7 +6,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 
 # agent-uiux — 「风格已定未实现」落地执行器
 
-> **纯执行器**：只执行已批准的改版（`status.md`「风格：」= `已定未实现`，且 `design.md` 第0章 = 改版待实现），**不定风格、不规划**。判据以 `status.md` 为准（`design.md` 第0章 只在 status 缺失时兜底）。风格由 `/cc-code:plan-uiux`（模式二 改版）经主人「定了」落盘，本命令只把它落进代码。
+> **纯执行器**：只执行已批准的改版（`active/global/status.md`「风格：」= `已定未实现`，且 `active/global/design.md` 第0章 = 改版待实现），**不定风格、不规划**。判据以 `active/global/status.md` 为准（`active/global/design.md` 第0章 只在 status 缺失时兜底）。风格由 `/cc-code:plan-uiux`（模式二 改版）经主人「定了」落盘，本命令只把它落进代码。
 > **主控是编排者，不扮演任何角色**：派哪个 agent 就是哪个角色，角色权限唯一出处 = `active/Agent.md` 第三章；主控的写权限见 `active/Agent.md` 第一章，⛔ 不写 L1~L3 文件。
 > **运行中零提问**：碰「不可改」的部分挂起，其余模块照跑，结尾一次交人（唯一出处 = `../cc-code/references/handoff.md` 第九章）。
 > **⛔ 本命令不派 uiux**：uiux 只在 `plan-mvp` / `plan-feature` / `plan-uiux` 出场；本命令的执行角色只有 `dev`（改实现，一次完整实现）。
@@ -28,8 +28,8 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 1. 确认项目根存在 `.cc-code/`（否则提示先 `/cc-code:init`）。
 2. 确认角色可用：`dev`（⛔ 不派 uiux）。
 3. **开工定位（⭐第一动作，见下节）**——定位失败即拒跑，后续检查全免。
-4. **设计规格**：**先读 `status.md`「风格：」并以它为准**——`已锁` → ⛔ 报「风格已落地，无事可做」并结束（`design.md` 第0章 待 uiux 下次出场补写，以 status 为准）；`未锁 / 未锁（冷启动豁免）` → ⛔ 拒跑（未定 → `plan-uiux`）；`无前端` → ⛔ 拒跑，本命令不适用；`已定未实现` → 继续核对 `active/design.md` 第0章 = `改版待实现` 且「本次改版范围」写清受影响页面与改动面，不符 → ⛔ 拒跑（未规划 → `plan-feature`；缺陷 → `plan-debug`）。status 缺失时才回退按 `design.md` 第0章 判。
-5. **家族与主题**：`project.md` 第一章第1节 有家族 / 各端组件库 / 主题入口 / 图标库 / 片段白名单。缺任一 → ⛔ 拒跑，按 `../cc-code/references/handoff.md` 第九章 出交人报告（下一步 `/cc-code:plan-feature`，补契约归 `architect`），⛔ 不自带命令。
+4. **设计规格**：**先读 `active/global/status.md`「风格：」并以它为准**——`已锁` → ⛔ 报「风格已落地，无事可做」并结束（`active/global/design.md` 第0章 待 uiux 下次出场补写，以 status 为准）；`未锁 / 未锁（冷启动豁免）` → ⛔ 拒跑（未定 → `plan-uiux`）；`无前端` → ⛔ 拒跑，本命令不适用；`已定未实现` → 继续核对 `active/global/design.md` 第0章 = `改版待实现` 且「本次改版范围」写清受影响页面与改动面，不符 → ⛔ 拒跑（未规划 → `plan-feature`；缺陷 → `plan-debug`）。status 缺失时才回退按 `active/global/design.md` 第0章 判。
+5. **家族与主题**：`active/global/project.md` 第一章第1节 有家族 / 各端组件库 / 主题入口 / 图标库 / 片段白名单。缺任一 → ⛔ 拒跑，按 `../cc-code/references/handoff.md` 第九章 出交人报告（下一步 `/cc-code:plan-feature`，补契约归 `architect`），⛔ 不自带命令。
 6. 执行 `/cc-code:cc-code` 完成会话开启协议，锁定当前坐标。
 7. **团队名单守卫（1.19.0）**：`bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 设计负责人`；`ROLE=denied` → ⛔ 拒跑，原话告知主人找名单里的设计负责人；`open` / `ok` 放行（规则唯一出处 = `active/Agent.md` 第四章第 9 条）。
 
@@ -81,10 +81,10 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 | :--- | :--- |
 | 全部完成 | 本次改版任务已全部完成 → 跳过 |
 | `ok` | 模块清单与依赖序照抄进 Workflow（`$CLAUDE_PLUGIN_ROOT/skills/cc-code/references/modules.workflow.js`），**一次调用跑完整个改版**；每模块完成跑 `tasks-plan.sh done <该模块任务号>` 落账 + git 归属核对；Workflow 不可用 → 唯一回退：单条消息并发派多个 Agent（任务单与口径完全相同，按同一依赖顺序与并发上限推进） |
-| `none`（含 `tasks.md` 没有改版行且 architect 判定无需拆） | 单线程派 dev，开工前报一行「本次改版单线程（无模块）」 |
-| `invalid` | **响亮降级**：单线程跑完，交人报告第一行写明「本次未并发：\<ERROR 的人话\>；修表走 /cc-code:plan-feature」，并在 `status.md` 卡点写一行；⛔ 不修表、⛔ 不静默 |
+| `none`（含 `global/tasks.md` 没有改版行且 architect 判定无需拆） | 单线程派 dev，开工前报一行「本次改版单线程（无模块）」 |
+| `invalid` | **响亮降级**：单线程跑完，交人报告第一行写明「本次未并发：\<ERROR 的人话\>；修表走 /cc-code:plan-feature」，并在 `active/global/status.md` 卡点写一行；⛔ 不修表、⛔ 不静默 |
 
-> ⛔ 执行器不自行拆模块：改版任务行的补写只经 architect（主控派，就地补写 `tasks.md`，模块与依赖对照 `project.md`「模块归属」表）；每模块完成时的落账、归属核对、Workflow 编排与回退细则唯一出处 = `../cc-code/references/modules.md`。
+> ⛔ 执行器不自行拆模块：改版任务行的补写只经 architect（主控派，就地补写 `active/global/tasks.md`，模块与依赖对照 `active/global/project.md`「模块归属」表）；每模块完成时的落账、归属核对、Workflow 编排与回退细则唯一出处 = `../cc-code/references/modules.md`。
 
 ## 功能执行规范
 
@@ -92,22 +92,22 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
 
 | 项 | 内容 |
 | --- | --- |
-| 范围 | `design.md` 全文件（视觉唯一依据）；`project.md` 第一章第1节（家族 / 主题入口 / 图标库）与 第六章（驱动工具 / 视口 / 亮暗）；`ux.md` 只读本次改版范围内的页章（仅在 `design.md` 要求调整布局时）；模块归属以 `project.md`「模块归属」表为准；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` 第四章第 7 条） |
-| 做 | ① 按 `design.md` **重新生成各端主题文件**（生成物，⛔ 禁手改）② 按 `design.md` 调组件长相与页面布局（栅格 / 间距 / 构图 / 图标图像 / 动效按已锁数值）③ 只改本次改版范围；⛔ 不新造数值、不引第二家族 / 第二图标库、不在主题入口外写色值字面量 |
-| 挂起 | 碰到跨页流转 / 五态 / testid / 接口契约 / 数据契约 / 需要新增页面 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；`design.md` 自相矛盾或与 `ux.md` 布局相抵 → 同样挂起（规格归 uiux）。主控按 `../cc-code/references/handoff.md` 第九章 记进挂起清单，⛔ 运行中不问主人 |
+| 范围 | `active/global/design.md` 全文件（视觉唯一依据）；`active/global/project.md` 第一章第1节（家族 / 主题入口 / 图标库）与 第六章（驱动工具 / 视口 / 亮暗）；`active/pages/<页码>/ux.md` 只读本次改版范围内的页目录（仅在 `global/design.md` 要求调整布局时）；模块归属以 `active/global/project.md`「模块归属」表为准；派单另列 `.cc-code/references/INDEX.md`（经验索引，命中主题才打开；规则见 `Agent.md` 第四章第 7 条） |
+| 做 | ① 按 `active/global/design.md` **重新生成各端主题文件**（生成物，⛔ 禁手改）② 按 `active/global/design.md` 调组件长相与页面布局（栅格 / 间距 / 构图 / 图标图像 / 动效按已锁数值）③ 只改本次改版范围；⛔ 不新造数值、不引第二家族 / 第二图标库、不在主题入口外写色值字面量 |
+| 挂起 | 碰到跨页流转 / 五态 / testid / 接口契约 / 数据契约 / 需要新增页面 → 挂起该部分及依赖它的部分，不动，在报告「挂起」里用业务语言写（技术细节另列），其余照做；`global/design.md` 自相矛盾或与页面 `ux.md` 布局相抵 → 同样挂起（规格归 uiux）。主控按 `../cc-code/references/handoff.md` 第九章 记进挂起清单，⛔ 运行中不问主人 |
 | 输出 | 主题再生成清单 + 改动页清单 + 完成报告（「完成任务号」+ 「采纳经验」一行，格式见 `Agent.md` 第四章第 7 条） |
 | ✅ 每模块完成后 | 主控跑 `tasks-plan.sh done <该模块任务号>` + git 归属核对，再执行 `/cc-code:cc-code` 校准（静默） |
 
 ## 改动边界（可改 / 不可改）
 
-| 可改（按 `design.md` 已定值） | 不可改（碰即挂起，第九章） |
+| 可改（按 `global/design.md` 已定值） | 不可改（碰即挂起，第九章） |
 | :--- | :--- |
 | 各端主题文件（重新生成） | 跨页流转 / 路由结构 |
-| 组件长相（第八章 的覆盖值） | 该页交互五态判定项（`ux.md` 该页 <页章号>.3 五态矩阵） |
-| 页面布局与构图（栅格 / 间距 / 断点表现 / 构图族） | 该页可交互元素与 testid（`ux.md` 该页 <页章号>.4 元素清单） |
+| 组件长相（第八章 的覆盖值） | 该页交互五态判定项（`pages/<页码>/ux.md` 该页 <页章号>.3 五态矩阵） |
+| 页面布局与构图（栅格 / 间距 / 断点表现 / 构图族） | 该页可交互元素与 testid（`pages/<页码>/ux.md` 该页 <页章号>.4 元素清单） |
 | 图标与图像处理、动效时长与曲线 | 接口契约 / 数据契约 |
 | 组件陈列页的状态呈现 | 新增页面（归 `plan-feature`） |
-| — | 需求断言（`prd.md` 第1.5节）与设计数值本身（归 `plan-uiux`） |
+| — | 需求断言（各模块 `prd.md` 断言表）与设计数值本身（归 `plan-uiux`） |
 
 > 需要动「不可改」列 → 挂起该部分，其余照做；结尾交人报告的下一步把它转给对应写者（uiux / pm / architect，经 `plan-feature` / `plan-uiux`），改完再回本命令；⛔ 边做边改。
 
@@ -123,7 +123,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdat
  ② 主控更新 status.md：「风格：」已定未实现 → 已锁；下一步清空本改版指向
       「开发」行写成「完成 · 改版 · <日期>」（「检测」行不动——由脚本 verify
       与 /cc-code:check-fix 决定，代码一变自然过期；任务进度无 status 行，
-      进度唯一出处 = active/tasks.md 状态列）
+      进度唯一出处 = active/global/tasks.md 状态列）
       ⛔ 本命令不改 design.md 第0章（uiux 唯一写者，且 uiux 不出场）
       主控在下一步留一句「design.md 第0章 待 uiux 下次出场补写已锁定」，补写前执行器以 status.md 为准
     ▼

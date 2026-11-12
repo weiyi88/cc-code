@@ -8,9 +8,9 @@ disable-model-invocation: true
 # /cc-code:deploy — 上线编排器（一个命令，任意平台组合）
 
 > **定位**：工作流最后一棒。只把 dev 一次完整实现的代码发到线上、开通云资源、上线冒烟、留现状。
-> **事实来源**：`active/project.md` 第八章 部署契约（组件 × 平台 × 密钥 × 健康检查）。命令只读契约，⛔ 不凭记忆猜平台。
+> **事实来源**：`active/global/project.md` 第八章 部署契约（组件 × 平台 × 密钥 × 健康检查）。命令只读契约，⛔ 不凭记忆猜平台。
 > **平台知识**：`references/<平台>.md`，契约里用到哪个平台只读哪一份。加平台 = 加一份文档，⛔ 不加命令。
-> **平台选用**：以场域档案 `delivery.deployTargets` 为准（缺省空 = 按 `project.md` 第8章契约里写到的平台）；生效值见 `.cc-code/.runtime/profile.effective.md` 的 `## deploy` 一节。档案里登记了但 references 没有对应文档的平台 → 交人补文档，⛔ 现场自造命令。
+> **平台选用**：以场域档案 `delivery.deployTargets` 为准（缺省空 = 按 `active/global/project.md` 第8章契约里写到的平台）；生效值见 `.cc-code/.runtime/profile.effective.md` 的 `## deploy` 一节。档案里登记了但 references 没有对应文档的平台 → 交人补文档，⛔ 现场自造命令。
 
 | 用法 | 场景 | 判据 |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ disable-model-invocation: true
 | --- | --- |
 | 有 `.cc-code/active/` | 指路 `/cc-code:init` |
 | 主干全量重跑闸（1.21.0，项目有 `.cc-code/` 且在主干上时）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/check-scope.sh" rerun` —— 在**合并后的主干**上重跑全部已落盘检测（`.cc-code/test/check/**/run.sh`，零 LLM），全过才放行。检测状态是本机签字单，不看它；换哪台机器、谁上线都能跑 | `RERUN failed>0` → 停，列出失败的检测与断言号，指路 `/cc-code:plan-debug`，⛔ 不代修；4（非 cc-code 项目）→ 不适用，放行；没有任何已落盘检测 → 报一行「无检测脚本可重跑，冒烟照做」，⛔ 不阻断 |
-| `status.md` 无未结挂起 | 列出未结挂起，请主人先处理 |
+| `active/global/status.md` 无未结挂起 | 列出未结挂起，请主人先处理 |
 | 团队名单守卫（1.19.0）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 上线负责人`（`deploy rollback` 同样要过） | `ROLE=denied` → 拒绝，原话告知主人找名单里的上线负责人；`open`（没有 `team.md`，不设防）/ `ok` 放行。规则唯一出处 = `active/Agent.md` 第四章第 9 条 |
 | 工作区干净（无未提交改动） | 列出文件，问主人是否提交；⛔ 不擅自提交 |
 
@@ -63,7 +63,7 @@ disable-model-invocation: true
 
 ### ① 读部署契约
 
-- 读 `project.md` 第八章 四张表，只读。
+- 读 `active/global/project.md` 第八章 四张表，只读。
 - 有缺项 / 整节空白（老项目 / 规划时没填）：**派 `architect`（全新上下文）补 第八章**，⛔ 主控不自己写、不自己探测、不替主人回答。
 
 ```
@@ -87,7 +87,7 @@ disable-model-invocation: true
 | 平台已登录 | 每个用到的平台跑其文档「登录检查」 |
 | 密钥齐 | 第8.3节 每个变量名在目标环境都已存在（只比名字，⛔ 不读值） |
 | 回调已登记 | 第8.4节 每条回调都含正式域名——平台查不到的，请主人逐条确认 |
-| 能构建能迁移 | 按生产配置本地构建通过（构建命令取 `project.md`，⛔ 不写死）；有数据库则迁移 dry-run 通过（迁移工具见 第8.1节） |
+| 能构建能迁移 | 按生产配置本地构建通过（构建命令取 `active/global/project.md`，⛔ 不写死）；有数据库则迁移 dry-run 通过（迁移工具见 第8.1节） |
 
 ### ⑤ 发布
 
@@ -114,7 +114,7 @@ disable-model-invocation: true
  重跑上线冒烟 → 记入里程碑 → 结束
 ```
 
-> 平台回滚只回代码，不回库结构：数据库一行的回滚方式以 第8.1节 为准，所以迁移必须兼容上一版代码（细则见 `project.md` 第八章）。
+> 平台回滚只回代码，不回库结构：数据库一行的回滚方式以 第8.1节 为准，所以迁移必须兼容上一版代码（细则见 `active/global/project.md` 第八章）。
 
 ## ⛔ 铁律（本命令唯一规则源）
 
@@ -131,7 +131,7 @@ disable-model-invocation: true
 
 | 文件 | 写者 |
 | :--- | :--- |
-| `project.md` 第八章 部署契约 | `architect`（主控只读，⛔ 不代写） |
+| `active/global/project.md` 第八章 部署契约 | `architect`（主控只读，⛔ 不代写） |
 | 平台配置文件里的资源标识（首次开通后） | `dev`（主控派发，只写标识） |
 
-> 其余（主控写 `status.md` 与 milestone 行、本命令不碰的 prd / ux / data / api / 业务代码）见 `active/Agent.md` 第一章 / 第三章；角色权限的单一出处 = Agent.md 第三章，主控是编排者，不扮演任何角色。
+> 其余（主控写 `active/global/status.md` 与 milestone 行、本命令不碰的 prd / ux / data / api / 业务代码）见 `active/Agent.md` 第一章 / 第三章；角色权限的单一出处 = Agent.md 第三章，主控是编排者，不扮演任何角色。

@@ -84,6 +84,37 @@ const agentRows = (section(readme, '## Agent').match(/^\| `[a-z0-9_-]+` \|/gm) |
 const agentFiles = fs.readdirSync(path.join(ROOT, 'agents')).filter((f) => f.endsWith('.md')).length;
 check('README Agent 表行数 == agents 文件数', agentRows === agentFiles);
 
+// 并发取值契约：唯一来源 = tasks-plan.sh plan 输出行里的 concurrency=；提 tasks.md 头部只允许是禁止性表述
+const concurrencyDocs = [
+  'skills/cc-code/references/modules.md',
+  'skills/check-fix/SKILL.md',
+];
+const staleConcurrencySource = [];
+for (const file of concurrencyDocs) {
+  read(file).split('\n').forEach((line, i) => {
+    if (!/concurrency|并发/.test(line)) return;
+    if (!/tasks\.md`?\s*头部/.test(line)) return;
+    if (/不回读/.test(line)) return;
+    staleConcurrencySource.push(`${file}:${i + 1}  ${line.trim()}`);
+  });
+}
+if (staleConcurrencySource.length) {
+  console.log(`  并发取值仍指向 tasks.md 头部：\n    ${staleConcurrencySource.join('\n    ')}`);
+}
+check('并发取值不指向 tasks.md 头部（modules.md / check-fix）', staleConcurrencySource.length === 0);
+
+const missingConcurrencyGuide = [];
+for (const file of concurrencyDocs) {
+  const lines = read(file).split('\n').filter((line) => /concurrency/.test(line));
+  const hasGuide = lines.some((line) => line.includes('tasks-plan.sh') && /concurrency/.test(line));
+  if (!hasGuide) {
+    const shown = lines.length ? lines.map((l, i) => `      ${file}: ${l.trim()}`).join('\n') : `      ${file}: 无 concurrency 行`;
+    missingConcurrencyGuide.push(`    ${file} 缺「tasks-plan.sh + concurrency=」取值指引\n${shown}`);
+  }
+}
+if (missingConcurrencyGuide.length) console.log(`  并发取值指引缺失：\n${missingConcurrencyGuide.join('\n')}`);
+check('并发取值指引写明 tasks-plan.sh 的 concurrency 取值', missingConcurrencyGuide.length === 0);
+
 console.log(`\n${pass} passed, ${failures.length} failed`);
 if (failures.length) {
   console.log(failures.map((f) => `FAILED: ${f}`).join('\n'));

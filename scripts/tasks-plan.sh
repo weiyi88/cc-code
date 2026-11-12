@@ -53,8 +53,16 @@ DIR="$(cd "$(dirname "$FILE")" && pwd)"
 PROJECT="$DIR/project.md"
 [ -f "$PROJECT" ] || PROJECT=/dev/null
 
+# 1.29.0：读取前自补建场域档案快照——按内容比对，变了才重建；失败按缺省值继续（⛔ 不阻断）
+CC_DIR="$(dirname "$DIR")"
+PROJECT_ROOT="$(dirname "$CC_DIR")"
+PLUGIN_ROOT="$(cd "$HERE/.." && pwd)"
+PROFILE_ENV="$CC_DIR/.runtime/profile.env"
+if command -v node >/dev/null 2>&1; then
+  node "$PLUGIN_ROOT/scripts/profile-merge.mjs" "$PROJECT_ROOT" --ensure >/dev/null 2>&1 || true
+fi
+
 # 1.26.0：并发上限优先读场域档案快照（profile.env）；缺失时退回 tasks.md 头部一行
-PROFILE_ENV="$(dirname "$DIR")/.runtime/profile.env"
 CONC=""
 if [ -f "$PROFILE_ENV" ]; then
   # shellcheck disable=SC1090
@@ -122,6 +130,10 @@ function readtables(   line, n, i, c, mode, np, nd, toks, p, d, tid, tok) {
 '
 
 case "$SUB" in
+  concurrency)
+    printf 'concurrency=%s\n' "${CONC:-3}"
+    exit 0
+    ;;
   plan)
     SEL="$ARG1"
     [ -n "$SEL" ] || { echo "用法: tasks-plan.sh plan <选择器> [--file <tasks.md>]"; exit 3; }

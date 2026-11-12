@@ -28,7 +28,7 @@ disable-model-invocation: true
 | 有可提交的改动（未提交改动，或当前分支有未推送的提交） | 告诉主人「没有可交付的改动」 |
 | 有远端仓库 | 告诉主人先配置远端 |
 | 改动里没有密钥与环境文件 | 列出文件，停；⛔ 不替主人删、不读值 |
-| 功能 / 修复：`status.md` 无未结挂起，且本次增量已完成 | 指路对应的 `agent-*` 命令 |
+| 功能 / 修复：`active/global/status.md` 无未结挂起，且本次增量已完成 | 指路对应的 `agent-*` 命令 |
 | 文档：改动只有文档 | 无需增量完成判定 |
 | 团队检查：`git fetch origin <主干>`（只取不并）→ `scripts/team-check.sh collide origin/<主干>`（零 LLM，只对照） | `CHECK=fail`：撞号 → 只顺延**本分支新增**的编号，由写者 agent 改（prd→pm；ux→uiux，主控不自己改；tasks.md 是本机文件已不查 T 号）→ **自动 `check-scope.sh rerun` 重跑全部已落盘检测**（零 LLM）→ 全过则 `check-scope.sh pass` 自动重新收口（范围说明注明「pr 顺延编号后重跑」）继续交付；不过才停下交人。重查 ≤3 轮。`GUARD` → 原话告知主人找名单里的维护者，本次不提交 |
 
@@ -78,7 +78,7 @@ disable-model-invocation: true
 | 范围 | 本分支相对主干的**全部提交**（可能包含多个任务）；architect 按这个范围交回，不只看最后一个提交 |
 | 判据 | 决策日志只在改动碰到「高风险区域」时才要；「高风险区域」清单只在业务仓库的审查规则文件里（路径见场域档案 `delivery.reviewRulesPath`，缺省 `review.md`；模板见插件 `templates/review.md`），本命令只读，⛔ 不抄副本。文件缺失且 `delivery.fallbackHighRisk = true` → 按内置兜底清单判（迁移 / 认证与权限 / 支付 / 删除 / 外部回调 / 依赖与构建链 / 密钥），报告里注明 |
 | 交回 | 出事怎么撤 · 关联规格 · 影响面 + 决策日志三段（为什么这样做 · 考虑过、放弃了什么 · 风险与兜底） |
-| 来源 | 出事怎么撤 = 摘抄 `project.md` 第八章 回滚方式与功能开关；关联规格 = prd 断言原文或 bugs 条目原文（触发步骤与预期）；影响面 = 改动涉及的模块 / 接口 / 页面 |
+| 来源 | 出事怎么撤 = 摘抄 `active/global/project.md` 第八章 回滚方式与功能开关；关联规格 = prd 断言原文或 bugs 条目原文（触发步骤与预期）；影响面 = 改动涉及的模块 / 接口 / 页面 |
 | 边界 | architect 只读、不落盘；交不出的项交回主控，由主控一次一项问主人 |
 
 ### ⑤ 分支命名
@@ -120,6 +120,6 @@ disable-model-invocation: true
 | :--- | :--- |
 | 开分支（仅在主干上直接来时）、提交、推送、建合并请求 | 主控（`active/Agent.md` 第一章 唯一显式例外，仅限本命令） |
 | 出事怎么撤 · 关联规格 · 影响面 · 决策日志三段 | `architect` 只读交回（主控只搬运） |
-| `status.md` 坐标、milestone 一行 | 主控 |
+| `active/global/status.md` 坐标、milestone 一行 | 主控 |
 
 > 其余（本命令不碰的 prd / ux / design / project / data / api / gates / bugs / 业务代码）见 `active/Agent.md` 第一章 / 第三章；角色权限的单一出处 = Agent.md 第三章，主控是编排者，不扮演任何角色。

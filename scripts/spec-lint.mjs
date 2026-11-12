@@ -39,6 +39,11 @@ const ACTIVE = path.join(root, '.cc-code', 'active');
 if (!fs.existsSync(ACTIVE)) usageFail(`不是 cc-code 项目（没有 ${ACTIVE}）`);
 if (only) only = new Set(only.split(',').map((s) => s.trim()));
 
+// 目录化规格（active/modules/ 存在）时：结构问题归 scripts/spec-check.mjs，本工具只按
+// 现有单文件规则检查仍然存在的文件，旧单文件缺失不算违规。
+const GLOBAL = path.join(ACTIVE, 'global');
+const HAS_MODULES = fs.existsSync(path.join(ACTIVE, 'modules'));
+
 function usageFail(msg) {
   console.error(`USAGE-ERROR ${msg}`);
   process.exit(2);
@@ -73,7 +78,14 @@ function readStrict(fp) {
 }
 
 const DOC = {};
-for (const f of FILES) DOC[f] = readStrict(path.join(ACTIVE, f));
+function readDoc(f) {
+  const primary = path.join(ACTIVE, f);
+  if (fs.existsSync(primary)) return readStrict(primary);
+  const alt = path.join(GLOBAL, f);
+  if (fs.existsSync(alt)) return readStrict(alt);
+  return null;
+}
+for (const f of FILES) DOC[f] = readDoc(f);
 
 const CN_NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 function cnNum(s) {
@@ -141,6 +153,7 @@ function checkEncoding() {
 function checkPlaceholders(f, required) {
   const d = DOC[f];
   if (!d) {
+    if (HAS_MODULES) return;
     add(mode === 'gate' ? 'error' : 'warning', f, 0, '文件不存在', required ? `${f} 必须存在` : `${f} 建议存在`);
     return;
   }
@@ -270,16 +283,19 @@ function checkUx() {
     if (missing.length) add('error', 'ux.md', v.line, `元素 ${k} 缺态 ${missing.join('/')}`, '五态 i/l/s/e/m 必须齐全（不适用写 N/A+原因）');
   }
 
-  const seen = new Map();
-  for (const t of tablesOf(d)) {
-    if (!t.header.includes('testid')) continue;
-    const ti = t.header.indexOf('testid');
-    for (const r of t.rows.slice(1)) {
-      if (isSep(r.cells)) continue;
-      const tid = (r.cells[ti] || '').replace(/`/g, '').trim();
-      if (!tid || unfilled(tid)) continue;
-      if (seen.has(tid)) add('error', 'ux.md', r.line, `testid「${tid}」与第 ${seen.get(tid)} 行重复`, 'testid 全项目唯一');
-      else seen.set(tid, r.line);
+  // 目录化后页面分散在 pages/*/ux.md，单文件已无法证明全项目唯一：交给 spec-check。
+  if (!HAS_MODULES) {
+    const seen = new Map();
+    for (const t of tablesOf(d)) {
+      if (!t.header.includes('testid')) continue;
+      const ti = t.header.indexOf('testid');
+      for (const r of t.rows.slice(1)) {
+        if (isSep(r.cells)) continue;
+        const tid = (r.cells[ti] || '').replace(/`/g, '').trim();
+        if (!tid || unfilled(tid)) continue;
+        if (seen.has(tid)) add('error', 'ux.md', r.line, `testid「${tid}」与第 ${seen.get(tid)} 行重复`, 'testid 全项目唯一');
+        else seen.set(tid, r.line);
+      }
     }
   }
 
@@ -474,7 +490,8 @@ function checkTasks() {
 
   const lintPath = path.join(PLUGIN_DIR, 'tasks-lint.sh');
   if (!fs.existsSync(lintPath)) { add('warning', 'tasks.md', 0, 'tasks-lint.sh 不存在', '深度任务体检被跳过'); return; }
-  const r = spawnSync('bash', [lintPath, ACTIVE], { encoding: 'utf8' });
+  const tasksDir = fs.existsSync(path.join(ACTIVE, 'tasks.md')) ? ACTIVE : GLOBAL;
+  const r = spawnSync('bash', [lintPath, tasksDir], { encoding: 'utf8' });
   if (r.status === 2) { add('warning', 'tasks.md', 0, 'tasks-lint 找不到 tasks.md', '—'); return; }
   for (const l of (r.stdout || '').split('\n')) {
     if (l.startsWith('ERROR')) add('error', 'tasks.md', 0, l.replace(/^ERROR\s*/, ''), '见 scripts/tasks-lint.sh 检查规则');
@@ -515,6 +532,9 @@ if (want('design')) checkDesign();
 if (want('status')) checkStatus();
 if (want('tasks')) checkTasks();
 
+if (HAS_MODULES) {
+  console.log('INFO 检测到目录结构（active/modules/）：分目录规格的完整结构检查请跑 scripts/spec-check.mjs；本工具只按单文件规则检查存在的文件，跨文件唯一性（testid）交由 spec-check，不做重复判定');
+}
 for (const l of [...errors, ...warnings]) console.log(l);
 console.log(`LINT=${errors.length ? 'fail' : 'ok'} errors=${errors.length} warnings=${warnings.length} mode=${mode}`);
 process.exit(errors.length ? 1 : 0);

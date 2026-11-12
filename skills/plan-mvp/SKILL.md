@@ -8,13 +8,13 @@ disable-model-invocation: true
 # /cc-code:plan-mvp — MVP 规划编排器（边问边写，机器不等人）
 
 > **本命令的主控只是传话员**：问需求的是 `pm` agent，问界面、布局与交互原型的是 `uiux` agent，问技术的是 `architect` agent。主控不读代码、不读技术文档、不思考需求、不替主人回答。
-> **产出全部规划产物**：prd（pm）+ ux（uiux）+ project / tasks / data / api（architect）。`design.md` 的视觉内容本命令不写（留给 `/cc-code:plan-uiux` 定风格）；仅无前端项目由 uiux 把 第0章 状态行改写为「不适用（无前端）」。
+> **产出全部规划产物**：prd（pm）+ ux（uiux）+ project / tasks / data / api（architect）。`active/global/design.md` 的视觉内容本命令不写（留给 `/cc-code:plan-uiux` 定风格）；仅无前端项目由 uiux 把 第0章 状态行改写为「不适用（无前端）」。
 > **没有批准关卡，也不进规划模式**：每个角色把一个模块敲定就立刻经 `spec-write.mjs` 写进 active；有合理默认的先按默认写并标「待确认」，主人的回答随时到达，到达后就地改写那一小节。主人想改直接说，或改文件，或重跑本命令。
 
 ## 铁律（违反即失败）
 
 ### 铁律 1：模块是唯一单位
-问、读、写、对账都按模块。pm 先交一张「模块清单」（模块码 / 一句话 / 依赖 / 顺序），之后每个角色一次只处理一个模块；写入一律走 `spec-write.mjs`，内容只经标准输入传入，⛔ 不写草稿文件，⛔ 不用 Write / Edit 直接改 active。
+问、读、写、对账都按模块。pm 先交一张「模块清单」（模块码 / 一句话 / 依赖 / 顺序），之后每个工作实例一次只处理一个模块 / 页面（拆分见 `skills/cc-code/references/modules.md` 第十章）；写入一律走 `spec-write.mjs`，内容只经标准输入传入，⛔ 不写草稿文件，⛔ 不用 Write / Edit 直接改 active。
 
 ### 铁律 2：主控只传话
 主控能做 / 不能做的清单单一出处 = `active/Agent.md` 第一章、第五章，本命令不复述。
@@ -28,9 +28,10 @@ pm 问业务逻辑、uiux 问页面布局与交互、architect 问技术方案�
 > **前端形态不发问卷**：pm 按 `skills/cc-code/references/frontend-forms.md` 从主人的产品雏形推断「有哪几端、每端什么形态」，连同默认技术栈与组件库家族写进需求摘要（格式：我替你选了……原因……想改就说）；真推不出才问一句。
 
 ### 铁律 5：启动即并行，pm 先行，其余按模块流水追
-先由脚本生成最小上下文包，再在同一条消息里并发创建 pm / uiux / architect：pm 立即正式工作；uiux 与 architect 读完预热包后，一旦 pm 交出模块清单就开始。三者全程只创建一次，后续一律 SendMessage 续接原实例。uiux 与 architect 按 pm 的模块顺序各自流水落盘；architect 先做不依赖页面的契约，页面清单到达后补页面相关部分。architect ⛔ 不读 design.md。
+先由脚本生成最小上下文包，再在同一条消息里并发创建 pm / uiux / architect：pm 立即正式工作；uiux 与 architect 读完预热包后，一旦 pm 交出模块清单就开始。三者全程只创建一次，后续一律 SendMessage 续接原实例。uiux 与 architect 按 pm 的模块顺序各自流水落盘；architect 的 project / data / api 三件只依赖 prd，可与 uiux 同时推进，tasks 的前端任务行等 ux 页面清单到达后再补（⛔ 不阻塞其余三件；页面清单长期缺失则挂起前端任务行并在报告说明）。architect ⛔ 不读 design.md。
+> **多实例边界**：以上「只创建这一次」指三个**主实例**；主实例先定稿全局文件，再按文件另派工作实例（pm 按模块 / uiux 按页）。实例拆分、并发上限、失败挂起与回退的唯一出处 = `skills/cc-code/references/modules.md` 第十章，本命令不复述。
 
-> 读规格也按模块切片：角色只读「目录 + 当前模块那一节」，经 `context-pack.mjs --stage module --module <模块码> --page <页码>` 产出的切片包（规则单一出处 = `active/Agent.md` 第四章第 11 条），⛔ 不整份读 prd / ux / api / data。
+> 读规格也按模块切片：角色只读「目录 + 当前模块 / 页面目录」，按目录命中（`active/modules/<模块码>-*` / `active/pages/<页码>-*`），经 `context-pack.mjs --stage module --module <模块码> --page <页码>` 产出的切片包（规则单一出处 = `active/Agent.md` 第四章第 11 条），⛔ 不整份读 prd / ux / api / data。
 
 ---
 
@@ -53,10 +54,10 @@ Step3 pm 先出「模块清单」（模块码 / 一句话 / 依赖 / 顺序）
       经 spec-write 写入 prd.md，主控 plan-queue ready-prd
       同一条消息续接 uiux 与 architect，把模块清单交给它们
      ↓
-Step4 按模块流水，三条线并行、各写各的文件，机器不等主人
-      ┌─ pm        逐模块：能定的写，有分歧的 offer 进队列，模块写完立即 spec-write 落盘
-      ├─ uiux      逐模块追 pm：页面清单先出（ready-ux），再写该模块的页面与元素；写入 ux.md
-      └─ architect 先做不依赖页面的契约；页面清单到达后补页面相关部分；写入 project / data / api / tasks
+Step4 按文件并行，三条线各写各的文件，机器不等主人（拆分、并发上限与失败挂起见 modules.md 第十章）
+      ┌─ pm        主实例先定模块清单与契约卡三行元数据（契约卡交 architect 落盘）；随后按模块派工作实例写各模块 prd.md；收尾由主实例做一次只读冲突扫描
+      ├─ uiux      主实例先出页面清单（ready-ux）；随后按页派工作实例写各页 ux.md；design.md 永远单实例
+      └─ architect project / data / api 三件只依赖 prd，与 uiux 并行；tasks 前端行等页面清单到达后补（⛔ 不阻塞其余三件，缺失则挂起并在报告说明）
       每次写入都经 spec-write.mjs（内容只走标准输入）；写后自动体检，只回违规项
      ↓
 Step5 主控逐题把队列里就绪的问题交给主人（plan-queue next）
@@ -120,8 +121,8 @@ pm 就地改写 prd 对应模块小节（spec-write），并交回「修订摘�
 | 启动 architect（预热） | 生成器产出的技术预热包 + 通用代码事实 | 一行 READY；不问主人、不写文件 |
 | 续接 pm | 原上下文 + 主人原话 | 模块清单；逐模块写入 prd 并回报；或一个候选问题 |
 | 续接 uiux（模块清单后） | 原预热上下文 + 模块清单；之后读该模块在 prd 里刚写入的那一节 | 页面清单；逐模块写入 ux；或一个页面问题 |
-| 续接 architect（模块清单后） | 原预热上下文 + 模块清单 | 页面无关的契约已写入；或一个技术问题 |
-| 续接 architect（页面清单后） | 原上下文 + uiux 页面清单；读已写入的 prd / ux 对应模块节 | 页面相关契约与任务行写入 project / tasks / data / api，附 LINT 行 |
+| 续接 architect（模块清单后） | 原预热上下文 + 模块清单 | project / data / api 三件已并行写入；或一个技术问题 |
+| 续接 architect（页面清单到达后补 tasks） | 原上下文 + uiux 页面清单；读已写入的 ux 对应模块节 | tasks.md 的前端任务行补齐（其余三件早已落盘，⛔ 不阻塞），附 LINT 行 |
 
 > 三个角色只在启动时各创建一次；预热完成后上下文保留，后续全部 SendMessage 续接原实例。经验读取与「采纳经验」规则见 `active/Agent.md` 第四章第 7 条；architect 落盘后按该协议后台派 curator。
 
@@ -129,13 +130,13 @@ pm 就地改写 prd 对应模块小节（spec-write），并交回「修订摘�
 
 ## 四、产物（谁写哪个文件见 `active/Agent.md` 第二章 / 第三章）
 
-本命令产出三批文件：pm 写 `prd.md`（含 第0章 需求摘要）；uiux 写 `ux.md`（第一章 前端形态与页面清单、每页 ASCII 原型 / 组件清单 / 五态矩阵 / 可交互元素 / 断点布局 / 边界 Case、跨页流转）；architect 写 `project.md`（含 第一章第1节 前端组件库家族、第六章 测试基建契约、第六章第1节 模块归属表、第七章 日志契约、第八章 部署契约、第九章 指向 tasks.md 的指针）、`tasks.md`（MVP 全量任务行，一张表：任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态）、`data.md`、`api.md`。主控只写 `status.md`（坐标 / 卡点 / 下一步 / 「风格：」行，业务语言）。
+本命令产出三批文件：pm 写 `active/global/prd.md`（含 第0章 需求摘要）与各模块 `active/modules/<模块码>-<中文名>/prd.md`（模块规则 + 本模块断言）；uiux 写 `active/global/ux-flow.md`（第1.1节 前端形态表、第1.2节 页面清单、跨页流转）与各页 `active/pages/<页码>-<页面名>/ux.md`（每页 ASCII 原型 / 组件清单 / 五态矩阵 / 可交互元素 / 断点布局 / 边界 Case）；architect 写 `active/global/project.md`（含 第一章第1节 前端组件库家族、第六章 测试基建契约、第六章第1节 模块归属表、第七章 日志契约、第八章 部署契约、第九章 指向 tasks.md 的指针）、`active/global/tasks.md`（MVP 全量任务行，一张表：任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态）、各模块 `data.md` / `api.md` 与 `active/global/api.md`（全局约定 / 错误码）。主控只写 `active/global/status.md`（坐标 / 卡点 / 下一步 / 「风格：」行，业务语言）。
 
-> `design.md` 的视觉内容不在本命令落盘（仅无前端项目由 uiux 把 第0章 状态行改写为「不适用（无前端）」）：`/cc-code:plan-uiux` 定风格时由 uiux 写视觉内容并按需锁定（状态四值与 `status.md`「风格：」五值的对应关系以 `templates/design.md` 第0.2节 为准）。
-> 判据：能脱离界面存在的 → `prd.md`；页面结构、布局与交互五态 → `ux.md`；换一套皮肤就会变的视觉数值与长相 → `design.md`（归 `plan-uiux`）。各文件的章节结构以 `templates/` 下同名模板为准，本命令不复述。
-> uiux ⛔ 不在 `ux.md` 写任何色值、字体、圆角、阴影、样式实现。
+> `active/global/design.md` 的视觉内容不在本命令落盘（仅无前端项目由 uiux 把 第0章 状态行改写为「不适用（无前端）」）：`/cc-code:plan-uiux` 定风格时由 uiux 写视觉内容并按需锁定（状态四值与 `active/global/status.md`「风格：」五值的对应关系以 `templates/design.md` 第0.2节 为准）。
+> 判据：能脱离界面存在的 → `active/global/prd.md` 与各模块 `prd.md`；页面结构、布局与交互五态 → `active/pages/<页码>/ux.md` 与 `active/global/ux-flow.md`；换一套皮肤就会变的视觉数值与长相 → `active/global/design.md`（归 `plan-uiux`）。各文件的章节结构以 `templates/` 下同名模板为准，本命令不复述。
+> uiux ⛔ 不在页面 `ux.md` 写任何色值、字体、圆角、阴影、样式实现。
 > 角色权限（谁能读什么、写什么）唯一出处 = `active/Agent.md` 第三章，本命令不复述。
-> 模块归属表并入 `project.md` 第六章第1节、任务行并入 `tasks.md`，**不另建方案文件**；格式与铁律见 `templates/tasks.md`，模块协议见 `skills/cc-code/references/modules.md`。`agent-mvp` 是纯执行器，**不再细化任何规划产物**——缺什么本命令补齐。
+> 模块归属表并入 `active/global/project.md` 第六章第1节、任务行并入 `active/global/tasks.md`，**不另建方案文件**；格式与铁律见 `templates/tasks.md`，模块协议见 `skills/cc-code/references/modules.md`。`agent-mvp` 是纯执行器，**不再细化任何规划产物**——缺什么本命令补齐。
 
 ---
 
@@ -161,6 +162,7 @@ pm 就地改写 prd 对应模块小节（spec-write），并交回「修订摘�
 | 任务说明与批准落盘顺序 | `active/Agent.md` 第五章（本命令只写当前调度） |
 | 前端形态与默认选型 | `skills/cc-code/references/frontend-forms.md` |
 | 任务格式与模块协议 | `templates/tasks.md`、`skills/cc-code/references/modules.md` |
+| 规划阶段的实例拆分与按文件并行 | `skills/cc-code/references/modules.md` 第十章 |
 | 执行挂起与交人 | `skills/cc-code/references/handoff.md` 第九章 |
 
 ---
@@ -184,5 +186,5 @@ architect 契约写 project / tasks / data / api       │
 
 ## 八、触发后首步动作
 
-⭐ **第一个动作：运行 Step1 的脚本，取得三个角色的最小上下文包。** 不进规划模式，不先读 `ux.md` / `prd.md` 全文，不先做任何判断。
+⭐ **第一个动作：运行 Step1 的脚本，取得三个角色的最小上下文包。** 不进规划模式，不先读 `active/global/prd.md` / `active/pages/*/ux.md` 全文，不先做任何判断。
 

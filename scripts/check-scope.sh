@@ -10,7 +10,8 @@
 #   rerun            重跑 .cc-code/test/check/ 下全部 run.sh（find 递归，兼容模块目录与 bug-* 子目录）；任一失败退出码 1（deploy 的主干重跑用）
 #   covers [清单]    读断言号清单（缺省 assertions.list），对照 test/check/<模块码>/covers.list 的指纹：
 #                    REUSE（断言原文没变，脚本可复用）/ STALE（断言原文已改，脚本要复判）/ NEW（无记录）
-#                    指纹 = 该断言号在 active/prd|ux|api/data.md 原文行串（排序拼接）的 md5，脚本现算
+#                    指纹 = 该断言号在规格原文（旧 prd|ux|api|data.md 与目录化
+#                    active/global/*.md、active/modules/*/*.md、active/pages/*/ux.md）行串的 md5，脚本现算
 #   covers-write <模块码> <断言号> <脚本相对路径>
 #                    对 test/check/<模块码>/covers.list 就地追加/更新一行（断言号	指纹	脚本路径），指纹现算
 #   pass [范围说明]  检测符合：基线前移到当前，写入状态
@@ -66,13 +67,84 @@ md5_stdin() {
   fi
 }
 
-# 断言指纹 = 该断言号在 active/prd|ux|api/data.md 原文行串（LC_ALL=C 排序后拼接）的 md5；
+# 规格文件清单（指纹用）：旧单文件 + 目录化（global / modules / pages），存在即纳入。
+# 旧结构下这三类目录不存在，输出与改动前一致。
+spec_fingerprint_files() {
+  local f
+  for f in prd ux api data; do
+    if [ -f "$CC/active/$f.md" ]; then printf '%s\n' "$CC/active/$f.md"; fi
+  done
+  if [ -d "$CC/active/global" ]; then
+    find "$CC/active/global" -maxdepth 1 -type f -name '*.md' -print
+  fi
+  if [ -d "$CC/active/modules" ]; then
+    find "$CC/active/modules" -mindepth 2 -maxdepth 2 -type f -name '*.md' -print
+  fi
+  if [ -d "$CC/active/pages" ]; then
+    find "$CC/active/pages" -mindepth 2 -maxdepth 2 -type f -name 'ux.md' -print
+  fi
+  return 0
+}
+
+# 断言来源清单：旧 prd/ux + 目录化 global/*.md、modules/*/prd.md、pages/*/ux.md。
+# 旧结构下等同一句 for f in prd ux。
+spec_assert_files() {
+  local f
+  for f in prd ux; do
+    if [ -f "$CC/active/$f.md" ]; then printf '%s\n' "$CC/active/$f.md"; fi
+  done
+  if [ -d "$CC/active/global" ]; then
+    find "$CC/active/global" -maxdepth 1 -type f -name '*.md' -print
+  fi
+  if [ -d "$CC/active/modules" ]; then
+    find "$CC/active/modules" -mindepth 2 -maxdepth 2 -type f -name 'prd.md' -print
+  fi
+  if [ -d "$CC/active/pages" ]; then
+    find "$CC/active/pages" -mindepth 2 -maxdepth 2 -type f -name 'ux.md' -print
+  fi
+  return 0
+}
+
+# 断言指纹 = 该断言号在规格原文行串（LC_ALL=C 排序后拼接）的 md5；
 # 同一指纹两处现算（covers 与 covers-write），断言原文一变指纹即变。
 fingerprint_of() {
-  local id="$1" f
-  { for f in prd ux api data; do
-      if [ -f "$CC/active/$f.md" ]; then grep -hF "$id" "$CC/active/$f.md" || true; fi
-    done; } | LC_ALL=C sort | md5_stdin
+  local id="$1"
+  { spec_fingerprint_files | while IFS= read -r f; do grep -hF "$id" "$f" || true; done; } | LC_ALL=C sort | md5_stdin
+}
+
+# 规格路径判定：旧单文件与目录化规格都算 S 类（差异口径，不进代码清单）
+is_spec_path() {
+  case "$1" in
+    .cc-code/active/prd.md|.cc-code/active/ux.md|.cc-code/active/design.md|.cc-code/active/api.md|.cc-code/active/data.md|.cc-code/active/project.md) return 0 ;;
+    .cc-code/active/global/*.md|.cc-code/active/modules/*/*.md|.cc-code/active/pages/*/ux.md) return 0 ;;
+  esac
+  return 1
+}
+
+# git 模式下的规格差异：旧 prd/ux + 目录化 global / modules / pages（新增行交给上层抽断言）
+spec_diff_git() {
+  local B="$1" f P d
+  for f in prd ux; do
+    P=".cc-code/active/$f.md"
+    if [ -f "$ROOT/$P" ]; then
+      git -C "$ROOT" diff --unified=0 "$B" -- "$P" 2>/dev/null || true
+    fi
+  done
+  for d in global modules pages; do
+    if [ -d "$ROOT/.cc-code/active/$d" ]; then
+      git -C "$ROOT" diff --unified=0 "$B" -- ".cc-code/active/$d" 2>/dev/null || true
+    fi
+  done
+  return 0
+}
+
+# 未跟踪的规格文件（git diff 看不到）原文：新建 modules/pages 文件也能抽到断言
+spec_untracked_content() {
+  git -C "$ROOT" ls-files --others --exclude-standard -- .cc-code/active 2>/dev/null \
+    | while IFS= read -r P; do
+        if is_spec_path "$P"; then cat "$ROOT/$P" 2>/dev/null || true; fi
+      done
+  return 0
 }
 
 # 远端主干引用：有则输出 origin/<主干>，无则输出空
@@ -125,12 +197,28 @@ list_code_files() {
   done
 }
 
+# 规格清单（manifest 用，相对项目根）：旧单文件 + 目录化规格；存在即纳入。
+spec_manifest_paths() {
+  local f
+  for f in prd ux design api data project; do
+    if [ -f "$CC/active/$f.md" ]; then printf '%s\n' ".cc-code/active/$f.md"; fi
+  done
+  if [ -d "$CC/active/global" ]; then
+    ( cd "$ROOT" && find .cc-code/active/global -maxdepth 1 -type f -name '*.md' -print )
+  fi
+  if [ -d "$CC/active/modules" ]; then
+    ( cd "$ROOT" && find .cc-code/active/modules -mindepth 2 -maxdepth 2 -type f -name '*.md' -print )
+  fi
+  if [ -d "$CC/active/pages" ]; then
+    ( cd "$ROOT" && find .cc-code/active/pages -mindepth 2 -maxdepth 2 -type f -name 'ux.md' -print )
+  fi
+  return 0
+}
+
 build_manifest() {
   {
     list_code_files | hash_paths
-    for f in prd ux design api data project; do
-      if [ -f "$CC/active/$f.md" ]; then printf '%s\n' ".cc-code/active/$f.md"; fi
-    done | hash_paths | awk -F'\t' '{ printf "%s\tSPEC:%s\n", $1, $2 }'
+    spec_manifest_paths | hash_paths | awk -F'\t' '{ printf "%s\tSPEC:%s\n", $1, $2 }'
   } | LC_ALL=C sort -t "$TAB" -k2,2 > "$RUN/manifest.now"
 }
 
@@ -158,7 +246,7 @@ scope_git() {
       *) printf '%s\n' "$p" ;;
     esac
   done > "$RUN/.cand.tmp"
-  (cd "$ROOT" && git status --porcelain 2>/dev/null || true) | while IFS= read -r line; do
+  (cd "$ROOT" && git status --porcelain -uall 2>/dev/null || true) | while IFS= read -r line; do
     printf '%s\n' "$(printf '%s' "$line" | cut -c4-)"
   done >> "$RUN/.cand.tmp"
   LC_ALL=C sort -u "$RUN/.cand.tmp" | grep -v -e '/$' -e '^\.codegraph/' -e '^node_modules/' -e '^\.git/' -e '^$' > "$RUN/.cand2.tmp" || true
@@ -167,7 +255,7 @@ scope_git() {
   : > "$RUN/changed.list"
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    case "$p" in .cc-code/active/prd.md|.cc-code/active/ux.md|.cc-code/active/design.md|.cc-code/active/api.md|.cc-code/active/data.md|.cc-code/active/project.md) SPEC=1 ;; *) SPEC=0 ;; esac
+    case "$p" in .cc-code/active/*) if is_spec_path "$p"; then SPEC=1; else SPEC=0; fi ;; *) SPEC=0 ;; esac
     if [ "$SPEC" = "1" ]; then
       printf 'S\t%s\n' "$p" >> "$RUN/changed.list"
       continue
@@ -192,9 +280,13 @@ scope_git() {
       printf 'M\t%s\n' "$p" >> "$RUN/changed.list"
     fi
   done < "$RUN/.cand.tmp"
-  # 规格文件在 base 有而现在没有（被删）也要记
-  for f in prd ux design api data project; do
-    P=".cc-code/active/$f.md"
+  # 规格文件在 base 有而现在没有（被删）也要记：旧单文件 + 目录化规格
+  {
+    for f in prd ux design api data project; do printf '.cc-code/active/%s.md\n' "$f"; done
+    git -C "$ROOT" ls-tree -r --name-only "$BASE" -- .cc-code/active/global .cc-code/active/modules .cc-code/active/pages 2>/dev/null || true
+  } | while IFS= read -r P; do
+    [ -n "$P" ] || continue
+    is_spec_path "$P" || continue
     if [ ! -f "$ROOT/$P" ] && git -C "$ROOT" cat-file -e "$BASE:$P" 2>/dev/null; then
       printf 'S\t%s\n' "$P" >> "$RUN/changed.list"
     fi
@@ -257,21 +349,15 @@ case "$SUB" in
       if [ "$ON_TRUNK" = "yes" ]; then
         # 在主干上：还没推送的提交 + 未提交改动，就是本次规格改动
         UP="$(git -C "$ROOT" rev-parse "$BASE_REF" 2>/dev/null || true)"
-        for f in prd ux; do
-          P=".cc-code/active/$f.md"
-          if [ -f "$ROOT/$P" ]; then
-            git -C "$ROOT" diff --unified=0 "$UP" -- "$P" 2>/dev/null || true
-          fi
-        done | grep '^+[^+]' | grep -v '^+++' > "$RUN/.specdiff.tmp" || true
+        spec_diff_git "$UP" | grep '^+[^+]' | grep -v '^+++' > "$RUN/.specdiff.tmp" || true
+        spec_untracked_content >> "$RUN/.specdiff.tmp"
       else
-        for f in prd ux; do
-          P=".cc-code/active/$f.md"
-          git -C "$ROOT" diff --unified=0 "$BASE_REF" -- "$P" 2>/dev/null || true
-        done | grep '^+[^+]' | grep -v '^+++' > "$RUN/.specdiff.tmp" || true
+        spec_diff_git "$BASE_REF" | grep '^+[^+]' | grep -v '^+++' > "$RUN/.specdiff.tmp" || true
+        spec_untracked_content >> "$RUN/.specdiff.tmp"
       fi
     else
-      # 无远端：全部现有断言号都算「本次」（等同首次全量）
-      { [ -f "$CC/active/prd.md" ] && cat "$CC/active/prd.md"; [ -f "$CC/active/ux.md" ] && cat "$CC/active/ux.md"; } > "$RUN/.specdiff.tmp"
+      # 无远端：全部现有规格里的断言号都算「本次」（等同首次全量）
+      spec_assert_files | while IFS= read -r f; do cat "$f"; done > "$RUN/.specdiff.tmp" || true
     fi
     grep -oE '(A|T)-[A-Za-z0-9]+-[0-9]+|A[0-9]+|U-[A-Za-z0-9]+\.[0-9]+\.[ilsem]|U[0-9]+\.[0-9]+\.[ilsem]' "$RUN/.specdiff.tmp" 2>/dev/null \
       | LC_ALL=C sort -u > "$RUN/assertions.list" || true
