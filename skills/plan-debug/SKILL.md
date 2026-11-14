@@ -107,7 +107,7 @@ disable-model-invocation: true
 | ② 半径 | codegraph `impact` | 逻辑点符号 / 文件 | 受影响符号 / 文件 / 调用者 | 工单「逻辑点」括号内，只供机器 |
 | ② 锚点 | 脚本 `tasks-plan.sh owners` | 影响面文件清单 → `global/project.md`「模块归属」表 | 模块码 + 覆盖断言号 | 工单「断言锚点」 |
 | ② 方案 | 检测员 | 逻辑点、半径、规格 | 改哪里、改成什么、动不动规格 | 工单「方案」 |
-| ③ 分支 | 主控 | `team-check.sh branch plan-debug <短名>` | 分支；`active/global/status.md` 指针 | — |
+| ③ 分支 | 主控 | `team-check.sh branch plan-debug <短名>`；`new` 时按 `PREP` 回主干基线（`none`：pull 只快进；`detach`：fetch 后游离到 FETCH_HEAD），随即 `git switch -c <BRANCH>`（本命令无规划期，结论已成形） | 分支；`active/global/status.md` 指针 | — |
 | ③ 工单 | 检测员 | 本命令结论 | B-n（状态 = 待修复） | `active/global/bugs.md` |
 | ③ 结论 | 主控 | 工单 | 一屏五段（业务语言） | 对话；`active/global/status.md`「下一步」 |
 | ④ 修复 | check-fix | 工单 + 断言锚点 | 修复回环 | — |

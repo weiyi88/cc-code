@@ -54,9 +54,9 @@ Step0 规范体检门（主控只跑脚本，不读内容）
   │     宪法为旧版   → ⚠️只提醒主人自己跑 /cc-code:init，不阻断；⛔ 主控不代跑 init、不改任何 active 文件
   │     有前端但风格未锁 → ⚠️ 记一条提醒（不阻断）：本次若涉及页面，开工前按 `status.md`「风格：」补门（未锁 → plan-uiux；已定未实现 → agent-uiux）
   │
-Step1 任务分支（第一次写 active 之前；规则见下方「任务分支」一节）
+Step1 任务分支判定（第一次写 active 之前；分支本身留到 Step6 对账通过后才建；规则见下方「任务分支」一节）
   │     主控跑 team-check.sh branch plan-feature <内容短名>，照抄 ACTION：
-  │       new  → 更新本地主干（只快进）→ 切出新分支 → 继续
+  │       new  → 按 PREP 回到主干基线（none：pull 只快进；detach：fetch 后游离到主干顶端），此时不建分支 → 继续
   │       keep → 沿用当前分支（COMMIT_PREV=yes 时先把上一任务已存在的改动提交一次）→ 继续
   │       stop → 原话告知主人 REASON，本次不写入
   │
@@ -80,6 +80,7 @@ Step5 主控逐题把队列里就绪的问题交给主人（plan-queue next）�
   │     未答的问题不挡路：机器按默认继续，默认项标「待确认」
   │
 Step6 全部写完 → 脚本总对账（spec-lint draft；architect 跑 tasks-lint.sh 到 LINT=ok）
+  │     对账通过且 Step1 是 new → 此时才 git switch -c <BRANCH>（已写好的 active 文件原样带到新分支；keep 不用建）
   │
 Step7 主控更新 status.md（点名 F-n + 新断言号，下一步 = 「F-n 已规划未开发」，agent-feature 只认这一态）
   │      给主人一屏摘要：「我替你定了」清单 + 各模块一句话 + 仍待确认的问题；⛔ 不等批准
@@ -93,7 +94,7 @@ Step7 主控更新 status.md（点名 F-n + 新断言号，下一步 = 「F-n �
 ## 一·五、任务分支（1.19.0，多人各持一条分支）
 
 > 谁在做什么，看分支名就知道：`作者码/类型/内容-年月日`（如 `rongyeliu/feature/order-filter-261103`）。**卡就是这条分支**，不另建卡片文件。命名与判定规则唯一出处 = `scripts/team-check.sh branch`，本节只讲主控怎么走，⛔ 不复述规则。
-> 时机：体检之后、第一次写 active 之前（没落盘的想法不占分支）。主控在这一步的 git 权限见 `active/Agent.md` 第一章 的例外表。
+> 时机：判定在体检之后、第一次写 active 之前；**分支本身在 Step6 对账通过后才建**（规划中途放弃的想法不留空分支）。主控在这一步的 git 权限见 `active/Agent.md` 第一章 的例外表。
 
 ```
  Step0 体检通过
@@ -102,13 +103,17 @@ Step7 主控更新 status.md（点名 F-n + 新断言号，下一步 = 「F-n �
    │   <内容短名> = 需求一句话译成英文小写加连字符，≤20 字符
    ▼
  ACTION=？
-   ├─ new  ─► git checkout <主干> → git pull origin <主干>（只快进）→ git checkout -b <BRANCH>
+   ├─ new  ─► 先按 PREP 回到主干基线（BASE = 主干名）：
+   │            PREP=none   → 已在主干（含游离在主干顶端）：git pull origin <BASE>（只快进）
+   │            PREP=detach → git fetch origin <BASE> → git switch --detach FETCH_HEAD
+   │                          （游离不占用主干分支名；工作区干净已由脚本核过）
    │            拉取失败（断网 / 无远端 / 无法快进）→ 停，告知主人原因，本次不写入
+   │            此时不建分支，继续 Step2 规划；Step6 对账通过后 git switch -c <BRANCH>
    ├─ keep ─► 不切分支，在当前分支继续（上一个任务还没交付，多个提交最后一起 pr）
    │            COMMIT_PREV=yes → 先把上一任务已存在的改动提交一次（不推送、不改文件内容）
    └─ stop ─► 原话告知主人 REASON，本次不写入（规划结论留在对话里，处理完再跑本命令）
    ▼
- 继续 Step2（此后所有写入都在这条分支上）
+ 继续 Step2
 ```
 
 | 提交 | 规则 |

@@ -38,7 +38,7 @@
 | 主控的唯一显式例外（仅此一件：版本库操作，别的都不许） | 说明 |
 | :--- | :--- |
 | git 提交 | 只提交已存在的改动（如部署资源标识配置），不改任何文件内容 |
-| 任务分支（1.19.0，仅限 `plan-feature` / `plan-debug` 落盘前） | 先 `bash scripts/team-check.sh branch <命令> <内容短名>` 取判定，照抄 `ACTION`：`new` → 更新本地主干（`git pull origin <主干>` 只快进，⛔ 不合并、⛔ 不覆盖）后切出 `BRANCH` 给出的新分支；`keep` → 沿用当前分支，`COMMIT_PREV=yes` 时先把上一任务的已存在改动提交一次（不推送，⛔ 不改文件内容）；`stop` → 原话告知主人 `REASON`，本次不落盘。分支名规则唯一出处 = `scripts/team-check.sh`（格式可配：场域档案 `collab.branchFormat`，缺省 `作者码/类型/内容-年月日`；作者码可用 `collab.authorCode` 覆盖） |
+| 任务分支（1.19.0，仅限 `plan-feature` / `plan-debug`） | 先 `bash scripts/team-check.sh branch <命令> <内容短名>` 取判定，照抄 `ACTION`：`new` → 按 `PREP` 回主干基线（`none`：已在主干，`git pull origin <BASE>` 只快进；`detach`：`git fetch origin <BASE>` 后 `git switch --detach FETCH_HEAD`；⛔ 不合并、⛔ 不覆盖），再 `git switch -c <BRANCH>`：`plan-feature` 等规划对账通过后才建，`plan-debug` 无规划期，回基线后立刻建；`keep` → 沿用当前分支，`COMMIT_PREV=yes` 时先把上一任务的已存在改动提交一次（不推送，⛔ 不改文件内容）；`stop` → 原话告知主人 `REASON`，本次不落盘。分支名规则唯一出处 = `scripts/team-check.sh`（格式可配：场域档案 `collab.branchFormat`，缺省 `作者码/类型/内容-年月日`；作者码可用 `collab.authorCode` 覆盖） |
 | 交付（仅限主人显式调用 `/cc-code:pr`） | 开功能分支、提交、推送功能分支、建合并请求；⛔ 不碰主干、不强推、不合并，做法见该命令正文 |
 
 > 上表之外不做任何版本库操作。

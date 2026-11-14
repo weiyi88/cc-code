@@ -4,15 +4,16 @@
 #   tasks.md   | 任务号 | 功能 | 模块 | 内容 | 覆盖断言 | 状态 |   功能 ∈ MVP | F-n | 改版：<范围>；状态 ∈ 待做|进行中|完成|挂起
 #              头部一行 `* **并发上限：** 3`（数字可变，缺省 3）
 #   project.md 模块归属表 | 模块码 | 模块 | 只准写（目录/文件/glob） | 依赖模块 |（「公共」= 共享文件模块，依赖为空）
+#   文件位置：缺省先找 .cc-code/active/global/tasks.md（1.29.0 目录化），找不到再找 .cc-code/active/tasks.md；--file 可显式指定
 # 用法:
 #   bash tasks-plan.sh plan <选择器> [--file <tasks.md>]
 #       选择器 = MVP | F-<n> | 改版 | 改版：<范围>（「改版」按前缀匹配所有改版行）
 #       过滤 tasks.md 功能列 → 各模块任务；读 project.md 归属表得依赖 → 按归属表序输出（每行一个事实，主控照抄）：
 #         MODULE <模块码> | DEPS <模块码,…|-> | WRITE <路径,…|-> | ASSERT <断言,…|-> | TASKS <T…|-> | STATUS <待做|进行中|完成|挂起>
-#         末行 PLAN=ok selector=<选择器> modules=N ready=M concurrency=<上限>
+#         末行 PLAN=ok selector=<选择器> modules=N ready=M concurrency=<上限> suspended=K
 #       STATUS 按该模块本选择器任务聚合：全完成=完成；有进行中=进行中；只有挂起=挂起；否则=待做
-#       ready = 依赖已全部完成（按该依赖模块 tasks.md 全部任务判定；无任务视同完成）且自身状态 ≠ 完成的模块数，
-#       供主控直接喂 Workflow args.modules；--done 参数已删除（状态列自带进度）
+#       ready = 依赖已全部完成（按该依赖模块 tasks.md 全部任务判定；无任务视同完成）且自身状态既非完成也非挂起的模块数，
+#       供主控直接喂 Workflow args.modules；suspended = 状态为挂起的模块数（开发时跳过，结尾交人）；--done 参数已删除（状态列自带进度）
 #       无该选择器任务 → PLAN=none … exit 2；体检不过（与本选择器相关）→ PLAN=invalid + ERROR 行 exit 1
 #   bash tasks-plan.sh owners <changed.list> [--file <tasks.md>]
 #       改读 project.md 模块归属表按最长前缀归属（不再用它管模块；断言展示取 tasks.md 各模块覆盖断言）：
@@ -22,10 +23,23 @@
 #         UNOWNED <文件>              不属于任何模块
 #         ESCALATE <模块码,…>         改到「公共」路径 → 升级为全部依赖公共的模块（即除公共外的全部模块）
 #         末行 OWNERS=ok shards=N unowned=N escalate=<0|1>
+#   bash tasks-plan.sh downstream <模块码,…> [--file <tasks.md>]
+#       只读归属表，算这些模块的下游（直接或间接依赖它们的模块；「公共」在内则其余全部模块都算下游）：
+#         DOWNSTREAM <模块码>          每个下游模块一行（不含入参本身）
+#         末行 DOWNSTREAM=ok from=<入参> count=N；入参里有归属表不存在的模块 → ERROR 未知模块：X exit 1
+#   bash tasks-plan.sh hold <选择器> <模块码,…|-> [--file <tasks.md>]
+#       按「未决模块集」重算本选择器下的挂起状态（幂等，每次都按入参重算）：
+#         入参模块 ∪ 它们的下游 = 挂起集：集合内「待做」→「挂起」；集合外「挂起」→「待做」；进行中 / 完成 不动；
+#         只动本选择器命中的行，只改状态列。入参写 - 表示挂起集为空（等同 release）。
+#         HELD <模块码> | TASKS <T…>        本次由待做转挂起
+#         RELEASED <模块码> | TASKS <T…>    本次由挂起转待做
+#         末行 HOLD=ok selector=<选择器> requested=N held=M released=K；未知模块 exit 1 且不写文件；缺入参 exit 3
+#   bash tasks-plan.sh release <选择器> [--file <tasks.md>]
+#       解除本选择器下全部挂起（挂起 → 待做），输出同 hold
 #   bash tasks-plan.sh done <任务号...> [--file <tasks.md>]
 #       把 tasks.md 对应行状态列改成「完成」（原地改，只动该列）；任务号不存在 → 报错 exit 1
 #   bash tasks-plan.sh archive [--file <tasks.md>]
-#       状态=完成的整行原文追加进 backup/retired/tasks.md（无则建）后从 tasks.md 删除；输出 ARCHIVE=ok moved=N
+#       状态=完成的整行原文追加进 backup/retired/tasks.md（目录化布局为 backup/retired/global/tasks.md，无则建）后从 tasks.md 删除；输出 ARCHIVE=ok moved=N
 # 退出码: 0 ok / 1 invalid 或任务号不存在 / 2 none / 3 用法错误 / 4 找不到 tasks.md
 # 体检规则唯一出处 = tasks-lint.sh；plan 先调它，只把与本选择器相关的 ERROR 当 invalid。
 set -euo pipefail
@@ -35,7 +49,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SUB="${1:-}"
 [ $# -gt 0 ] && shift
 
-FILE="$(pwd)/.cc-code/active/tasks.md"
+FILE=""
+for CAND in "$(pwd)/.cc-code/active/global/tasks.md" "$(pwd)/.cc-code/active/tasks.md"; do
+  if [ -f "$CAND" ]; then FILE="$CAND"; break; fi
+done
+[ -n "$FILE" ] || FILE="$(pwd)/.cc-code/active/global/tasks.md"
 ARG1=""
 EXTRA=""
 while [ $# -gt 0 ]; do
@@ -54,7 +72,10 @@ PROJECT="$DIR/project.md"
 [ -f "$PROJECT" ] || PROJECT=/dev/null
 
 # 1.29.0：读取前自补建场域档案快照——按内容比对，变了才重建；失败按缺省值继续（⛔ 不阻断）
-CC_DIR="$(dirname "$DIR")"
+# 目录化布局下 tasks.md 在 active/global/ 里，向上找到 .cc-code 才是场域根；找不到就回退到上一级
+CC_DIR="$DIR"
+while [ "$(basename "$CC_DIR")" != ".cc-code" ] && [ "$CC_DIR" != "/" ]; do CC_DIR="$(dirname "$CC_DIR")"; done
+[ "$CC_DIR" != "/" ] || CC_DIR="$(dirname "$DIR")"
 PROJECT_ROOT="$(dirname "$CC_DIR")"
 PLUGIN_ROOT="$(cd "$HERE/.." && pwd)"
 PROFILE_ENV="$CC_DIR/.runtime/profile.env"
@@ -126,6 +147,20 @@ function readtables(   line, n, i, c, mode, np, nd, toks, p, d, tid, tok) {
     }
   }
   close(PROJ)
+}
+function closure(   changed, i, x, code, add) {
+  changed = 1
+  while (changed) {
+    changed = 0
+    for (i = 1; i <= nown; i++) {
+      code = ownlist[i]
+      if (code in held) continue
+      add = 0
+      if (("公共" in held) && code != "公共") add = 1
+      for (x = 1; x <= mdn[code] && !add; x++) if (mdep[code, x] in held) add = 1
+      if (add) { held[code] = 1; changed = 1 }
+    }
+  }
 }
 '
 
@@ -201,9 +236,10 @@ case "$SUB" in
         for (tid in tmod) if (tmod[tid] == code) { any = 1; if (tstat[tid] != "完成") complete = 0 }
         gdone[code] = (any ? complete : 1)
       }
-      ready = 0
+      ready = 0; susp = 0
       for (i = 1; i <= nm; i++) {
         code = selm[i]
+        if (mstatus[code] == "挂起") { susp++; continue }
         if (mstatus[code] == "完成") continue
         ok = 1
         for (x = 1; x <= mdn[code]; x++) if (!gdone[mdep[code, x]]) ok = 0
@@ -213,7 +249,7 @@ case "$SUB" in
         code = selm[i]
         printf "MODULE %s | DEPS %s | WRITE %s | ASSERT %s | TASKS %s | STATUS %s\n", code, (mdeptxt[code] == "" ? "-" : mdeptxt[code]), (mwrite[code] == "" ? "-" : mwrite[code]), (mass[code] == "" ? "-" : mass[code]), (mtask[code] == "" ? "-" : mtask[code]), mstatus[code]
       }
-      printf "PLAN=ok selector=%s modules=%d ready=%d concurrency=%d\n", SEL, nm, ready, conc
+      printf "PLAN=ok selector=%s modules=%d ready=%d concurrency=%d suspended=%d\n", SEL, nm, ready, conc, susp
       exit 0
     }
     ' </dev/null
@@ -264,6 +300,107 @@ case "$SUB" in
     ' </dev/null
     ;;
 
+  downstream)
+    LIST="$ARG1,$(printf '%s' "$EXTRA" | tr '\n' ',')"
+    [ -n "$(printf '%s' "$LIST" | tr -d ', ')" ] || { echo "用法: tasks-plan.sh downstream <模块码,…> [--file <tasks.md>]"; exit 3; }
+    awk -v FILE="$FILE" -v PROJ="$PROJECT" -v MODS="$LIST" '
+    '"$PARSE"'
+    BEGIN {
+      FS = "|"
+      readtables()
+      split("", held); split("", req)
+      bad = 0; nreq = 0; from = ""
+      nw = split(MODS, w, ",")
+      for (i = 1; i <= nw; i++) {
+        mm = trim(w[i]); if (mm == "") continue
+        if (!(mm in ownseen)) { print "ERROR 未知模块：" mm; bad = 1; continue }
+        if (!(mm in req)) { req[mm] = 1; held[mm] = 1; nreq++; from = from (from == "" ? "" : ",") mm }
+      }
+      if (bad) exit 1
+      closure()
+      cnt = 0
+      for (i = 1; i <= nown; i++) {
+        code = ownlist[i]
+        if ((code in held) && !(code in req)) { printf "DOWNSTREAM %s\n", code; cnt++ }
+      }
+      printf "DOWNSTREAM=ok from=%s count=%d\n", from, cnt
+      exit 0
+    }
+    ' </dev/null
+    ;;
+
+  hold|release)
+    SEL="$ARG1"
+    [ -n "$SEL" ] || { echo "用法: tasks-plan.sh hold <选择器> <模块码,…|-> | release <选择器>"; exit 3; }
+    LIST=""
+    if [ "$SUB" = "hold" ]; then
+      [ -n "$(printf '%s' "$EXTRA" | tr -d '[:space:]')" ] || { echo "用法: tasks-plan.sh hold <选择器> <模块码,…|->（解除全部请写 - 或用 release）"; exit 3; }
+      LIST="$(printf '%s' "$EXTRA" | tr '\n' ',')"
+    fi
+    TMP="$FILE.tmp.$$"
+    awk -v FILE="$FILE" -v OUT="$TMP" -v PROJ="$PROJECT" -v SEL="$SEL" -v MODS="$LIST" '
+    '"$PARSE"'
+    function featmatch(f) {
+      if (SEL == "MVP") return (f == "MVP")
+      if (SEL ~ /^F-[0-9]+$/) return (f == SEL)
+      if (SEL == "改版") return (index(f, "改版") == 1)
+      if (index(SEL, "改版") == 1) return (f == SEL)
+      return 0
+    }
+    BEGIN {
+      FS = "|"
+      readtables()
+      split("", held)
+      bad = 0; nreq = 0
+      nw = split(MODS, w, ",")
+      for (i = 1; i <= nw; i++) {
+        mm = trim(w[i]); if (mm == "" || mm == "-") continue
+        if (!(mm in ownseen)) { print "ERROR 未知模块：" mm; bad = 1; continue }
+        if (!(mm in held)) { held[mm] = 1; nreq++ }
+      }
+      if (bad) exit 1
+      closure()
+      mode = ""
+      while ((getline line < FILE) > 0) {
+        if (line !~ /^[ \t]*\|/) { mode = ""; print line > OUT; continue }
+        nf = split(line, c, "|")
+        h = trim(c[2])
+        if (h ~ /^:?-+:?$/ || h == "任务号") { mode = "task"; print line > OUT; continue }
+        if (mode != "task" || line ~ /\[[^]]*\]/ || nf < 8) { print line > OUT; continue }
+        feat = trim(c[3]); mm = trim(c[4]); st = trim(c[7])
+        changed = 0
+        if (featmatch(feat)) {
+          if ((mm in held) && st == "待做") {
+            c[7] = " 挂起 "; changed = 1
+            hl[mm] = hl[mm] (hl[mm] == "" ? "" : ",") h
+          } else if (!(mm in held) && st == "挂起") {
+            c[7] = " 待做 "; changed = 1
+            rl[mm] = rl[mm] (rl[mm] == "" ? "" : ",") h
+          }
+        }
+        if (changed) {
+          out = ""
+          for (i = 1; i <= nf; i++) out = out (i > 1 ? "|" : "") c[i]
+          print out > OUT
+        } else print line > OUT
+      }
+      close(FILE)
+      nh = 0; nr = 0
+      for (i = 1; i <= nown; i++) {
+        code = ownlist[i]
+        if (hl[code] != "") { printf "HELD %s | TASKS %s\n", code, hl[code]; nh++ }
+      }
+      for (i = 1; i <= nown; i++) {
+        code = ownlist[i]
+        if (rl[code] != "") { printf "RELEASED %s | TASKS %s\n", code, rl[code]; nr++ }
+      }
+      printf "HOLD=ok selector=%s requested=%d held=%d released=%d\n", SEL, nreq, nh, nr
+      exit 0
+    }
+    ' </dev/null && mv "$TMP" "$FILE" || { rm -f "$TMP"; exit 1; }
+    exit 0
+    ;;
+
   done)
     IDS="$ARG1"$'\n'"$EXTRA"
     [ -n "$(printf '%s' "$IDS" | tr -d '[:space:]')" ] || { echo "用法: tasks-plan.sh done <任务号...>"; exit 3; }
@@ -301,7 +438,8 @@ case "$SUB" in
 
   archive)
     TMP="$FILE.tmp.$$"
-    RET="$(dirname "$DIR")/backup/retired/tasks.md"
+    RET="$CC_DIR/backup/retired/tasks.md"
+    [ "$(basename "$DIR")" != "global" ] || RET="$CC_DIR/backup/retired/global/tasks.md"
     mkdir -p "$(dirname "$RET")"
     MOVED="$(awk -v FILE="$FILE" -v RET="$RET" -v OUT="$TMP" '
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
@@ -327,7 +465,7 @@ case "$SUB" in
     ;;
 
   *)
-    echo "用法: tasks-plan.sh plan <选择器> | owners <changed.list> | done <任务号...> | archive"
+    echo "用法: tasks-plan.sh plan <选择器> | owners <changed.list> | downstream <模块码,…> | hold <选择器> <模块码,…|-> | release <选择器> | done <任务号...> | archive"
     exit 3
     ;;
 esac

@@ -3,10 +3,15 @@
 # 用法: bash team-check.sh <子命令> [参数]   项目根取 cwd（需含 .cc-code/）
 #   branch <plan-feature|plan-debug> <内容短名>
 #       判断落盘前该不该切新分支，并给出新分支名。输出（每行一个事实，主控照抄）：
-#         ACTION=new|keep|stop     new=切新分支  keep=沿用当前分支  stop=停手
+#         ACTION=new|keep|stop     new=规划写完后切新分支  keep=沿用当前分支  stop=停手
 #         BRANCH=<分支名>          ACTION=new 时给出新分支名；keep 时为当前分支
 #         REASON=<一句人话>
 #         COMMIT_PREV=yes|no       ACTION=keep 且工作区有上一任务未提交改动时为 yes
+#         BASE=<主干名>            仅 ACTION=new
+#         PREP=none|detach         仅 ACTION=new；none=已在主干（或游离在主干顶端），主控 git pull origin <BASE>（只快进）后规划；
+#                                  detach=主控先 git fetch origin <BASE> 再 git switch --detach FETCH_HEAD 后规划
+#                                  （工作区须干净，脚本已核；游离不占用主干分支名），分支留到规划写完才建
+#       游离 HEAD：恰好停在主干顶端（本机或远端）视同在主干；停在别处仍 stop。脚本只判定，不执行任何 git 动作。
 #   author
 #       打印作者码（git 邮箱 @ 前部分，小写，只留字母数字；取不到用 user.name）
 #   collide <主干引用>
@@ -136,17 +141,33 @@ case "$SUB" in
     fi
     DIRTY="$(git status --porcelain 2>/dev/null | grep -vE '^\?\? \.codegraph/' | grep -vE '\.cc-code/docs/check/artifacts/check/delivered$' | head -1 || true)"
 
+    # 游离状态：恰好停在主干顶端（本机主干或远端主干）视同在主干；其余游离位置仍然停手
     if [ "$CUR" = "HEAD" ]; then
-      echo "ACTION=stop"; echo "BRANCH="; echo "REASON=当前是游离状态（不在任何分支上），先切回一条分支"; echo "COMMIT_PREV=no"
-      exit 1
+      HEADSHA="$(git rev-parse HEAD 2>/dev/null || true)"
+      ATTIP="no"
+      for REF in "refs/heads/$TRUNK" "refs/remotes/origin/$TRUNK"; do
+        TIPSHA="$(git rev-parse --verify --quiet "$REF" 2>/dev/null || true)"
+        if [ -n "$HEADSHA" ] && [ "$HEADSHA" = "$TIPSHA" ]; then ATTIP="yes"; fi
+      done
+      if [ "$ATTIP" = "yes" ]; then
+        CUR="$TRUNK"
+      else
+        echo "ACTION=stop"; echo "BRANCH="; echo "REASON=当前是游离状态（不在主干顶端），先切回一条分支"; echo "COMMIT_PREV=no"
+        exit 1
+      fi
     fi
+
+    # ACTION=new 时多给两行：BASE=主干名；PREP=none（已在主干或主干顶端，pull 只快进即可）| detach（fetch 后游离到 FETCH_HEAD 再规划，分支留到规划写完才建）
+    emit_new() {
+      echo "ACTION=new"; echo "BRANCH=$NEWNAME"; echo "REASON=$1"; echo "COMMIT_PREV=no"; echo "BASE=$TRUNK"; echo "PREP=$2"
+    }
 
     if [ "$CUR" = "$TRUNK" ]; then
       if [ -n "$DIRTY" ]; then
         echo "ACTION=stop"; echo "BRANCH="; echo "REASON=主干上有未提交的改动，先用 /cc-code:pr 交付或自行处理，再开新任务"; echo "COMMIT_PREV=no"
         exit 1
       fi
-      echo "ACTION=new"; echo "BRANCH=$NEWNAME"; echo "REASON=在主干上，更新主干后切新分支"; echo "COMMIT_PREV=no"
+      emit_new "在主干上，规划写完后再切新分支" none
       exit 0
     fi
 
@@ -168,7 +189,7 @@ case "$SUB" in
         echo "ACTION=stop"; echo "BRANCH="; echo "REASON=本分支已交付（合并请求已建），但工作区又有未提交改动——先说明来意：改上一个交付，还是新任务？新任务请先回主干"; echo "COMMIT_PREV=no"
         exit 1
       fi
-      echo "ACTION=new"; echo "BRANCH=$NEWNAME"; echo "REASON=上一条分支已交付（合并请求已建），回主干更新后切新分支"; echo "COMMIT_PREV=no"
+      emit_new "上一条分支已交付（合并请求已建），先回主干基线规划，写完再切新分支" detach
       exit 0
     fi
 
@@ -189,9 +210,9 @@ case "$SUB" in
       exit 1
     fi
     if [ "$MERGED" = "yes" ]; then
-      echo "ACTION=new"; echo "BRANCH=$NEWNAME"; echo "REASON=上一条分支已合并进主干，回主干更新后切新分支"; echo "COMMIT_PREV=no"
+      emit_new "上一条分支已合并进主干，先回主干基线规划，写完再切新分支" detach
     else
-      echo "ACTION=new"; echo "BRANCH=$NEWNAME"; echo "REASON=当前在别人的分支，回主干更新后切自己的新分支"; echo "COMMIT_PREV=no"
+      emit_new "当前在别人的分支，先回主干基线规划，写完再切自己的新分支" detach
     fi
     exit 0 ;;
 
