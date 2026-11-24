@@ -14,7 +14,7 @@ disable-model-invocation: true
 ## ⛔ 铁律（违反任一即本次规划无效）
 
 ### 铁律 1：模块是唯一单位，写入只走 spec-write
-问、读、写、对账都按模块（受本次需求影响的模块）。内容只经标准输入传给 `spec-write.mjs`，⛔ 不写草稿文件，⛔ 不用 Write / Edit 直接改 active。第一次写 active 之前，必须先完成「任务分支」一节的分支动作。
+问、读、写、对账都按模块（受本次需求影响的模块）。内容只经标准输入传给 `spec-write.mjs`，⛔ 不写草稿文件，⛔ 不用 Write / Edit 直接改 active。全流程不切、不建任务分支，规划就在当前分支进行（见「一·五、分支约定与固定输出」）。
 
 ### 铁律 2：主控只传话，不扮演任何角色
 主控能做 / 不能做的清单单一出处 = `active/Agent.md` 第一章、第五章，本命令不复述。本命令只加一条：体检（Step0）主控只看目录与规范形态，不读内容；codegraph 侦察归 architect。**两处例外**：体检可读 `active/Agent.md` 判断宪法版本（只为判版本形态，不是 `src/`、不是 L3）；风格门可读 `active/global/status.md`「风格：」行（该行缺失时才回退读 `active/global/design.md` 第0章 状态行；只读状态，不读数值与内容）。
@@ -54,11 +54,7 @@ Step0 规范体检门（主控只跑脚本，不读内容）
   │     宪法为旧版   → ⚠️只提醒主人自己跑 /cc-code:init，不阻断；⛔ 主控不代跑 init、不改任何 active 文件
   │     有前端但风格未锁 → ⚠️ 记一条提醒（不阻断）：本次若涉及页面，开工前按 `status.md`「风格：」补门（未锁 → plan-uiux；已定未实现 → agent-uiux）
   │
-Step1 任务分支判定（第一次写 active 之前；分支本身留到 Step6 对账通过后才建；规则见下方「任务分支」一节）
-  │     主控跑 team-check.sh branch plan-feature <内容短名>，照抄 ACTION：
-  │       new  → 按 PREP 回到主干基线（none：pull 只快进；detach：fetch 后游离到主干顶端），此时不建分支 → 继续
-  │       keep → 沿用当前分支（COMMIT_PREV=yes 时先把上一任务已存在的改动提交一次）→ 继续
-  │       stop → 原话告知主人 REASON，本次不写入
+Step1 分支约定（1.27.7 起）：全流程零 git 动作——不判定、不回基线、不切、不建任务分支，规划与后续开发都在当前分支进行（规则见下方「一·五、分支约定与固定输出」）
   │
 Step2 脚本准备并同消息并发创建三个持久 agent
   │     node "$CLAUDE_PLUGIN_ROOT/scripts/context-pack.mjs" --command plan-feature --role pm --stage requirements --mode feature --project "$(pwd)" --print
@@ -80,10 +76,10 @@ Step5 主控逐题把队列里就绪的问题交给主人（plan-queue next）�
   │     未答的问题不挡路：机器按默认继续，默认项标「待确认」
   │
 Step6 全部写完 → 脚本总对账（spec-lint draft；architect 跑 tasks-lint.sh 到 LINT=ok）
-  │     对账通过且 Step1 是 new → 此时才 git switch -c <BRANCH>（已写好的 active 文件原样带到新分支；keep 不用建）
   │
 Step7 主控更新 status.md（点名 F-n + 新断言号，下一步 = 「F-n 已规划未开发」，agent-feature 只认这一态）
   │      给主人一屏摘要：「我替你定了」清单 + 各模块一句话 + 仍待确认的问题；⛔ 不等批准
+  │      摘要按「一·五、分支约定与固定输出」给出固定三件套，结尾给完整版（含全生命周期图）
   │      → 直接调用 /cc-code:agent-feature 自动开工（⛔ 不再停下等主人敲命令；入口检查不过它会自己拒跑；
   │        运行中零提问，规格缺口挂起、结尾一次交人，规则见 `../cc-code/references/handoff.md` 第九章）
   │      结尾交人报告里 agent-feature 会附「当前分支 + 下一步建议」（检测 → 提交审查 → 上线）
@@ -91,39 +87,20 @@ Step7 主控更新 status.md（点名 F-n + 新断言号，下一步 = 「F-n �
 
 ---
 
-## 一·五、任务分支（1.19.0，多人各持一条分支）
+## 一·五、分支约定与固定输出（1.27.7）
 
-> 谁在做什么，看分支名就知道：`作者码/类型/内容-年月日`（如 `rongyeliu/feature/order-filter-261103`）。**卡就是这条分支**，不另建卡片文件。命名与判定规则唯一出处 = `scripts/team-check.sh branch`，本节只讲主控怎么走，⛔ 不复述规则。
-> 时机：判定在体检之后、第一次写 active 之前；**分支本身在 Step6 对账通过后才建**（规划中途放弃的想法不留空分支）。主控在这一步的 git 权限见 `active/Agent.md` 第一章 的例外表。
+**分支约定：** 全流程零 git 动作——⛔ 不跑分支判定、⛔ 不回基线、⛔ 不切、不建任务分支。规划与后续开发（agent-feature / check-fix）都在**当前分支**进行：规划时在哪条分支，开发就还在哪条分支。多人协作的身份与防撞不再依赖分支名：跨人唯一标识 = 断言号 / 任务号里的模块码，编号防撞照旧由 `pr` 出口的 `team-check.sh collide` 对照主干查出（见 `Agent.md` 第四章第 8 条）。
 
-```
- Step0 体检通过
-   ▼
- 主控跑 bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" branch plan-feature <内容短名>
-   │   <内容短名> = 需求一句话译成英文小写加连字符，≤20 字符
-   ▼
- ACTION=？
-   ├─ new  ─► 先按 PREP 回到主干基线（BASE = 主干名）：
-   │            PREP=none   → 已在主干（含游离在主干顶端）：git pull origin <BASE>（只快进）
-   │            PREP=detach → git fetch origin <BASE> → git switch --detach FETCH_HEAD
-   │                          （游离不占用主干分支名；工作区干净已由脚本核过）
-   │            拉取失败（断网 / 无远端 / 无法快进）→ 停，告知主人原因，本次不写入
-   │            此时不建分支，继续 Step2 规划；Step6 对账通过后 git switch -c <BRANCH>
-   ├─ keep ─► 不切分支，在当前分支继续（上一个任务还没交付，多个提交最后一起 pr）
-   │            COMMIT_PREV=yes → 先把上一任务已存在的改动提交一次（不推送、不改文件内容）
-   └─ stop ─► 原话告知主人 REASON，本次不写入（规划结论留在对话里，处理完再跑本命令）
-   ▼
- 继续 Step2
-```
+**固定输出（只展示，⛔ 不落盘）：** 凡设计改动，对话输出必含三件套，并在结尾给完整版：
 
-| 提交 | 规则 |
-| :--- | :--- |
-| 中间提交说明 | `feat(<范围>): <上一任务一句话>`，沿用 `skills/pr/references/mr-template.md` 的 commit 格式，不带决策日志 |
-| 中间提交不推送 | 只有 `/cc-code:pr` 才推送 |
-| 密钥 | 中间提交前同样过 `pr` 的密钥检查（只看文件名与真实凭据形态的长串，命中即停） |
-| 不是 git 仓库 / 没有远端 | `team-check.sh` 会给 `stop`，告知主人先 `git init` 并配置远端 |
-| 「已合并」的判据 | 满足任一条：① 本分支已被主干包含（普通合并）；② 本分支曾推送过、现在远端已不存在（压缩合并或合并时勾了删除分支）。第 ② 条的边界：推送后被人在远端直接删掉但没合并，也会被当成已处理——此时用 `git branch -a` 自查即可 |
-| 刚从主干切出、还没有任何新提交 | 不算「已合并」，按「上一个任务还没交付」处理（继续用这条分支） |
+| 件 | 内容 | 展示要求 |
+| :--- | :--- | :--- |
+| ① 原型图 | ASCII 界面原型 | 无界面改动 → 标「不适用」 |
+| ② 逻辑图 | ASCII，只要逻辑 | ⛔ 不含任何函数与代码 |
+| ③ 对比表格 | 改动前 / 改动后 / 影响面 | 改动逐项成行 |
+| 结尾·完整版 | 三件套汇总 ＋ 一次完整的生命周期图（本次改动从规划 → 开发 → 检测 → 交付全流程） | 主人一眼看懂全局 |
+
+> 三件套与生命周期图只进对话展示，⛔ 写进 `active/` 任何文件（落盘去向仍按第五章三件套表执行，两表不冲突：本表管「给主人看」，第五章管「写进文档」）。
 
 ## 二、冲突回流（architect → pm / uiux → architect）
 
@@ -284,7 +261,7 @@ pm 就地改写 prd 对应模块小节（spec-write），并交回「修订摘�
 
 **判据速查：** 能脱离界面存在的 → L1；页面结构、交互与布局 → L2 `ux.md`；换一套皮肤就会变的视觉数值与长相 → L2 `design.md`（锁后只经 `plan-uiux` 改）；只有工程师关心的 → L3；**回答「当时怎么决定的」→ 不落盘（change-log 一行留痕）**。
 
-**增量批次号（F-n）：** pm 落盘前跑 `node "$CLAUDE_PLUGIN_ROOT/scripts/spec-write.mjs" "$(pwd)" next-batch --role pm`，由脚本读取 `backup/change-log.md` 的全局最大 `F-n` 并取下一号（⛔ 不再由 LLM 只扫 L1 行）；pm 把 F 号与新断言号回报主控，主控写进 `status.md`，uiux 与 architect 从 status 读到同一个 F 号。同一需求在所有命中文件用同一个 F 号，`change-log.md` 一行即跨文件追溯链。⭐1.19.0 起 `change-log.md` 与 `status.md` 都是本机文件，F 号只是**本机**把同一次落盘串起来的批次号，**不再承担跨人唯一性**；跨人的唯一标识是任务分支名与断言号 / 任务号里的模块码（见「任务分支」一节与 `Agent.md` 第四章第 8 条）。
+**增量批次号（F-n）：** pm 落盘前跑 `node "$CLAUDE_PLUGIN_ROOT/scripts/spec-write.mjs" "$(pwd)" next-batch --role pm`，由脚本读取 `backup/change-log.md` 的全局最大 `F-n` 并取下一号（⛔ 不再由 LLM 只扫 L1 行）；pm 把 F 号与新断言号回报主控，主控写进 `status.md`，uiux 与 architect 从 status 读到同一个 F 号。同一需求在所有命中文件用同一个 F 号，`change-log.md` 一行即跨文件追溯链。⭐1.19.0 起 `change-log.md` 与 `status.md` 都是本机文件，F 号只是**本机**把同一次落盘串起来的批次号，**不再承担跨人唯一性**；跨人的唯一标识是断言号 / 任务号里的模块码（见 `Agent.md` 第四章第 8 条与「一·五、分支约定与固定输出」）。
 
 > ⚠️ **台账不是章节**：台账是 `backup/change-log.md` 全局流水表（列结构见 `Agent.md` 归档规范），每次增量只加**一行 / 每批**。
 
@@ -358,7 +335,6 @@ pm 就地改写 prd 对应模块小节（spec-write），并交回「修订摘�
 | 任务格式与调度 | `templates/tasks.md`、`scripts/tasks-plan.sh`、`references/modules.md` |
 | 规划阶段的实例拆分与按文件并行 | `references/modules.md` 第十章 |
 | 视觉状态映射 | `templates/design.md` 第0.2节（本命令 第三章 只写流程路由） |
-| 任务分支判定 | `scripts/team-check.sh` |
 | 对主人说话与执行交人 | `active/Agent.md` 第四章第 6 条、`references/handoff.md` 第九章 |
 
 ---
@@ -368,7 +344,7 @@ pm 就地改写 prd 对应模块小节（spec-write），并交回「修订摘�
 ```
 plan-feature（规划支线，边问边写）          cc-code 主线
 ──────────────────────                  ──────────────────────
-体检 + 任务分支                            /cc-code:plan-mvp（0→1 规划）
+体检                                       /cc-code:plan-mvp（0→1 规划）
 pm 受影响模块清单 + 三态 + 冲突              /cc-code:agent-mvp（0→1 执行）
 uiux 视觉门 + 两档判档 + 页面                  └─ dev 一次完整实现
 architect 侦察 + 契约
@@ -383,4 +359,4 @@ status.md 点名 F-n + 断言 ────────────►  /cc-code:
 
 ## 十一、触发后首步动作
 
-⭐ **第一个动作：跑 Step0 的规范体检脚本。** 不进规划模式，不先读 `active/global/prd.md` / `active/pages/*/ux.md` 全文。体检通过后按「任务分支」一节切分支，再按 Step2 起跑。
+⭐ **第一个动作：跑 Step0 的规范体检脚本。** 不进规划模式，不先读 `active/global/prd.md` / `active/pages/*/ux.md` 全文。体检通过后按 Step2 起跑（全流程零 git 动作，就在当前分支规划）。

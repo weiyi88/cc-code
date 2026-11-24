@@ -52,7 +52,7 @@ disable-model-invocation: true
      描述 = 改了什么 + architect 交回原文（整段拼入，主控不改一字）
      缺项取不到 ──► 一次只问主人一项；仍没有 ──► 停，列缺口
      ▼
- ⑤ 在主干上 ──► 先开功能分支；已在功能分支（含 plan-feature / plan-debug 切出的任务分支）──► 沿用，⛔ 不再另开
+ ⑤ 在主干上 ──► 先开功能分支；已在功能分支 ──► 沿用，⛔ 不再另开
      ▼
  ⑤′ 本机归档（零 LLM）：`bash "$CLAUDE_PLUGIN_ROOT/scripts/tasks-plan.sh" archive`
      把 tasks.md「完成」行整行搬 backup/retired/tasks.md（本机文件，不入提交）
@@ -66,8 +66,7 @@ disable-model-invocation: true
  ⑦ 推送功能分支 → 建合并请求（该分支已有合并请求 ► 只推送不重建）
       描述缺项 ► 写「待补」，建成草稿，⛔ 不问主人
       截图无法上传 ► 报告里列路径
- ⑧ status.md 坐标写「已交平台」+ milestone-log 一行 + 写已交付标记
-      （`echo "<分支名>" > .cc-code/docs/check/artifacts/check/delivered`）
+ ⑧ status.md 坐标写「已交平台」+ milestone-log 一行
       → 一条报告收尾（合并请求链接 / 待补项）；失败也报告，主人回头处理
 ```
 
@@ -83,7 +82,7 @@ disable-model-invocation: true
 
 ### ⑤ 分支命名
 
-> 已经站在 `plan-feature` / `plan-debug` 切出的任务分支（`作者码/类型/内容-年月日`）上 → **直接用**，下表不适用。只有在主干上直接来 `pr`（没走 plan 命令）时，才由本命令开分支，格式与任务分支一致：
+> 已经站在功能分支上 → **直接用**（「任务分支」机制 1.27.7 起退役，plan-* 不再切分支，开发就在当前所在分支）。只有在主干上直接来 `pr` 时，才由本命令开分支，格式：
 
 | 类型 | 分支 |
 | --- | --- |
@@ -112,7 +111,7 @@ disable-model-invocation: true
 | 不碰主干 | 只推功能分支；⛔ 强推、⛔ 合并、⛔ 改主干 |
 | 密钥不进 | 前置检查拦截；⛔ 读值、⛔ 打印 |
 | 格式不抄 | 格式唯一出处 = `references/mr-template.md`（仓库自带模板优先） |
-| 交付即标记 | 同步段结束即写已交付标记（`delivered` 文件，team-check.sh branch 据此回主干切新分支，⛔ 新任务不塞进已交付的 PR）；⛔ 轮询平台；打回与线上 bug 由主人走 `/cc-code:plan-debug`（说「改上一个 PR」则回原分支修，推送自动更新同一合并请求） |
+| 交付即收口 | 同步段结束即写 status「已交平台」；⛔ 轮询平台；打回与线上 bug 由主人走 `/cc-code:plan-debug`（说「改上一个 PR」则回原分支修，推送自动更新同一合并请求） |
 
 ## 谁写什么
 
