@@ -342,7 +342,7 @@ cc-code/
 ```
  ① 搭建   维护者：init → 自动建 team.md → 提交推送
  ② 入场   其他人：拉项目 → 装插件 → /cc-code:version → init（只补本机文件）
- ③ 开发   plan-feature / plan-debug 就在当前分支规划与开发（1.27.7 起全流程不切、不建任务分支）
+ ③ 开发   plan-feature / plan-debug 就在当前分支规划与开发（1.27.8 起全流程不切、不建任务分支）
  ④ 检测   check-fix（人手动）  ⑤ 交付 pr  ⑥ 汇合 审查通过合并主干  ⑦ 上线 deploy
 ```
 
