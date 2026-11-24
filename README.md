@@ -337,16 +337,16 @@ cc-code/
 
 ## 团队协作
 
-> 一句话：**按卡隔离，按项目汇合，按 git 记人。** 卡 = 一条任务分支；项目 = 主干上的 `active/`；人 = git 作者。
+> 一句话：**同分支开发，按项目汇合，按 git 记人。** 项目 = 主干上的 `active/`；人 = git 作者。
 
 ```
  ① 搭建   维护者：init → 自动建 team.md → 提交推送
  ② 入场   其他人：拉项目 → 装插件 → /cc-code:version → init（只补本机文件）
- ③ 开发   plan-feature / plan-debug 自动切任务分支 作者码/类型/内容-年月日
+ ③ 开发   plan-feature / plan-debug 就在当前分支规划与开发（1.27.7 起全流程不切、不建任务分支）
  ④ 检测   check-fix（人手动）  ⑤ 交付 pr  ⑥ 汇合 审查通过合并主干  ⑦ 上线 deploy
 ```
 
-`active/global/status.md` / `active/global/gates.md` / `active/global/tasks.md` / `active/global/bugs.md` 为本机文件不入 git，消除多人合并冲突（tasks.md 本机后跨人不再撞任务号，team-check.sh 撞号检查不含 T 号）；断言 / 任务 / 页面编号带模块码（`A-LG-3`），撞号由零 LLM 脚本对照最新主干检查、只顺延本分支新增的；版本只升不降。细则唯一出处 = `scripts/team-check.sh` 与 `skills/plan-feature/SKILL.md`。
+`active/global/status.md` / `active/global/gates.md` / `active/global/tasks.md` / `active/global/bugs.md` 为本机文件不入 git，消除多人合并冲突（tasks.md 本机后跨人不再撞任务号，team-check.sh 撞号检查不含 T 号）；断言 / 任务 / 页面编号带模块码（`A-LG-3`），撞号由零 LLM 脚本对照最新主干检查、只顺延自己这边新增的；版本只升不降。细则唯一出处 = `scripts/team-check.sh` 与 `skills/plan-feature/SKILL.md`。
 
 ## 经验沉淀（全自动）
 

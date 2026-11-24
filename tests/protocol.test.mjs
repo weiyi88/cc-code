@@ -22,7 +22,7 @@ check('机器不因等主人而停（队列 + 默认先写 + 待确认）', mvp.
 check('提问个数没有上限', mvp.includes('问题个数没有上限') && feature.includes('问题个数没有上限'));
 check('写入只走 spec-write 标准输入、不留草稿', mvp.includes('不写草稿文件') && feature.includes('不写草稿文件'));
 check('读规格按模块切片、不整份读', mvp.includes('切片') && feature.includes('切片'));
-check('plan-feature 分支动作在第一次写入之前', feature.indexOf('Step1 任务分支') > 0 && feature.indexOf('Step1 任务分支') < feature.indexOf('Step3 pm 先交'));
+check('plan-feature 分支约定在第一次写入之前（1.30.0 起零 git 动作）', feature.indexOf('Step1 分支约定') > 0 && feature.indexOf('Step1 分支约定') < feature.indexOf('Step3 pm 先交') && feature.includes('零 git 动作'));
 check('公共协议写明没有批准关卡', shared.includes('规划流程没有批准点') && read('skills/cc-code/SKILL.md').includes('没有批准关卡'));
 check('Agent.md 第四章第 11 条：全员按模块切片读规格', shared.includes('按模块切片读规格') && shared.includes('--stage module') && shared.includes('没有文件大小阈值'));
 check('四张角色卡与执行任务单都指向切片规则', ['pm', 'uiux', 'architect', 'dev'].every((role) => read(`agents/${role}.md`).includes('第四章第 11 条')) && read('skills/cc-code/references/modules.workflow.js').includes('第四章第 11 条'));

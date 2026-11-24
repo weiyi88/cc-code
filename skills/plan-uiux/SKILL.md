@@ -39,7 +39,7 @@ disable-model-invocation: true
 | **模式二 改版** | 已锁定，主人要改长相 | uiux | `active/global/design.md` = 改版待实现（写本次范围） | `agent-uiux` |
 
 > 模式由 `active/global/status.md`「风格：」决定，⛔ 不靠主控猜、不靠对话记忆；它与 `active/global/design.md` 第0章 的一一对应关系单一出处 = `templates/design.md` 第0.2节，本命令不复述。主控 ⛔ 不读 `global/design.md` 数值内容。
-> **团队名单守卫（1.19.0）**：启动第一步跑 `bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 设计负责人`；`ROLE=denied` → 原话告知主人（找名单里的设计负责人处理），⛔ 本次不开工；`ROLE=open`（没有 `team.md`）或 `ROLE=ok` → 放行。规则唯一出处 = `active/Agent.md` 第四章第 9 条。本命令不切任务分支，沿用当前所在分支。
+> **团队名单守卫（1.19.0）**：启动第一步跑 `bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 设计负责人`；`ROLE=denied` → 原话告知主人（找名单里的设计负责人处理），⛔ 本次不开工；`ROLE=open`（没有 `team.md`）或 `ROLE=ok` → 放行。规则唯一出处 = `active/Agent.md` 第四章第 9 条。分支约定（1.27.7）：全流程零 git 动作——不切、不建任务分支，沿用当前所在分支。
 
 ## 三、与 `pages/<页码>-<页面名>/ux.md` + `global/ux-flow.md` 的分工（SSOT，零重叠）
 
@@ -90,6 +90,7 @@ Step 4 自检全过 → 直接锁定（见 5.6），不等主人
    uiux：design.md 第0章 状态改「已锁定」+ 日期；主控：status「风格：」= 已锁
      ↓
 Step 5 摘要交主人（不等回复）：数值表要点 + 关键页 ASCII 图 + 「已按默认锁定，想看样板板说一声，想改走模式二」
+   摘要按「固定输出」给三件套（原型图 = 关键页 ASCII；逻辑图只要逻辑；对比表格 = 改版前 / 改版后 / 影响面），结尾给完整版（含全生命周期图）；只展示，⛔ 不落盘
    主人回「看样板板」→ 续接同一个 uiux 渲染一次并截图（5.3），再交主人
      ↓
 Step 6 分流：主控直接调用 /cc-code:agent-mvp 自动开工

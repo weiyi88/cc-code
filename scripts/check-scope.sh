@@ -24,7 +24,7 @@
 #   assertions.list    本次规格改动里新增 / 改写的断言号（每行一个）
 #   deps.list          依赖改动文件的文件
 #   state              检测状态（result / fingerprint / date / scope）
-#   delivered          最近一次 pr 已交付的分支名（pr 写入，team-check.sh branch 读）
+#   delivered          （1.30.0 起停用：唯一读方 team-check.sh branch 已退役，pr 不再写入）
 # 指纹 = 当前全部源文件 + 规格文件（prd/ux/design/api/data/project）内容的摘要：只看内容，commit 前后不变。
 # 脚本只做机械动作，不改任何项目文件；不判断需求是否满足（那是检测员的事）。
 set -euo pipefail

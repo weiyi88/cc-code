@@ -33,83 +33,35 @@ function repo() {
   return { dir, git };
 }
 
-function branch(dir) {
-  const r = spawnSync('bash', [SCRIPT, 'branch', 'plan-feature', 'demo'], { cwd: dir, env, encoding: 'utf8' });
-  const kv = Object.fromEntries(r.stdout.split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
-  return { status: r.status, raw: r.stdout + r.stderr, ...kv };
-}
-
-const dirty = (dir) => fs.appendFileSync(path.join(dir, 'a.txt'), 'x\n');
+const run = (dir, ...args) => spawnSync('bash', [SCRIPT, ...args], { cwd: dir, env, encoding: 'utf8' });
 
 {
   const { dir } = repo();
-  const r = branch(dir);
-  check('主干且干净：规划后再切新分支，不用准备动作', r.status === 0 && r.ACTION === 'new' && r.PREP === 'none' && r.BASE === 'main'
-    && r.BRANCH.startsWith('tester/feature/demo-'), r.raw);
+  const r = run(dir, 'branch', 'plan-feature', 'demo');
+  check('branch 已退役：提示零 git 动作并拒绝', r.status === 3 && /退役/.test(r.stdout) && /不切/.test(r.stdout), r.stdout + r.stderr);
 }
 
 {
   const { dir } = repo();
-  dirty(dir);
-  const r = branch(dir);
-  check('主干有未提交改动：停手', r.status === 1 && r.ACTION === 'stop', r.raw);
+  const out = run(dir, 'author').stdout.trim();
+  check('author：取 git 邮箱前缀为作者码', out === 'tester', out);
+}
+
+{
+  const { dir } = repo();
+  const r = run(dir, 'role', '维护者');
+  check('role：无 team.md 时不设防', /^ROLE=open/m.test(r.stdout), r.stdout + r.stderr);
 }
 
 {
   const { dir, git } = repo();
-  git('checkout', '-q', '--detach');
-  const r = branch(dir);
-  check('游离在主干顶端视同在主干', r.status === 0 && r.ACTION === 'new' && r.PREP === 'none' && r.BASE === 'main', r.raw);
-}
-
-{
-  const { dir, git } = repo();
-  git('checkout', '-q', '--detach', 'HEAD~1');
-  const r = branch(dir);
-  check('游离在非顶端：仍然停手', r.status === 1 && r.ACTION === 'stop' && /游离/.test(r.REASON), r.raw);
-}
-
-{
-  const { dir, git } = repo();
-  git('checkout', '-q', '-b', 'someone/feature/x-250101');
-  const r = branch(dir);
-  check('在别人的分支且干净：先回主干基线规划', r.status === 0 && r.ACTION === 'new' && r.PREP === 'detach' && /别人的分支/.test(r.REASON), r.raw);
-  dirty(dir);
-  const d = branch(dir);
-  check('在别人的分支且有改动：停手', d.status === 1 && d.ACTION === 'stop', d.raw);
-}
-
-{
-  const { dir, git } = repo();
-  git('checkout', '-q', '-b', 'tester/feature/mine-250101');
-  fs.writeFileSync(path.join(dir, 'c.txt'), 'c\n');
-  git('add', '.');
-  git('commit', '-q', '-m', 'work');
-  const r = branch(dir);
-  check('自己的未交付分支：沿用', r.status === 0 && r.ACTION === 'keep' && r.BRANCH === 'tester/feature/mine-250101' && r.COMMIT_PREV === 'no' && !('PREP' in r), r.raw);
-  dirty(dir);
-  const d = branch(dir);
-  check('自己的未交付分支有改动：沿用并要求先提交上一任务', d.ACTION === 'keep' && d.COMMIT_PREV === 'yes', d.raw);
-}
-
-{
-  const { dir, git } = repo();
-  git('checkout', '-q', '-b', 'tester/feature/old-250101', 'HEAD~1');
-  const r = branch(dir);
-  check('自己的分支已并入主干：先回主干基线规划', r.status === 0 && r.ACTION === 'new' && r.PREP === 'detach' && /已合并/.test(r.REASON), r.raw);
-}
-
-{
-  const { dir, git } = repo();
-  git('checkout', '-q', '-b', 'tester/feature/dlv-250101');
-  fs.writeFileSync(path.join(dir, 'c.txt'), 'c\n');
-  git('add', '.');
-  git('commit', '-q', '-m', 'work');
-  const marker = path.join(dir, '.cc-code', 'docs', 'check', 'artifacts', 'check', 'delivered');
-  fs.mkdirSync(path.dirname(marker), { recursive: true });
-  fs.writeFileSync(marker, 'tester/feature/dlv-250101\n');
-  const r = branch(dir);
-  check('已交付的分支：先回主干基线规划', r.status === 0 && r.ACTION === 'new' && r.PREP === 'detach' && /已交付/.test(r.REASON), r.raw);
+  git('checkout', '-q', '-b', 'tester/feature/x-250101');
+  fs.mkdirSync(path.join(dir, '.cc-code', 'active'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.cc-code', 'active', 'prd.md'), '| 模块 | 名称 | 状态 |\n| --- | --- | --- |\n| LG | 登录 | 草稿 |\nA-LG-1\n');
+  git('add', '-f', '.cc-code/active/prd.md');
+  git('commit', '-q', '-m', 'spec');
+  const r = run(dir, 'collide', 'main');
+  check('collide：干净分支对照主干无撞号', /^CHECK=ok/m.test(r.stdout), r.stdout + r.stderr);
 }
 
 for (const dir of [...dirs, home]) fs.rmSync(dir, { recursive: true, force: true });

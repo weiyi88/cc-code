@@ -79,7 +79,7 @@
 | :--- | :--- | :--- |
 | `profile-merge.mjs` | 个人档案 + 项目档案 | 每条命令启动 |
 | `tasks-plan.sh` | `profile.env` 的并发上限 | 调度时 |
-| `team-check.sh` | 作者码、分支格式 | 分支判定时 |
+| `team-check.sh` | 作者码、分支格式（1.27.7 起分支格式仅供 `pr` 在主干上自开功能分支时用） | `pr` 建分支时 |
 | `takeover-ux.mjs` / `takeover-runtime.mjs` | 页数 / 深度 / 并发 / 超时 / 预算 | 取证时 |
 | pm / uiux / architect / dev / checker | `profile.effective.md` 里自己那一节 | 开工前 |
 | `pr` / `deploy` | `effective.md` 的 `## pr` / `## deploy` | 启动 |
