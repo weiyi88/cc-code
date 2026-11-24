@@ -39,7 +39,7 @@ disable-model-invocation: true
 | **模式二 改版** | 已锁定，主人要改长相 | uiux | `active/global/design.md` = 改版待实现（写本次范围） | `agent-uiux` |
 
 > 模式由 `active/global/status.md`「风格：」决定，⛔ 不靠主控猜、不靠对话记忆；它与 `active/global/design.md` 第0章 的一一对应关系单一出处 = `templates/design.md` 第0.2节，本命令不复述。主控 ⛔ 不读 `global/design.md` 数值内容。
-> **团队名单守卫（1.19.0）**：启动第一步跑 `bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 设计负责人`；`ROLE=denied` → 原话告知主人（找名单里的设计负责人处理），⛔ 本次不开工；`ROLE=open`（没有 `team.md`）或 `ROLE=ok` → 放行。规则唯一出处 = `active/Agent.md` 第四章第 9 条。分支约定（1.27.7）：全流程零 git 动作——不切、不建任务分支，沿用当前所在分支。
+> **团队名单守卫（1.19.0）**：启动第一步跑 `bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" role 设计负责人`；`ROLE=denied` → 原话告知主人（找名单里的设计负责人处理），⛔ 本次不开工；`ROLE=open`（没有 `team.md`）或 `ROLE=ok` → 放行。规则唯一出处 = `active/Agent.md` 第四章第 9 条。分支约定（1.27.8）：全流程零 git 动作——不切、不建任务分支，沿用当前所在分支。
 
 ## 三、与 `pages/<页码>-<页面名>/ux.md` + `global/ux-flow.md` 的分工（SSOT，零重叠）
 
