@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { tempProject, seedPrd, bash, write, INDEX, MODULE } from './helpers.mjs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { tempProject, seedPrd, bash, write, S, INDEX, MODULE } from './helpers.mjs';
 
 function tenAsserts(d) {
   const rows = Array.from({ length: 10 }, (_, i) => [i === 1 ? '出错' : '正常']);
@@ -95,4 +95,46 @@ test('生成的 run.sh 零注释', () => {
   bash('check-scope.sh', ['covers-write', 'LG', 'A-LG-1', '.cc-code/test/check/LG/A-LG-1.mjs'], d);
   const lines = fs.readFileSync(path.join(d, '.cc-code/test/check/LG/run.sh'), 'utf8').split('\n');
   assert.deepEqual(lines.filter(l => /^\s*#/.test(l) && !l.startsWith('#!')), []);
+});
+
+test('covers-write：同一模块 8 个并发登记，covers.list 恰好 8 行且锁已释放', async () => {
+  const d = tempProject();
+  tenAsserts(d);
+  const ids = Array.from({ length: 8 }, (_, i) => `A-LG-${i + 1}`);
+  for (const id of ids) write(d, `.cc-code/test/check/LG/${id}.mjs`, 'process.exit(0)\n');
+  const codes = await Promise.all(ids.map(id => new Promise(resolve => {
+    const p = spawn('bash', [S('check-scope.sh'), 'covers-write', 'LG', id, `.cc-code/test/check/LG/${id}.mjs`], { cwd: d, stdio: 'ignore' });
+    p.on('close', resolve);
+  })));
+  assert.deepEqual(codes, ids.map(() => 0));
+  const lines = fs.readFileSync(path.join(d, '.cc-code/test/check/LG/covers.list'), 'utf8').trim().split('\n');
+  assert.equal(lines.length, 8);
+  assert.deepEqual(lines.map(l => l.split('\t')[0]).sort(), [...ids].sort());
+  assert.equal(fs.existsSync(path.join(d, '.cc-code/test/check/LG/.covers.lock')), false);
+});
+
+test('rerun：脚本超时连同子进程一起杀掉，报超时并照常重试', () => {
+  const d = tempProject();
+  tenAsserts(d);
+  const secs = `300.${process.pid}${Date.now() % 1000}`;
+  const tag = `sleep ${secs}`;
+  write(d, '.cc-code/test/check/LG/A-LG-1.mjs', `import { spawn } from 'node:child_process';\nspawn('sleep', [${JSON.stringify(secs)}], { stdio: 'inherit' });\nsetInterval(() => {}, 1000);\n`);
+  bash('check-scope.sh', ['covers-write', 'LG', 'A-LG-1', '.cc-code/test/check/LG/A-LG-1.mjs'], d);
+  const start = Date.now();
+  const r = spawnSync('bash', [S('check-scope.sh'), 'rerun', 'LG'], { cwd: d, encoding: 'utf8', env: { ...process.env, CC_CHECK_TIMEOUT: '2' }, timeout: 30000 });
+  const elapsed = Date.now() - start;
+  const left = spawnSync('pgrep', ['-f', tag], { encoding: 'utf8' }).stdout.trim();
+  if (left) spawnSync('pkill', ['-KILL', '-f', tag]);
+  assert.ok(elapsed < 15000, `rerun 用时 ${elapsed}ms`);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /FAIL A-LG-1 超时（>2 秒）/);
+  assert.equal(left, '');
+});
+
+test('browser：输出 PLAYWRIGHT_SKIP_BROWSER_GC 与 CC_BROWSER_CHANNEL', () => {
+  const d = tempProject();
+  const r = bash('check-scope.sh', ['browser'], d);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^export PLAYWRIGHT_SKIP_BROWSER_GC=1$/m);
+  assert.match(r.out, /^export CC_BROWSER_CHANNEL=/m);
 });

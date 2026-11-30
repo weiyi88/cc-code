@@ -23,7 +23,9 @@ disable-model-invocation: true
        涉及目录多 → 一条消息同时派 2~4 个 Explore 子 agent 分目录读，只要结论
  ⑦ 找冲突（见下表），有冲突用业务语言问开发者，一次问全
  ⑧ 改需求：只改受影响模块；新增功能点与断言，改动的断言改原文；受影响模块状态改为「待开发」
- ⑨ 写确认包 → 能运行就先 spec.mjs check-plan 自查 → 提交（ExitPlanMode）
+        模块间新增或改动的约定（共享函数、路由、数据格式）写进被依赖模块的需求
+ ⑨ 写确认包：先写需求明细 → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件>，输出原样贴入
+        → 能运行就先 spec.mjs check-plan 自查 → 提交（ExitPlanMode）
        钩子打回 → 补齐再提交；开发者要修改 → 改完再提交
  ⑩ 批准后钩子写入需求、阶段变为执行中
        → 立即调用 Skill：cc-code:agent-feature 或 cc-code:agent-uiux（以确认包「执行：」为准）
@@ -48,7 +50,7 @@ disable-model-invocation: true
 
 ## 确认包
 
-按 `templates/plan.md`：头部 `链路：plan-feature`；逻辑图（新流程，改动处标注）；原型图（改动页面的改前 / 改后，前端改动为「有」时必填）；修改对比表；待确认；执行预估（开发哪些模块、回归哪些模块）；需求明细（`prd/_index.md` + 改动的模块文件，改视觉时含 `design.md`）。
+按 `templates/plan.md`：头部 `链路：plan-feature`；逻辑图（新流程，改动处标注）；原型图（改动页面的改后原型写在模块文件 P 编号下，这一节只在需要对照时放改前示意，⛔ 重复抄改后）；修改对比表与执行预估（`spec.mjs summary` 生成后原样贴入，⛔ 手写数字）；待确认；需求明细（`prd/_index.md` + 改动的模块文件，改视觉时含 `design.md`）。
 
 ## ⛔
 

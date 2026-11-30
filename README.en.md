@@ -15,8 +15,8 @@ A development workflow plugin for Claude Code. **You only run three commands**: 
  you approve: logic diagram / ASCII prototypes / change table   ("Yes, and use auto mode")
    │  hook: script writes the specs into .cc-code/, stage → executing
    ▼
- agent-* (automatic)   Workflow: devs build modules in dependency order (≤3 at once)
-   │                   checkers write check scripts from assertions at the same time (≤6)
+ agent-* (automatic)   Workflow: all modules built in parallel against written contracts,
+   │                   checkers write scripts alongside (≤4 assertions each); shared pool min(16, CPU-2), devs first
    ▼
  check-fix (automatic) build → start → run scripts → triage (code / script / spec) → fix, ≤3 rounds
    ▼

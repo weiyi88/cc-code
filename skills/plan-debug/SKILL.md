@@ -25,7 +25,9 @@ disable-model-invocation: true
  ⑥ 影响范围：codegraph 查调用方与受影响文件；没有索引就按搜索结果写，标「估算」
        node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs owners <受影响文件...> → 要回归的模块
  ⑦ 回归断言：已有断言覆盖这个错误 → 沿用；没有 → 在该模块需求里补一条（场景按实际选），该模块状态改为「待开发」
- ⑧ 写确认包 → 能运行就先 spec.mjs check-plan 自查 → 提交（ExitPlanMode）
+        修复改动了模块间约定（共享函数、路由、数据格式）→ 同步写进被依赖模块的需求
+ ⑧ 写确认包：先写需求明细 → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件>，输出原样贴入
+        → 能运行就先 spec.mjs check-plan 自查 → 提交（ExitPlanMode）
  ⑨ 批准后钩子写入需求、阶段变为检测中
        → 立即调用 Skill：cc-code:check-fix（它会先跑回归断言确认能复现，再修、再回归）
 ```
@@ -39,7 +41,7 @@ disable-model-invocation: true
 
 ## 确认包
 
-按 `templates/plan.md`：头部 `链路：plan-debug`、`执行：check-fix`；逻辑图（修前 / 修后两段）；原型图（有界面改动时，修前 / 修后）；修改对比表；**修复方案**（问题在哪、原因、改法、影响范围、回归断言）；需求明细（`prd/_index.md` + 改动的模块文件）。
+按 `templates/plan.md`：头部 `链路：plan-debug`、`执行：check-fix`；逻辑图（修前 / 修后两段）；原型图（有界面改动时，修后原型写在模块文件 P 编号下，这一节只放修前对照示意）；修改对比表与执行预估（`spec.mjs summary` 生成后原样贴入，⛔ 手写数字）；**修复方案**（问题在哪、原因、改法、影响范围、回归断言）；需求明细（`prd/_index.md` + 改动的模块文件）。
 
 ## ⛔
 

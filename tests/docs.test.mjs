@@ -87,3 +87,46 @@ test('生成项目模板零注释：run.sh 与项目入口里没有注释行', (
   const run = fs.readFileSync(path.join(PLUGIN, 'templates/run.sh'), 'utf8').split('\n');
   assert.deepEqual(run.filter(l => /^\s*#/.test(l) && !l.startsWith('#!')), []);
 });
+
+function agentFront(name) {
+  const t = fs.readFileSync(path.join(PLUGIN, 'agents', `${name}.md`), 'utf8');
+  const m = t.match(/^---\n([\s\S]*?)\n---\n/);
+  assert.ok(m, `${name} 缺 frontmatter`);
+  return m[1];
+}
+
+test('dev 与 checker 限定工具并且不加载 CLAUDE.md', () => {
+  const want = {
+    dev: ['Read', 'Write', 'Edit', 'Bash', 'Glob', 'Grep'],
+    checker: ['Read', 'Write', 'Edit', 'Bash', 'Glob', 'Grep', 'mcp__codegraph__codegraph_explore'],
+  };
+  for (const [name, tools] of Object.entries(want)) {
+    const f = agentFront(name);
+    const line = f.match(/^tools:\s*(.+)$/m);
+    assert.ok(line, `${name} 缺 tools`);
+    assert.deepEqual(line[1].split(',').map(s => s.trim()).sort(), [...tools].sort(), `${name} 的 tools 不对`);
+    assert.match(f, /^omitClaudeMd: true$/m, `${name} 缺 omitClaudeMd: true`);
+  }
+});
+
+test('dev 与 checker 正文自带零注释与只看结果的规则', () => {
+  for (const name of ['dev', 'checker']) {
+    const t = fs.readFileSync(path.join(PLUGIN, 'agents', `${name}.md`), 'utf8');
+    for (const k of ['TODO', 'FIXME', 'shebang', '只看结果']) assert.ok(t.includes(k), `${name} 缺「${k}」`);
+  }
+});
+
+test('不允许裸的 playwright install：出现处必须带 ⛔、PLAYWRIGHT_SKIP_BROWSER_GC 或 install-browser', () => {
+  const files = [
+    ...SKILLS.map(s => path.join(PLUGIN, 'skills', s, 'SKILL.md')),
+    ...fs.readdirSync(path.join(PLUGIN, 'agents')).filter(f => f.endsWith('.md')).map(f => path.join(PLUGIN, 'agents', f)),
+    ...fs.readdirSync(path.join(PLUGIN, 'references')).filter(f => /\.(md|js)$/.test(f)).map(f => path.join(PLUGIN, 'references', f)),
+  ];
+  const bare = [];
+  for (const f of files) {
+    fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/playwright\s+install/i.test(l) && !/⛔|PLAYWRIGHT_SKIP_BROWSER_GC|install-browser/.test(l)) bare.push(`${path.relative(PLUGIN, f)}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bare, []);
+});

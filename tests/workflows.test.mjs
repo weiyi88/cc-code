@@ -15,6 +15,7 @@ function load(name) {
 
 function harness(answer, delay = () => 5) {
   const calls = [];
+  const events = [];
   let running = 0;
   let peak = 0;
   const byLabel = {};
@@ -23,10 +24,13 @@ function harness(answer, delay = () => 5) {
     peak = Math.max(peak, running);
     const label = opts.label || '';
     byLabel[label] = (byLabel[label] || 0) + 1;
-    calls.push({ label, prompt, start: calls.length });
+    const call = { label, prompt, opts, start: calls.length, running };
+    calls.push(call);
+    events.push(`start:${label}`);
     await new Promise(r => setTimeout(r, delay(label)));
     running--;
-    calls.find(c => c.label === label && c.end === undefined).end = Date.now();
+    call.ended = true;
+    events.push(`end:${label}`);
     return answer(label, prompt, opts);
   }
   const parallel = thunks => Promise.all(thunks.map(t => t().catch(() => null)));
@@ -37,67 +41,132 @@ function harness(answer, delay = () => 5) {
     }
     return prev;
   }));
-  return { agent, parallel, pipeline, calls, get peak() { return peak; }, byLabel };
+  return { agent, parallel, pipeline, calls, events, get peak() { return peak; }, byLabel };
 }
 
-const mod = (code, deps = [], common = false) => ({ code, name: code, deps, write: [`src/${code}/`], file: `.cc-code/prd/${code}-x.md`, asserts: [`A-${code}-1`], common });
+const mod = (code, deps = [], common = false, contracts = []) => ({ code, name: code, deps, write: [`src/${code}/`], file: `.cc-code/prd/${code}-x.md`, asserts: [`A-${code}-1`], common, contracts });
+const part = (code, n, ids) => ({ code, file: `.cc-code/prd/${code}-x.md`, part: n, asserts: ids.map(id => ({ id, kind: 'NEW' })) });
+const okAnswer = label => (label.startsWith('开发:')
+  ? { module: label.slice(3), files: ['f'], complete: true, questions: [] }
+  : { module: label.slice(5), written: ['x'] });
+const noop = () => {};
 
-test('build：按依赖顺序开发，dev 并发不超过上限，检测脚本与开发同时进行', async () => {
+test('build：契约先行，所有模块不等依赖同时开工', async () => {
   const run = load('build.workflow.js');
-  const order = [];
-  const h = harness((label) => {
-    if (label.startsWith('开发:')) { order.push(label.slice(3)); return { module: label.slice(3), files: ['f'], complete: true, questions: [] }; }
-    return { module: label.slice(5), written: ['A-x-1'] };
-  }, label => (label === '开发:COM' ? 30 : 10));
-  const modules = [mod('COM', [], true), mod('A', ['COM']), mod('B', ['COM']), mod('C', ['COM']), mod('D', ['COM']), mod('E', ['A', 'B'])];
-  const scriptWork = modules.map(m => ({ code: m.code, file: m.file, asserts: [{ id: `A-${m.code}-1`, kind: 'NEW' }] }));
-  const res = await run({ modules, scriptWork, concurrency: 3, checkerConcurrency: 6, projectRoot: '/p', pluginRoot: '/plug' }, h.agent, h.parallel, h.pipeline, () => {}, () => {});
-  assert.equal(order[0], 'COM');
-  assert.ok(order.indexOf('E') > order.indexOf('A') && order.indexOf('E') > order.indexOf('B'));
-  assert.deepEqual(res.done.sort(), ['A', 'B', 'C', 'D', 'COM', 'E'].sort());
-  assert.equal(res.scriptReports.length, 6);
-  const comStartedBeforeScriptsDone = h.calls.findIndex(c => c.label === '开发:COM') < h.calls.findIndex(c => c.label === '检测脚本:E');
-  assert.ok(comStartedBeforeScriptsDone, '检测脚本应与开发同时进行');
-  const devPrompt = h.calls.find(c => c.label === '开发:COM').prompt;
-  assert.match(devPrompt, /「公共」模块/);
-  assert.match(devPrompt, /只准写：src\/COM\//);
-  assert.match(h.calls.find(c => c.label === '检测脚本:A').prompt, /bash \/plug\/scripts\/check-scope\.sh covers-write A/);
+  const h = harness(okAnswer, () => 20);
+  const modules = [mod('COM', [], true), mod('A', ['COM']), mod('B', ['A']), mod('E', ['A', 'B'])];
+  const res = await run({ modules, scriptWork: [], concurrency: 6, projectRoot: '/p' }, h.agent, h.parallel, h.pipeline, noop, noop);
+  const firstEnd = h.events.findIndex(e => e.startsWith('end:'));
+  const devStarts = h.events.slice(0, firstEnd).filter(e => e.startsWith('start:开发:'));
+  assert.equal(devStarts.length, 4, '4 个模块应在任何一个完成前全部开工');
+  assert.deepEqual(res.done, ['COM', 'A', 'B', 'E']);
+  assert.deepEqual(res.suspended, []);
 });
 
-test('build：dev 并发上限生效', async () => {
+test('build：dev 与检测员共用槽位，总并发不超过 concurrency，旧参数 checkerConcurrency 忽略', async () => {
   const run = load('build.workflow.js');
-  let devRunning = 0;
-  let devPeak = 0;
-  const modules = ['A', 'B', 'C', 'D', 'E', 'F'].map(c => mod(c));
-  const agent = async (prompt, opts) => {
-    devRunning++;
-    devPeak = Math.max(devPeak, devRunning);
-    await new Promise(r => setTimeout(r, 10));
-    devRunning--;
-    return { module: opts.label.slice(3), files: [], complete: true };
-  };
-  await run({ modules, scriptWork: [], concurrency: 2 }, agent, null, null, () => {}, () => {});
-  assert.equal(devPeak, 2);
+  const h = harness(okAnswer, label => (label.startsWith('开发:') ? 30 : 10));
+  const modules = [mod('A'), mod('B'), mod('C')];
+  const scriptWork = [part('A', 1, ['A-A-1']), part('B', 1, ['A-B-1']), part('C', 1, ['A-C-1']), part('C', 2, ['A-C-2'])];
+  const res = await run({ modules, scriptWork, concurrency: 3, checkerConcurrency: 10 }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.equal(h.peak, 3);
+  assert.equal(res.scriptReports.length, 4);
+  assert.equal(res.devReports.length, 3);
 });
 
-test('build：有疑问或未完成的模块挂起，依赖它的模块一并挂起，其余照常；依赖不在本次集合里视为就绪', async () => {
+test('build：缺省总槽位是 6', async () => {
+  const run = load('build.workflow.js');
+  const h = harness(okAnswer, () => 10);
+  const modules = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(c => mod(c));
+  await run({ modules, scriptWork: [] }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.equal(h.peak, 6);
+});
+
+test('build：dev 优先，没有 dev 可派了才派检测员，两类任务同时在飞', async () => {
+  const run = load('build.workflow.js');
+  const h = harness(okAnswer, label => (label.startsWith('开发:') ? 20 : 10));
+  const modules = [mod('A'), mod('B'), mod('C')];
+  const scriptWork = [part('A', 1, ['A-A-1']), part('B', 1, ['A-B-1']), part('C', 1, ['A-C-1']), part('C', 2, ['A-C-2'])];
+  await run({ modules, scriptWork, concurrency: 2 }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.ok(h.calls[0].label.startsWith('开发:') && h.calls[1].label.startsWith('开发:'), '前两个开工的必须都是 dev');
+  assert.ok(h.calls[2].label.startsWith('开发:'), '还有 dev 没开工时不派检测员');
+  assert.ok(h.calls.slice(3).every(c => c.label.startsWith('检测脚本:')));
+  const firstChecker = h.calls.findIndex(c => c.label.startsWith('检测脚本:'));
+  assert.equal(h.calls[firstChecker].running, 2, '检测员开工时应有 dev 仍在飞');
+});
+
+test('build：每份 scriptWork 一个检测员，label 带份号，写脚本调用 effort=low，dev 不设 effort', async () => {
+  const run = load('build.workflow.js');
+  const h = harness(okAnswer);
+  const scriptWork = [part('TD', 1, ['A-TD-1', 'A-TD-2', 'A-TD-3', 'A-TD-4']), part('TD', 2, ['A-TD-5']), part('UX', 1, ['A-UX-1']), { code: 'Z', file: 'z.md', part: 1, asserts: [] }];
+  const res = await run({ modules: [mod('TD')], scriptWork, concurrency: 6, projectRoot: '/p', pluginRoot: '/plug' }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.equal(h.byLabel['检测脚本:TD#1'], 1);
+  assert.equal(h.byLabel['检测脚本:TD#2'], 1);
+  assert.equal(h.byLabel['检测脚本:UX#1'], 1);
+  assert.equal(h.byLabel['检测脚本:Z#1'], undefined);
+  assert.equal(res.scriptReports.length, 3);
+  for (const c of h.calls) {
+    if (c.label.startsWith('检测脚本:')) assert.equal(c.opts.effort, 'low', c.label);
+    else assert.equal(c.opts.effort, undefined, c.label);
+  }
+  assert.match(h.calls.find(c => c.label === '检测脚本:TD#2').prompt, /A-TD-5/);
+  assert.doesNotMatch(h.calls.find(c => c.label === '检测脚本:TD#2').prompt, /A-TD-1/);
+});
+
+test('build：有疑问、未完成或返回 null 的模块挂起，不级联，依赖它的模块照常', async () => {
   const run = load('build.workflow.js');
   const h = harness(label => {
     const code = label.slice(3);
     if (code === 'A') return { module: 'A', files: [], complete: true, questions: [{ question: '锁定多久？', recommend: '15 分钟' }] };
     if (code === 'C') return null;
+    if (code === 'D') return { module: 'D', files: [], complete: false, questions: [] };
     return { module: code, files: [], complete: true, questions: [] };
   });
-  const res = await run({ modules: [mod('A', ['DONE']), mod('B', ['A']), mod('C'), mod('D')], scriptWork: [] }, h.agent, h.parallel, h.pipeline, () => {}, () => {});
-  assert.deepEqual(res.done, ['D']);
-  assert.deepEqual(res.suspended.sort(), ['A', 'B', 'C']);
-  assert.equal(h.byLabel['开发:B'], undefined);
+  const res = await run({ modules: [mod('A', ['DONE']), mod('B', ['A']), mod('C'), mod('D'), mod('E', ['C', 'D'])], scriptWork: [] }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.deepEqual(res.done, ['B', 'E']);
+  assert.deepEqual(res.suspended, ['A', 'C', 'D']);
+  assert.equal(h.byLabel['开发:B'], 1);
+  assert.equal(h.byLabel['开发:E'], 1);
+  assert.equal(res.devReports.length, 5);
+  assert.equal(res.devReports[2].complete, false);
+});
+
+test('build：dev 提示词含纪律与 contracts 路径；检测员提示词含浏览器通道、等待超时与登记', async () => {
+  const run = load('build.workflow.js');
+  const h = harness(okAnswer);
+  const modules = [mod('COM', [], true), mod('A', ['COM'], false, ['.cc-code/prd/COM-x.md'])];
+  await run({ modules, scriptWork: [part('A', 1, ['A-A-1'])], projectRoot: '/p', pluginRoot: '/plug' }, h.agent, h.parallel, h.pipeline, noop, noop);
+  const com = h.calls.find(c => c.label === '开发:COM').prompt;
+  const a = h.calls.find(c => c.label === '开发:A').prompt;
+  for (const p of [com, a]) {
+    assert.match(p, /⛔ 运行任何安装命令/);
+    assert.match(p, /playwright install/);
+    assert.match(p, /⛔ 启动服务/);
+    assert.match(p, /⛔ 跑任何检查或测试/);
+  }
+  assert.match(com, /「公共」模块/);
+  assert.match(com, /只准写：src\/COM\//);
+  assert.doesNotMatch(com, /能跑通/);
+  assert.match(com, /写对依赖声明/);
+  assert.match(a, /\/p\/\.cc-code\/prd\/COM-x\.md/);
+  assert.match(a, /⛔ 等待/);
+  assert.doesNotMatch(com, /依赖模块的需求文件/);
+  const chk = h.calls.find(c => c.label === '检测脚本:A#1').prompt;
+  assert.match(chk, /CC_BROWSER_CHANNEL/);
+  assert.match(chk, /chromium\.launch\(\{ channel: process\.env\.CC_BROWSER_CHANNEL \|\| undefined \}\)/);
+  assert.match(chk, /最多 10 秒/);
+  assert.match(chk, /⛔ 无限等待/);
+  assert.match(chk, /⛔ 断言依赖全局状态/);
+  assert.match(chk, /⛔ 运行 playwright install/);
+  assert.match(chk, /data-testid/);
+  assert.match(chk, /零注释/);
+  assert.match(chk, /bash \/plug\/scripts\/check-scope\.sh covers-write A/);
 });
 
 test('build：answers 会传给 dev', async () => {
   const run = load('build.workflow.js');
   const h = harness(() => ({ module: 'A', files: [], complete: true }));
-  await run({ modules: [mod('A')], scriptWork: [], answers: '锁定 15 分钟' }, h.agent, h.parallel, h.pipeline, () => {}, () => {});
+  await run({ modules: [mod('A')], scriptWork: [], answers: '锁定 15 分钟' }, h.agent, h.parallel, h.pipeline, noop, noop);
   assert.match(h.calls[0].prompt, /锁定 15 分钟/);
 });
 
@@ -122,6 +191,13 @@ test('fix round：每个模块先判定，只有代码错才派 dev；脚本错�
   assert.match(fixPrompt, /原因 少判断；方案 加判断/);
   assert.match(fixPrompt, /只准写：src\/a\//);
   assert.match(h.calls.find(c => c.label === '判定:B').prompt, /⛔ 放宽断言原文/);
+  assert.match(fixPrompt, /⛔ 运行任何安装命令/);
+  assert.match(fixPrompt, /⛔ 启动服务/);
+  assert.match(fixPrompt, /⛔ 跑任何检查或测试/);
+  const triage = h.calls.find(c => c.label === '判定:A').prompt;
+  assert.match(triage, /CC_BASE_URL/);
+  assert.match(triage, /CC_BROWSER_CHANNEL/);
+  assert.match(triage, /⛔ 运行 playwright install/);
 });
 
 test('fix diagnose：只派检测员诊断，不派 dev', async () => {

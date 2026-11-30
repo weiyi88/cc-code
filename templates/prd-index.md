@@ -41,4 +41,4 @@
 | 构建 | pnpm build |
 | 启动 | pnpm dev |
 | 地址 | http://localhost:3000 |
-| 检测依赖 | pnpm exec playwright install chromium |
+| 检测依赖 | 由 check-scope.sh browser 准备（优先系统 Chrome；没有才运行 check-scope.sh install-browser），⛔ 写浏览器安装命令 |

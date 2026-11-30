@@ -5,9 +5,14 @@
 #   assertions         本次需求改动里新增 / 改写的断言号（写 assertions.list）；无远端时 = 全部断言
 #   covers [清单]      每条断言对照 test/check/<模块码>/covers.list：REUSE（脚本可复用）/ STALE（断言原文改了）/ NEW（没有脚本）
 #   covers-write <模块码> <断言号> <脚本相对路径>
-#                      登记一条断言脚本（指纹现算）；模块目录缺 run.sh 时从插件模板生成
+#                      登记一条断言脚本（指纹现算）；模块目录缺 run.sh 时从插件模板生成。
+#                      同模块并发登记用目录锁 .covers.lock 串行，异常退出也释放
+#   browser            打印浏览器环境（eval 使用）：PLAYWRIGHT_SKIP_BROWSER_GC=1 与 CC_BROWSER_CHANNEL
+#                      （有系统 Chrome = chrome，没有 = 空，需先 install-browser）
+#   install-browser    没有系统 Chrome 时用项目里的 playwright 安装 chromium
 #   deps [深度]        依赖改动文件的文件（codegraph，缺省 2 层；未安装则跳过）
-#   rerun [模块码...]  重跑检测脚本（不给模块码 = 全部模块）；任一失败退出码 1
+#   rerun [模块码...]  重跑检测脚本（不给模块码 = 全部模块）；任一失败退出码 1。
+#                      每个脚本硬超时 CC_CHECK_TIMEOUT 秒（缺省 60），超时连同子进程一起杀掉，串行执行
 #   pass [范围说明]    检测符合：基线前移，写入状态
 #   fail <n> [说明]    检测不符合（n 项）：写入状态
 #   verify             退出码 0 符合且指纹一致 / 1 未检测 / 2 不符合 / 3 过期 / 4 非 cc-code 项目
@@ -17,7 +22,7 @@
 set -euo pipefail
 
 SUB="${1:-}"
-[ $# -gt 0 ] && shift
+if [ $# -gt 0 ]; then shift; fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(pwd)"
@@ -264,7 +269,7 @@ case "$SUB" in
       [ -n "$MOD" ] || MOD=UNKNOWN
       CV="$CC/test/check/$MOD/covers.list"
       LINE=""
-      [ -f "$CV" ] && LINE="$(awk -F'\t' -v id="$ID" '$1 == id { print $2 "\t" $3; exit }' "$CV")"
+      if [ -f "$CV" ]; then LINE="$(awk -F'\t' -v id="$ID" '$1 == id { print $2 "\t" $3; exit }' "$CV")"; fi
       if [ -z "$LINE" ]; then
         N_NEW=$((N_NEW + 1))
         echo "NEW $ID"
@@ -298,15 +303,67 @@ case "$SUB" in
     fi
     D="$CC/test/check/$MOD"
     mkdir -p "$D"
+    LOCK="$D/.covers.lock"
+    CV="$D/covers.list"
+    LOCKED=0
+    covers_unlock() {
+      rm -f "$CV.tmp.$$"
+      if [ "$LOCKED" = 1 ]; then rmdir "$LOCK" 2>/dev/null || true; LOCKED=0; fi
+    }
+    trap 'covers_unlock' EXIT
+    trap 'covers_unlock; exit 130' INT
+    trap 'covers_unlock; exit 143' TERM
+    trap 'covers_unlock; exit 129' HUP
+    TRIES=0
+    while :; do
+      if mkdir "$LOCK" 2>/dev/null; then LOCKED=1; break; fi
+      TRIES=$((TRIES + 1))
+      if [ "$TRIES" -gt 300 ]; then
+        echo "covers.list 被占用超过 30 秒：${LOCK}（确认没有其它登记在进行后删除该目录）"
+        exit 3
+      fi
+      sleep 0.1
+    done
     if [ ! -f "$D/run.sh" ] && [ -f "$RUNNER_TEMPLATE" ]; then
       cp "$RUNNER_TEMPLATE" "$D/run.sh"
       chmod +x "$D/run.sh"
     fi
-    CV="$D/covers.list"
     FP="$(fingerprint_of "$ID")"
-    { [ -f "$CV" ] && awk -F'\t' -v id="$ID" '$1 != id' "$CV"; printf '%s\t%s\t%s\n' "$ID" "$FP" "$SCRIPT"; } | LC_ALL=C sort > "$CV.tmp"
-    mv "$CV.tmp" "$CV"
+    {
+      if [ -f "$CV" ]; then awk -F'\t' -v id="$ID" '$1 != id' "$CV"; fi
+      printf '%s\t%s\t%s\n' "$ID" "$FP" "$SCRIPT"
+    } | LC_ALL=C sort > "$CV.tmp.$$"
+    mv "$CV.tmp.$$" "$CV"
+    covers_unlock
     echo "COVERS-WRITE $ID → $MOD/covers.list 指纹=$FP 脚本=$SCRIPT"
+    ;;
+
+  browser)
+    CHROME=""
+    for C in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
+      if [ -x "$C" ]; then CHROME="$C"; break; fi
+    done
+    if [ -z "$CHROME" ]; then
+      for C in google-chrome google-chrome-stable chrome; do
+        if command -v "$C" >/dev/null 2>&1; then CHROME="$(command -v "$C")"; break; fi
+      done
+    fi
+    echo "export PLAYWRIGHT_SKIP_BROWSER_GC=1"
+    if [ -n "$CHROME" ]; then
+      echo "export CC_BROWSER_CHANNEL=chrome"
+      echo "# 使用系统 Chrome：$CHROME"
+    else
+      echo "export CC_BROWSER_CHANNEL="
+      echo "# 没有系统 Chrome：先运行 bash $HERE/check-scope.sh install-browser"
+    fi
+    ;;
+
+  install-browser)
+    if [ ! -d "$ROOT/node_modules/playwright" ] && [ ! -d "$ROOT/node_modules/playwright-core" ]; then
+      echo "项目没有安装 playwright，先按项目命令安装依赖"
+      exit 3
+    fi
+    (cd "$ROOT" && PLAYWRIGHT_SKIP_BROWSER_GC=1 npx --no-install playwright install chromium)
     ;;
 
   deps)
@@ -345,6 +402,7 @@ case "$SUB" in
     ;;
 
   rerun)
+    export PLAYWRIGHT_SKIP_BROWSER_GC=1
     TOTAL=0
     FAILED=0
     if [ $# -gt 0 ]; then
@@ -372,7 +430,7 @@ case "$SUB" in
     done < "$RUN/.rerun.tmp"
     rm -f "$RUN/.rerun.tmp"
     echo "RERUN modules=$TOTAL failed=$FAILED"
-    [ "$FAILED" -gt 0 ] && exit 1
+    if [ "$FAILED" -gt 0 ]; then exit 1; fi
     exit 0
     ;;
 
@@ -414,7 +472,7 @@ case "$SUB" in
     ;;
 
   *)
-    echo "用法: bash check-scope.sh scope | assertions | covers [清单] | covers-write <模块码> <断言号> <脚本> | deps [深度] | rerun [模块码...] | pass [范围] | fail <n> [说明] | verify"
+    echo "用法: bash check-scope.sh scope | assertions | covers [清单] | covers-write <模块码> <断言号> <脚本> | browser | install-browser | deps [深度] | rerun [模块码...] | pass [范围] | fail <n> [说明] | verify"
     exit 64
     ;;
 esac

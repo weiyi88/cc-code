@@ -1,9 +1,9 @@
 export const meta = {
   name: 'cc-code-fix',
-  description: 'cc-code 修复：失败模块逐个先由检测员判定是代码错还是脚本错，代码错交 dev 修；或只做诊断',
+  description: 'cc-code 修复：失败模块逐个先由检测员判定是代码错还是脚本错（可带 CC_BASE_URL 与 CC_BROWSER_CHANNEL 单独运行脚本），代码错交 dev 修（⛔ 安装、⛔ 启动服务、⛔ 跑检查）；或只做诊断',
   phases: [
-    { title: '判定', detail: '检测员：代码错 / 脚本错 / 需求矛盾' },
-    { title: '修复', detail: 'dev 按判定结果改代码' },
+    { title: '判定', detail: '检测员：代码错 / 脚本错 / 需求矛盾；可带 CC_BASE_URL 与 CC_BROWSER_CHANNEL 单独运行脚本' },
+    { title: '修复', detail: 'dev 按判定结果改代码，⛔ 安装、⛔ 启动服务、⛔ 跑检查' },
     { title: '诊断', detail: '同样的失败连续两轮时，只查原因与方案' },
   ],
 }
@@ -86,7 +86,7 @@ function triagePrompt(m) {
 应用已由主会话启动，地址在环境变量 CC_BASE_URL（没有就用 _index.md「项目命令」里的地址）。
 失败的断言与脚本输出：
 ${failureText(m)}
-逐条判定，可以单独运行该断言的脚本、读业务代码定位：
+逐条判定，可以单独运行该断言的脚本（在项目根运行，带上环境变量：CC_BASE_URL=<应用地址> CC_BROWSER_CHANNEL="$CC_BROWSER_CHANNEL" node <脚本路径>），也可以读业务代码定位；⛔ 运行 playwright install 或任何安装命令：
 - code：代码没满足断言原文 → 写清期望、实际、证据（脚本输出或请求结果）、涉及文件
 - script：脚本本身写错（选择器、地址、等待时机、与断言原文不符）→ 直接修好脚本并重新登记：bash ${P}/scripts/check-scope.sh covers-write ${m.code} <断言号> <脚本路径>；⛔ 放宽断言原文要求的任何东西
 - spec：断言原文自相矛盾或无法判定 → 写清哪里矛盾
@@ -100,7 +100,9 @@ function fixPrompt(m, items) {
 只准写：${(m.write || []).join('、') || '（见 _index.md 模块表本模块行）'}；范围外的文件写进 outOfScope，不动。
 不符合清单：
 ${items.map(i => `- ${i.id}：期望 ${i.expected || '见断言'}；实际 ${i.actual || '见证据'}；证据 ${i.evidence || '-'}；疑似位置 ${(i.files || []).join('、') || '-'}`).join('\n')}${plan}
-只改代码，⛔ 改需求文件与检测脚本，⛔ 写测试、跑检测。需要人决定的写进 questions。按结构化格式交回 module、files、fixed、outOfScope、questions。`
+只改代码，⛔ 改需求文件与检测脚本，⛔ 写测试。
+纪律：⛔ 运行任何安装命令（npm / pnpm / yarn install、playwright install 等）、⛔ 启动服务、⛔ 跑任何检查或测试；新增依赖只写进依赖声明文件，安装与重跑检测由主会话统一做。
+需要人决定的写进 questions。按结构化格式交回 module、files、fixed、outOfScope、questions。`
 }
 
 function diagPrompt(m) {
@@ -108,7 +110,7 @@ function diagPrompt(m) {
 模块：${m.code}。需求文件：${ROOT}/${m.file.replace(/^\.\//, '')}。检测脚本目录：${ROOT}/.cc-code/test/check/${m.code}/。
 以下断言已连续两轮修复后仍然失败：
 ${failureText(m)}
-只诊断不修：运行脚本、读代码（有 codegraph 索引就用它查调用关系），定位到「文件:行，期望 X，实际 Y」，给出根本原因与修复方案（业务语言 + 改哪里）。⛔ 改任何文件。按结构化格式交回 module 与 items。`
+只诊断不修：运行脚本（带上环境变量 CC_BASE_URL 与 CC_BROWSER_CHANNEL，⛔ 运行 playwright install 或任何安装命令）、读代码（有 codegraph 索引就用它查调用关系），定位到「文件:行，期望 X，实际 Y」，给出根本原因与修复方案（业务语言 + 改哪里）。⛔ 改任何文件。按结构化格式交回 module 与 items。`
 }
 
 let running = 0

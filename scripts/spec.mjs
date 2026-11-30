@@ -1,12 +1,19 @@
 #!/usr/bin/env node
 // cc-code 需求与确认包工具（零 LLM）。项目根 = 当前目录，需求目录 = .cc-code/prd/。
 //
-//   check-plan <计划文件>        检查确认包：头部三行、逻辑图、原型图（有前端改动时）、修改对比表、需求明细；
+//   check-plan <计划文件>        检查确认包：头部三行、逻辑图、原型图（有前端改动时：「原型图」一节有代码块，
+//                                或需求明细里至少一个页面 ### P-… 带原型代码块）、修改对比表、需求明细；
 //                                把需求明细叠加到需求目录的临时副本上整体体检。通过 PLAN=ok，否则 PLAN=fail + 原因，退出码 1
 //   apply-plan <计划文件>        先 check-plan，再把需求明细逐文件写入 .cc-code/，计划原文存档到 .cc-code/plans/
+//   summary <计划文件>           由脚本生成确认包的「修改对比表」与「执行预估」（markdown，贴进计划）；计划非法退出码 1
 //   lint                         体检整个需求目录（模块表、模块文件、功能点、断言）
 //   modules [--status 状态] [--codes A,B]   输出模块 JSON（给工作流用）：码 / 名称 / 依赖 / 写入路径 / 文件 / 断言 / 状态
+//   build-args [--codes A,B] [--scripts-only] [--answers <文件>]
+//                                输出 build.workflow.js 的完整 args（JSON）：待开发模块 + 契约文件、按模块每 4 条切分的
+//                                NEW / STALE 断言脚本任务、链路与确认包存档、并发数；需求体检不过输出 LINT=fail，退出码 1
 //   owners [文件...]             改动文件 → 模块（参数或标准输入；兼容 changed.list 的「类型<TAB>路径」行）
+//   regress                      跑 check-scope scope + assertions，算回归模块：owners(改动文件) ∪ 本次断言所属模块，
+//                                去掉挂起；改到「公共」或无主代码时 = 全部非挂起模块。输出 MODULES= / ESCALATE= / SUSPENDED=
 //   set-status <模块码> <状态>   改模块表状态列（待开发 / 已完成 / 挂起）
 //   asserts <模块码>             列出该模块全部断言号
 //   meta <计划文件>              只读头部三行：CHAIN= / EXEC= / FRONTEND=
@@ -14,8 +21,15 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const ROOT = process.cwd();
+const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CHECK_SCOPE = path.join(PLUGIN, 'scripts', 'check-scope.sh');
+const RUNTIME = path.join(ROOT, '.cc-code', '.runtime');
+const CHECK_DIR = path.join(RUNTIME, 'check');
+const PART_SIZE = 4;
 const CC = path.join(ROOT, '.cc-code');
 const PRD = path.join(CC, 'prd');
 const INDEX = '_index.md';
@@ -270,6 +284,44 @@ function safeTarget(p) {
   return /^prd\/[^/]+\.md$/.test(p) || p === 'design.md';
 }
 
+function blockErrors(plan) {
+  const errors = [];
+  if (plan.unclosed) errors.push('需求明细里有文件块没有用 <!-- cc-code:end --> 收尾');
+  if (!plan.files.length) errors.push('需求明细里没有任何文件块（<!-- cc-code:file prd/... --> … <!-- cc-code:end -->）');
+  const seen = new Set();
+  for (const f of plan.files) {
+    if (!safeTarget(f.path)) errors.push(`文件块路径「${f.path}」不允许，只能是 prd/<文件>.md 或 design.md`);
+    if (seen.has(f.path)) errors.push(`文件块「${f.path}」出现了两次`);
+    seen.add(f.path);
+  }
+  return { errors, seen };
+}
+
+function withOverlay(plan, fn) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-code-plan-'));
+  try {
+    const tdir = path.join(tmp, 'prd');
+    fs.mkdirSync(tdir, { recursive: true });
+    for (const n of (fs.existsSync(PRD) ? fs.readdirSync(PRD) : [])) {
+      if (n.endsWith('.md')) fs.copyFileSync(path.join(PRD, n), path.join(tdir, n));
+    }
+    for (const f of plan.files) {
+      if (f.path.startsWith('prd/')) fs.writeFileSync(path.join(tmp, f.path), f.content);
+    }
+    return fn(tdir);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function planHasPageProto(plan) {
+  return plan.files.some(f => {
+    const name = path.basename(f.path);
+    if (!f.path.startsWith('prd/') || name === INDEX) return false;
+    return parseModule(f.content, name.split('-')[0]).pages.some(p => p.hasProto);
+  });
+}
+
 function checkPlan(file) {
   const text = read(file);
   if (text === null) return { ok: false, errors: [`读不到计划文件：${file}`] };
@@ -280,53 +332,151 @@ function checkPlan(file) {
   else if (!CHAINS[chain].includes(exec)) errors.push(`「执行：」应为 ${CHAINS[chain].join(' / ')}（${chain}）`);
   if (!['有', '无'].includes(frontend)) errors.push('头部缺少「前端改动：有 / 无」');
   if (!hasFence(section(plan, '逻辑图'))) errors.push('缺少「逻辑图」一节，或该节没有 ASCII 图（代码块）');
-  if (frontend === '有' && !hasFence(section(plan, '原型图'))) errors.push('前端改动为「有」，但缺少「原型图」一节或该节没有 ASCII 原型（代码块）');
+  if (frontend === '有' && !hasFence(section(plan, '原型图')) && !planHasPageProto(plan)) errors.push('前端改动为「有」，但缺少「原型图」：「原型图」一节没有 ASCII 原型（代码块），需求明细里也没有任何页面（### P-…）带原型代码块');
   if (!hasTable(section(plan, '修改对比表'))) errors.push('缺少「修改对比表」一节，或该节没有表格');
   if (!section(plan, '需求明细')) errors.push('缺少「需求明细」一节');
-  if (plan.unclosed) errors.push('需求明细里有文件块没有用 <!-- cc-code:end --> 收尾');
-  if (!plan.files.length) errors.push('需求明细里没有任何文件块（<!-- cc-code:file prd/... --> … <!-- cc-code:end -->）');
-  const seen = new Set();
-  for (const f of plan.files) {
-    if (!safeTarget(f.path)) errors.push(`文件块路径「${f.path}」不允许，只能是 prd/<文件>.md 或 design.md`);
-    if (seen.has(f.path)) errors.push(`文件块「${f.path}」出现了两次`);
-    seen.add(f.path);
-  }
+  const be = blockErrors(plan);
+  errors.push(...be.errors);
+  const seen = be.seen;
   if (chain === 'plan-mvp' && !seen.has(`prd/${INDEX}`)) errors.push(`plan-mvp 的需求明细必须包含 prd/${INDEX}`);
   if (chain === 'plan-mvp' && frontend === '有' && !seen.has('design.md') && read(path.join(CC, 'design.md')) === null) errors.push('有前端的 plan-mvp 必须包含 design.md（视觉数值）');
   if (exec === 'agent-uiux' && !seen.has('design.md')) errors.push('执行 agent-uiux 时需求明细必须包含 design.md');
   if (chain === 'plan-debug' && !section(plan, '修复方案')) errors.push('plan-debug 必须有「修复方案」一节：问题在哪（文件:行，期望 X，实际 Y）、原因、改法、影响范围');
   if (!errors.length) {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-code-plan-'));
-    try {
-      const tdir = path.join(tmp, 'prd');
-      fs.mkdirSync(tdir, { recursive: true });
-      for (const n of (fs.existsSync(PRD) ? fs.readdirSync(PRD) : [])) {
-        if (n.endsWith('.md')) fs.copyFileSync(path.join(PRD, n), path.join(tdir, n));
-      }
-      for (const f of plan.files) {
-        if (f.path.startsWith('prd/')) fs.writeFileSync(path.join(tmp, f.path), f.content);
-      }
+    withOverlay(plan, tdir => {
       const r = lintDir(tdir);
       errors.push(...r.errors);
-      if (!r.errors.length) {
-        const byCode = new Map(r.modules.map(m => [m.code, m]));
-        for (const f of plan.files) {
-          const name = path.basename(f.path);
-          if (!f.path.startsWith('prd/') || name === INDEX) continue;
-          const m = byCode.get(name.split('-')[0]);
-          if (m && m.status !== '待开发') errors.push(`确认包改了模块 ${m.code} 的需求，模块表里它的状态应改为「待开发」（现在是「${m.status}」）`);
-        }
-        if (seen.has('design.md')) {
-          for (const m of r.modules) {
-            if (COMMON_NAMES.has(m.name) && m.status !== '待开发') errors.push(`确认包改了 design.md，「公共」模块 ${m.code} 要重新生成主题，状态应改为「待开发」`);
-          }
+      if (r.errors.length) return;
+      const byCode = new Map(r.modules.map(m => [m.code, m]));
+      for (const f of plan.files) {
+        const name = path.basename(f.path);
+        if (!f.path.startsWith('prd/') || name === INDEX) continue;
+        const m = byCode.get(name.split('-')[0]);
+        if (m && m.status !== '待开发') errors.push(`确认包改了模块 ${m.code} 的需求，模块表里它的状态应改为「待开发」（现在是「${m.status}」）`);
+      }
+      if (seen.has('design.md')) {
+        for (const m of r.modules) {
+          if (COMMON_NAMES.has(m.name) && m.status !== '待开发') errors.push(`确认包改了 design.md，「公共」模块 ${m.code} 要重新生成主题，状态应改为「待开发」`);
         }
       }
-    } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
-    }
+    });
   }
   return { ok: !errors.length, errors, plan };
+}
+
+function moduleDetail(dir) {
+  const out = new Map();
+  const idxText = read(path.join(dir, INDEX));
+  const mods = idxText === null ? [] : parseIndex(idxText).modules;
+  for (const m of mods) {
+    const files = fileForCode(dir, m.code);
+    const pm = files.length === 1 ? parseModule(read(path.join(dir, files[0])), m.code) : { features: [], asserts: [] };
+    out.set(m.code, { ...m, file: files[0] || '', features: pm.features, asserts: pm.asserts });
+  }
+  return out;
+}
+
+function assertText(a) {
+  return [a.scene, a.pre, a.act, a.expect].join('|');
+}
+
+function longestChain(mods) {
+  const byCode = new Map(mods.map(m => [m.code, m]));
+  const memo = new Map();
+  function walk(c) {
+    if (memo.has(c)) return memo.get(c);
+    let best = [];
+    for (const d of byCode.get(c).deps) {
+      if (!byCode.has(d)) continue;
+      const p = walk(d);
+      if (p.length > best.length) best = p;
+    }
+    const r = [...best, c];
+    memo.set(c, r);
+    return r;
+  }
+  let best = [];
+  for (const m of mods) {
+    const p = walk(m.code);
+    if (p.length > best.length) best = p;
+  }
+  return best;
+}
+
+function summarize(file) {
+  const text = read(file);
+  if (text === null) return { ok: false, errors: [`读不到计划文件：${file}`] };
+  const plan = parsePlan(text);
+  const errors = blockErrors(plan).errors;
+  if (errors.length) return { ok: false, errors };
+  const before = moduleDetail(PRD);
+  let after = null;
+  withOverlay(plan, tdir => {
+    const r = lintDir(tdir);
+    errors.push(...r.errors);
+    if (!r.errors.length) after = moduleDetail(tdir);
+  });
+  if (errors.length) return { ok: false, errors };
+  const touched = new Set(plan.files.filter(f => f.path.startsWith('prd/') && path.basename(f.path) !== INDEX).map(f => path.basename(f.path).split('-')[0]));
+  const rows = [];
+  let nAdd = 0;
+  let nMod = 0;
+  let nDel = 0;
+  for (const [code, am] of after) {
+    if (!touched.has(code)) continue;
+    const bm = before.get(code) || { features: [], asserts: [] };
+    const oldA = new Map(bm.asserts.map(a => [a.id, a]));
+    const newA = new Map(am.asserts.map(a => [a.id, a]));
+    const added = new Set(am.asserts.filter(a => !oldA.has(a.id)).map(a => a.id));
+    const changed = new Set(am.asserts.filter(a => oldA.has(a.id) && assertText(oldA.get(a.id)) !== assertText(a)).map(a => a.id));
+    const removed = new Set(bm.asserts.filter(a => !newA.has(a.id)).map(a => a.id));
+    nAdd += added.size;
+    nMod += changed.size;
+    nDel += removed.size;
+    const oldF = new Map(bm.features.map(f => [f.id, f]));
+    const newF = new Map(am.features.map(f => [f.id, f]));
+    const fids = [...am.features.map(f => f.id), ...bm.features.filter(f => !newF.has(f.id)).map(f => f.id)];
+    for (const fid of fids) {
+      const of = oldF.get(fid);
+      const nf = newF.get(fid);
+      const ids = [...new Set([...(nf ? nf.asserts.map(a => a.id) : []), ...(of ? of.asserts.map(a => a.id) : [])])];
+      const marks = [
+        ['新增', ids.filter(id => added.has(id))],
+        ['修改', ids.filter(id => changed.has(id))],
+        ['删除', ids.filter(id => removed.has(id))],
+      ].filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.join('、')}`);
+      const beforeCell = of ? `已有（${of.asserts.length} 条断言）` : '无';
+      let afterCell;
+      if (!of) afterCell = `新增（${nf.asserts.length} 条断言）`;
+      else if (!nf) afterCell = `删除（${of.asserts.length} 条断言）`;
+      else {
+        const same = of.title === nf.title && of.asserts.length === nf.asserts.length && of.asserts.every((a, i) => a.id === nf.asserts[i].id && assertText(a) === assertText(nf.asserts[i]));
+        afterCell = `${same ? '不变' : '修改'}（${nf.asserts.length} 条断言）`;
+      }
+      rows.push([`${code} ${am.name}`, `${fid} ${(nf || of).title}`.trim(), beforeCell, afterCell, marks.join('；') || '—']);
+    }
+  }
+  const dev = [...after.values()].filter(m => m.status === '待开发');
+  const chain = longestChain(dev);
+  const md = [
+    '## 修改对比表',
+    '',
+    '| 模块 | 功能点 | 改前 | 改后 | 断言 |',
+    '| --- | --- | --- | --- | --- |',
+    ...(rows.length ? rows : [['—', '—', '—', '—', '—']]).map(r => `| ${r.join(' | ')} |`),
+    '',
+    '## 执行预估',
+    '',
+    '| 项 | 内容 |',
+    '| --- | --- |',
+    `| 开发模块 | ${dev.map(m => m.code).join('、') || '—'} |`,
+    `| 新增断言数 | ${nAdd} |`,
+    `| 修改断言数 | ${nMod} |`,
+    `| 删除断言数 | ${nDel} |`,
+    `| 最长依赖链 | ${chain.join(' → ') || '—'} |`,
+    '',
+  ];
+  return { ok: true, md: md.join('\n') };
 }
 
 function stamp() {
@@ -347,18 +497,149 @@ function printErrors(head, errors) {
   for (const e of errors) console.log(`- ${e}`);
 }
 
+function fileLines(lines) {
+  return lines.map(l => l.includes('\t') ? l.split('\t').slice(-1)[0] : l).map(s => s.trim()).filter(Boolean);
+}
+
 function readFileArgs(args) {
   let input = args;
   if (!args.length) {
     try { input = fs.readFileSync(0, 'utf8').split(/\r?\n/); } catch { input = []; }
   }
-  return input.map(l => l.includes('\t') ? l.split('\t').slice(-1)[0] : l).map(s => s.trim()).filter(Boolean);
+  return fileLines(input);
 }
 
 function matchPrefix(file, prefix) {
   const p = prefix.replace(/^\.\//, '');
   if (p.endsWith('/')) return file.startsWith(p);
   return file === p || file.startsWith(`${p}/`);
+}
+
+function codeFiles(files) {
+  return files.filter(f => !f.startsWith('.cc-code/') && !f.startsWith('.claude/') && !/\.md$/i.test(f));
+}
+
+function ownersOf(modules, files) {
+  const hit = new Set();
+  let escalate = false;
+  const unowned = [];
+  for (const f of codeFiles(files)) {
+    const owners = modules.filter(m => m.write.some(p => matchPrefix(f, p)));
+    if (!owners.length) { unowned.push(f); escalate = true; continue; }
+    for (const m of owners) {
+      hit.add(m.code);
+      if (COMMON_NAMES.has(m.name)) escalate = true;
+    }
+  }
+  return { hit, escalate, unowned };
+}
+
+function loadIndex() {
+  const idxText = read(path.join(PRD, INDEX));
+  if (idxText === null) fail(`缺少 .cc-code/prd/${INDEX}`, 1);
+  return parseIndex(idxText);
+}
+
+function checkScope(sub) {
+  const r = spawnSync('bash', [CHECK_SCOPE, sub], { cwd: ROOT, encoding: 'utf8' });
+  const out = `${r.stdout || ''}${r.stderr || ''}`;
+  if (r.status !== 0) fail(`check-scope.sh ${sub} 失败（退出码 ${r.status}）：\n${out}`, 1);
+  return out;
+}
+
+function readList(name) {
+  return (read(path.join(CHECK_DIR, name)) || '').split(/\r?\n/);
+}
+
+function argValue(args, flag) {
+  const i = args.indexOf(flag);
+  if (i < 0) return null;
+  const v = args[i + 1];
+  if (!v || v.startsWith('--')) fail(`${flag} 后面缺少值`);
+  return v;
+}
+
+function buildArgs(args) {
+  const r = lintDir(PRD);
+  if (r.errors.length) { printErrors('LINT=fail', r.errors); process.exit(1); }
+  const all = r.modules;
+  const byCode = new Map(all.map(m => [m.code, m]));
+  const codesArg = argValue(args, '--codes');
+  const want = codesArg ? new Set(splitList(codesArg)) : null;
+  if (want) {
+    const unknown = [...want].filter(c => !byCode.has(c));
+    if (unknown.length) fail(`模块表里没有：${unknown.join('、')}`, 1);
+  }
+  const answersFile = argValue(args, '--answers');
+  let answers = '';
+  if (answersFile) {
+    answers = read(path.resolve(ROOT, answersFile));
+    if (answers === null) fail(`读不到 --answers 文件：${answersFile}`, 1);
+  }
+  const scriptsOnly = args.includes('--scripts-only');
+  const inScope = m => (want ? want.has(m.code) : true);
+  const prdPath = m => `.cc-code/${m.file}`;
+  const modules = scriptsOnly ? [] : all.filter(m => (want ? want.has(m.code) : m.status === '待开发')).map(m => ({
+    code: m.code,
+    name: m.name,
+    deps: m.deps,
+    write: m.write,
+    file: prdPath(m),
+    asserts: m.asserts,
+    common: COMMON_NAMES.has(m.name),
+    contracts: m.deps.filter(d => byCode.has(d)).map(d => prdPath(byCode.get(d))),
+  }));
+  checkScope('assertions');
+  const kinds = new Map();
+  for (const l of checkScope('covers').split(/\r?\n/)) {
+    const mm = l.match(/^(NEW|STALE)\s+(A-[A-Za-z0-9]+-\d+)/);
+    if (mm) kinds.set(mm[2], mm[1]);
+  }
+  const scriptWork = [];
+  for (const m of all) {
+    if (!inScope(m)) continue;
+    const list = m.asserts.filter(id => kinds.has(id)).map(id => ({ id, kind: kinds.get(id) }));
+    for (let i = 0; i < list.length; i += PART_SIZE) {
+      scriptWork.push({ code: m.code, file: prdPath(m), part: i / PART_SIZE + 1, asserts: list.slice(i, i + PART_SIZE) });
+    }
+  }
+  let state = {};
+  try { state = JSON.parse(read(path.join(RUNTIME, 'state.json')) || '{}'); } catch { state = {}; }
+  const design = path.join(CC, 'design.md');
+  return {
+    projectRoot: ROOT,
+    pluginRoot: PLUGIN,
+    chain: state.chain || '',
+    planArchive: state.plan || '',
+    designFile: fs.existsSync(design) ? design : '',
+    concurrency: Math.min(16, Math.max(1, os.cpus().length - 2)),
+    modules,
+    scriptWork,
+    answers,
+    devAgentType: 'cc-code:dev',
+    checkerAgentType: 'cc-code:checker',
+  };
+}
+
+function regress() {
+  const idx = loadIndex();
+  if (idx.errors.length) { printErrors('LINT=fail', idx.errors); process.exit(1); }
+  const modules = idx.modules;
+  checkScope('scope');
+  checkScope('assertions');
+  const o = ownersOf(modules, fileLines(readList('changed.list')));
+  const codes = new Set(modules.map(m => m.code));
+  const asserted = new Set();
+  for (const id of readList('assertions.list')) {
+    const mm = id.trim().match(/^A-([A-Za-z0-9]+)-\d+$/);
+    if (mm && codes.has(mm[1])) asserted.add(mm[1]);
+  }
+  const suspended = modules.filter(m => m.status === '挂起').map(m => m.code);
+  const list = modules
+    .filter(m => !suspended.includes(m.code))
+    .filter(m => o.escalate || o.hit.has(m.code) || asserted.has(m.code))
+    .map(m => m.code);
+  return { list, escalate: o.escalate, suspended };
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -421,25 +702,30 @@ switch (cmd) {
     process.exit(0);
   }
   case 'owners': {
-    const idxText = read(path.join(PRD, INDEX));
-    if (idxText === null) fail(`缺少 .cc-code/prd/${INDEX}`, 1);
-    const { modules } = parseIndex(idxText);
-    const files = readFileArgs(rest).filter(f => !f.startsWith('.cc-code/') && !f.startsWith('.claude/') && !/\.md$/i.test(f));
-    const hit = new Set();
-    let escalate = false;
-    const unowned = [];
-    for (const f of files) {
-      const owners = modules.filter(m => m.write.some(p => matchPrefix(f, p)));
-      if (!owners.length) { unowned.push(f); escalate = true; continue; }
-      for (const m of owners) {
-        hit.add(m.code);
-        if (COMMON_NAMES.has(m.name)) escalate = true;
-      }
-    }
-    const list = escalate ? modules.map(m => m.code) : [...hit];
+    const { modules } = loadIndex();
+    const o = ownersOf(modules, readFileArgs(rest));
+    const list = o.escalate ? modules.map(m => m.code) : [...o.hit];
     console.log(`MODULES=${list.join(',')}`);
-    console.log(`ESCALATE=${escalate ? 'yes' : 'no'}`);
-    for (const u of unowned) console.log(`UNOWNED=${u}`);
+    console.log(`ESCALATE=${o.escalate ? 'yes' : 'no'}`);
+    for (const u of o.unowned) console.log(`UNOWNED=${u}`);
+    process.exit(0);
+  }
+  case 'regress': {
+    const r = regress();
+    console.log(`MODULES=${r.list.join(',')}`);
+    console.log(`ESCALATE=${r.escalate ? 'yes' : 'no'}`);
+    console.log(`SUSPENDED=${r.suspended.join(',')}`);
+    process.exit(0);
+  }
+  case 'build-args': {
+    console.log(JSON.stringify(buildArgs(rest), null, 2));
+    process.exit(0);
+  }
+  case 'summary': {
+    if (!rest[0]) fail('用法: spec.mjs summary <计划文件>');
+    const r = summarize(rest[0]);
+    if (!r.ok) { printErrors('SUMMARY=fail', r.errors); process.exit(1); }
+    process.stdout.write(r.md);
     process.exit(0);
   }
   case 'set-status': {
@@ -470,5 +756,5 @@ switch (cmd) {
     process.exit(0);
   }
   default:
-    fail('用法: spec.mjs check-plan|apply-plan|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | owners [文件...] | set-status <模块码> <状态> | asserts <模块码>');
+    fail('用法: spec.mjs check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
 }
