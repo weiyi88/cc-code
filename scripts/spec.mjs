@@ -4,13 +4,18 @@
 //   check-plan <计划文件>        检查确认包：头部三行、逻辑图、原型图（有前端改动时：「原型图」一节有代码块，
 //                                或需求明细里至少一个页面 ### P-… 带原型代码块）、修改对比表、需求明细；
 //                                把需求明细叠加到需求目录的临时副本上整体体检。通过 PLAN=ok，否则 PLAN=fail + 原因，退出码 1
-//   apply-plan <计划文件>        先 check-plan，再把需求明细逐文件写入 .cc-code/，计划原文存档到 .cc-code/plans/
+//   apply-plan <计划文件>        先 check-plan，再把需求明细逐文件写入 .cc-code/，计划原文存档到 .cc-code/plans/；
+//                                同时写 .runtime/base.json：{ commit: 写入前的 HEAD（无则 null）, asserts: 本次新增或改动的断言号 }
 //   summary <计划文件>           由脚本生成确认包的「修改对比表」与「执行预估」（markdown，贴进计划）；计划非法退出码 1
 //   lint                         体检整个需求目录（模块表、模块文件、功能点、断言）
 //   modules [--status 状态] [--codes A,B]   输出模块 JSON（给工作流用）：码 / 名称 / 依赖 / 写入路径 / 文件 / 断言 / 状态
 //   build-args [--codes A,B] [--scripts-only] [--answers <文件>]
-//                                输出 build.workflow.js 的完整 args（JSON）：待开发模块 + 契约文件、按模块每 4 条切分的
-//                                NEW / STALE 断言脚本任务、链路与确认包存档、并发数；需求体检不过输出 LINT=fail，退出码 1
+//                                输出 build.workflow.js 的完整 args（JSON）：待开发模块 + 契约文件 + 页面元素表 + 接口表、
+//                                按模块每 4 条切分的 NEW / STALE 断言脚本任务（带断言五列原文、页面、接口）、链路与确认包存档、
+//                                并发数；需求体检不过输出 LINT=fail，退出码 1
+//   lint-scripts [模块码...]     核对检测脚本 test/check/<模块码>/<断言号>.mjs 是否包含断言「操作」「期望」里的记号：
+//                                页面元素表声明过的 testid、「」文案、错误码（带下划线，或 ≥4 位全大写）、HTTP 状态码（前面有返回 / 状态 / 响应等字样）；
+//                                缺记号 WEAK <断言号> 缺少：x、y，缺脚本 MISSING <断言号>，全部通过 LINT=ok；有问题退出码 1
 //   owners [文件...]             改动文件 → 模块（参数或标准输入；兼容 changed.list 的「类型<TAB>路径」行）
 //   regress                      跑 check-scope scope + assertions，算回归模块：owners(改动文件) ∪ 本次断言所属模块，
 //                                去掉挂起；改到「公共」或无主代码时 = 全部非挂起模块。输出 MODULES= / ESCALATE= / SUSPENDED=
@@ -122,9 +127,12 @@ function parseModule(text, code) {
   const features = [];
   const asserts = [];
   const pages = [];
+  const apis = [];
   let current = null;
   let page = null;
   let inFence = false;
+  let apiSec = false;
+  let apiCols = null;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (/^\s*```/.test(l)) {
@@ -133,7 +141,7 @@ function parseModule(text, code) {
       continue;
     }
     if (inFence) continue;
-    if (/^##\s/.test(l)) { current = null; page = null; continue; }
+    if (/^##\s/.test(l)) { current = null; page = null; apiSec = /接口/.test(l); apiCols = null; continue; }
     const fm = l.match(/^###\s+(F-[A-Za-z0-9]+-\d+)\s*(.*)$/);
     if (fm) {
       current = { id: fm[1], title: fm[2].trim(), asserts: [], line: i + 1 };
@@ -144,7 +152,9 @@ function parseModule(text, code) {
     }
     const pm = l.match(/^###\s+(P-[A-Za-z0-9]+-\d+)\s*(.*)$/);
     if (pm) {
-      page = { id: pm[1], title: pm[2].trim(), hasProto: false, line: i + 1 };
+      const title = pm[2].trim();
+      const rm = title.match(/^(.*?)\s*路由[：:]\s*(\S+)/);
+      page = { id: pm[1], title, name: rm ? rm[1].trim() : title, route: rm ? rm[2] : '', elements: [], cols: null, hasProto: false, line: i + 1 };
       if (!pm[1].startsWith(`P-${code}-`)) errors.push(`第 ${i + 1} 行页面 ${pm[1]} 的模块码应为 ${code}`);
       pages.push(page);
       current = null;
@@ -152,7 +162,28 @@ function parseModule(text, code) {
     }
     if (/^###\s/.test(l)) { current = null; page = null; continue; }
     const c = cells(l);
-    if (!c || !/^A-[A-Za-z0-9]+-\d+$/.test(c[0] || '')) continue;
+    const isAssert = !!c && /^A-[A-Za-z0-9]+-\d+$/.test(c[0] || '');
+    if (c && !isAssert && page && !isSeparator(c)) {
+      if (!page.cols) {
+        const t = c.findIndex(h => /testid/i.test(h));
+        if (t >= 0) page.cols = { name: Math.max(0, c.findIndex(h => h.includes('元素'))), testid: t, desc: c.findIndex(h => h.includes('说明')) };
+      } else {
+        page.elements.push({ name: c[page.cols.name] || '', testid: (c[page.cols.testid] || '').replace(/`/g, ''), desc: page.cols.desc >= 0 ? c[page.cols.desc] || '' : '' });
+      }
+      continue;
+    }
+    if (c && !isAssert && apiSec && !current && !isSeparator(c)) {
+      if (!apiCols) {
+        const m = c.findIndex(h => h.includes('方法'));
+        const p = c.findIndex(h => h.includes('路径'));
+        if (m >= 0 && p >= 0) apiCols = { method: m, path: p, desc: c.findIndex(h => h.includes('用途')), input: c.findIndex(h => h.includes('入参')), output: c.findIndex(h => h.includes('出参')) };
+      } else {
+        const v = k => (apiCols[k] >= 0 ? (c[apiCols[k]] || '').replace(/`/g, '') : '');
+        apis.push({ method: v('method'), path: v('path'), desc: v('desc'), input: v('input'), output: v('output') });
+      }
+      continue;
+    }
+    if (!isAssert) continue;
     const a = { id: c[0], scene: c[1] || '', pre: c[2] || '', act: c[3] || '', expect: c[4] || '', line: i + 1, feature: current && current.id };
     asserts.push(a);
     if (!a.id.startsWith(`A-${code}-`)) errors.push(`第 ${i + 1} 行断言 ${a.id} 的模块码应为 ${code}`);
@@ -176,7 +207,7 @@ function parseModule(text, code) {
   if (!features.length) errors.push('没有任何功能点（### F-模块码-序号 标题）');
   if (asserts.length && !asserts.some(a => a.scene !== '正常')) errors.push('全部断言都是「正常」场景，至少要有一条空数据 / 出错 / 边界 / 权限');
   for (const p of pages) if (!p.hasProto) errors.push(`页面 ${p.id} 没有原型图（代码块）`);
-  return { features, asserts, pages, errors };
+  return { features, asserts, pages, apis, errors };
 }
 
 function findCycle(mods) {
@@ -234,7 +265,7 @@ function lintDir(dir) {
     if (files.length > 1) { errors.push(`模块 ${m.code} 有多个需求文件：${files.join('、')}`); continue; }
     const pm = parseModule(read(path.join(dir, files[0])), m.code);
     errors.push(...pm.errors.map(e => `prd/${files[0]}: ${e}`));
-    out.push({ ...m, file: `prd/${files[0]}`, asserts: pm.asserts.map(a => a.id), features: pm.features.map(f => f.id) });
+    out.push({ ...m, file: `prd/${files[0]}`, asserts: pm.asserts.map(a => a.id), features: pm.features.map(f => f.id), rows: pm.asserts, pages: pm.pages, apis: pm.apis });
   }
   for (const f of moduleFiles(dir)) {
     const code = f.split('-')[0];
@@ -403,10 +434,9 @@ function longestChain(mods) {
   return best;
 }
 
-function summarize(file) {
-  const text = read(file);
-  if (text === null) return { ok: false, errors: [`读不到计划文件：${file}`] };
-  const plan = parsePlan(text);
+const EMPTY_MODULE = { features: [], asserts: [] };
+
+function comparePlan(plan) {
   const errors = blockErrors(plan).errors;
   if (errors.length) return { ok: false, errors };
   const before = moduleDetail(PRD);
@@ -418,18 +448,35 @@ function summarize(file) {
   });
   if (errors.length) return { ok: false, errors };
   const touched = new Set(plan.files.filter(f => f.path.startsWith('prd/') && path.basename(f.path) !== INDEX).map(f => path.basename(f.path).split('-')[0]));
+  const diffs = new Map();
+  for (const [code, am] of after) {
+    if (!touched.has(code)) continue;
+    const bm = before.get(code) || EMPTY_MODULE;
+    const oldA = new Map(bm.asserts.map(a => [a.id, a]));
+    const newA = new Map(am.asserts.map(a => [a.id, a]));
+    diffs.set(code, {
+      added: new Set(am.asserts.filter(a => !oldA.has(a.id)).map(a => a.id)),
+      changed: new Set(am.asserts.filter(a => oldA.has(a.id) && assertText(oldA.get(a.id)) !== assertText(a)).map(a => a.id)),
+      removed: new Set(bm.asserts.filter(a => !newA.has(a.id)).map(a => a.id)),
+    });
+  }
+  return { ok: true, before, after, diffs };
+}
+
+function summarize(file) {
+  const text = read(file);
+  if (text === null) return { ok: false, errors: [`读不到计划文件：${file}`] };
+  const cmp = comparePlan(parsePlan(text));
+  if (!cmp.ok) return cmp;
+  const { before, after, diffs } = cmp;
   const rows = [];
   let nAdd = 0;
   let nMod = 0;
   let nDel = 0;
   for (const [code, am] of after) {
-    if (!touched.has(code)) continue;
-    const bm = before.get(code) || { features: [], asserts: [] };
-    const oldA = new Map(bm.asserts.map(a => [a.id, a]));
-    const newA = new Map(am.asserts.map(a => [a.id, a]));
-    const added = new Set(am.asserts.filter(a => !oldA.has(a.id)).map(a => a.id));
-    const changed = new Set(am.asserts.filter(a => oldA.has(a.id) && assertText(oldA.get(a.id)) !== assertText(a)).map(a => a.id));
-    const removed = new Set(bm.asserts.filter(a => !newA.has(a.id)).map(a => a.id));
+    if (!diffs.has(code)) continue;
+    const bm = before.get(code) || EMPTY_MODULE;
+    const { added, changed, removed } = diffs.get(code);
     nAdd += added.size;
     nMod += changed.size;
     nDel += removed.size;
@@ -477,6 +524,23 @@ function summarize(file) {
     '',
   ];
   return { ok: true, md: md.join('\n') };
+}
+
+function headCommit() {
+  const r = spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+
+function baseOf(plan) {
+  const cmp = comparePlan(plan);
+  const asserts = [];
+  if (cmp.ok) {
+    for (const [code, am] of cmp.after) {
+      const d = cmp.diffs.get(code);
+      if (d) asserts.push(...am.asserts.map(a => a.id).filter(id => d.added.has(id) || d.changed.has(id)));
+    }
+  }
+  return { commit: headCommit(), asserts };
 }
 
 function stamp() {
@@ -559,6 +623,15 @@ function argValue(args, flag) {
   return v;
 }
 
+function rowOf(a, noId) {
+  const row = { scene: a.scene, pre: a.pre, op: a.act, expect: a.expect };
+  return noId ? row : { id: a.id, ...row };
+}
+
+function pagesOf(m) {
+  return m.pages.map(p => ({ code: p.id, name: p.name, route: p.route, elements: p.elements }));
+}
+
 function buildArgs(args) {
   const r = lintDir(PRD);
   if (r.errors.length) { printErrors('LINT=fail', r.errors); process.exit(1); }
@@ -588,6 +661,9 @@ function buildArgs(args) {
     asserts: m.asserts,
     common: COMMON_NAMES.has(m.name),
     contracts: m.deps.filter(d => byCode.has(d)).map(d => prdPath(byCode.get(d))),
+    pages: pagesOf(m),
+    apis: m.apis,
+    assertRows: m.rows.map(rowOf),
   }));
   checkScope('assertions');
   const kinds = new Map();
@@ -598,9 +674,9 @@ function buildArgs(args) {
   const scriptWork = [];
   for (const m of all) {
     if (!inScope(m)) continue;
-    const list = m.asserts.filter(id => kinds.has(id)).map(id => ({ id, kind: kinds.get(id) }));
+    const list = m.rows.filter(a => kinds.has(a.id)).map(a => ({ id: a.id, kind: kinds.get(a.id), ...rowOf(a, true) }));
     for (let i = 0; i < list.length; i += PART_SIZE) {
-      scriptWork.push({ code: m.code, file: prdPath(m), part: i / PART_SIZE + 1, asserts: list.slice(i, i + PART_SIZE) });
+      scriptWork.push({ code: m.code, file: prdPath(m), part: i / PART_SIZE + 1, asserts: list.slice(i, i + PART_SIZE), pages: pagesOf(m), apis: m.apis });
     }
   }
   let state = {};
@@ -619,6 +695,82 @@ function buildArgs(args) {
     devAgentType: 'cc-code:dev',
     checkerAgentType: 'cc-code:checker',
   };
+}
+
+const CAPS_STOP = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'HTTP', 'HTTPS', 'JSON', 'HTML', 'CSS', 'URL', 'URI', 'API', 'UUID', 'ASCII', 'UTF8', 'TRUE', 'FALSE', 'NULL', 'TODO']);
+const STATUS_HINT = /(返回|状态|响应|http|status|code)/i;
+const WORDCH = 'A-Za-z0-9_-';
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasWord(text, word) {
+  return new RegExp(`(^|[^${WORDCH}])${escapeRe(word)}($|[^${WORDCH}])`).test(text);
+}
+
+function statusCodes(text) {
+  const out = [];
+  const re = /(?<![\d.])([2-5]\d\d)(?![\d.])/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const before = text.slice(Math.max(0, m.index - 10), m.index).split(/[，。；;,\n]/).pop();
+    if (STATUS_HINT.test(before) || /[2-5]\d\d\s*(或|、|\/|和|与)\s*$/.test(before)) out.push(m[1]);
+  }
+  return out;
+}
+
+function errorCodes(text) {
+  const out = [];
+  for (const m of text.matchAll(/(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*(?![A-Za-z0-9_])/g)) {
+    const w = m[0];
+    if (w.includes('_') ? /[A-Z]/.test(w) : (w.length >= 4 && /^[A-Z]+$/.test(w) && !CAPS_STOP.has(w))) out.push(w);
+  }
+  return out;
+}
+
+function assertTokens(a, testids) {
+  const text = `${a.act}\n${a.expect}`;
+  const list = [];
+  for (const t of testids) if (hasWord(text, t)) list.push({ kind: 'testid', value: t });
+  for (const m of text.matchAll(/「([^」]+)」/g)) list.push({ kind: 'text', value: m[1] });
+  for (const c of errorCodes(text)) list.push({ kind: 'code', value: c });
+  for (const c of statusCodes(text)) list.push({ kind: 'status', value: c });
+  const seen = new Set();
+  return list.filter(t => !seen.has(t.value) && seen.add(t.value));
+}
+
+function stripComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
+
+function tokenIn(src, t) {
+  if (t.kind === 'status') return new RegExp(`(?<![\\d.])${t.value}(?![\\d.])`).test(src);
+  if (t.kind === 'text') return src.includes(t.value);
+  return hasWord(src, t.value);
+}
+
+function lintScripts(args) {
+  const r = lintDir(PRD);
+  if (r.errors.length) { printErrors('LINT=fail', r.errors); process.exit(1); }
+  const want = args.length ? new Set(args.flatMap(splitList)) : null;
+  if (want) {
+    const unknown = [...want].filter(c => !r.modules.some(m => m.code === c));
+    if (unknown.length) fail(`模块表里没有：${unknown.join('、')}`, 1);
+  }
+  const problems = [];
+  for (const m of r.modules) {
+    if (want && !want.has(m.code)) continue;
+    const testids = [...new Set(m.pages.flatMap(p => p.elements.map(e => e.testid)).filter(Boolean))];
+    for (const a of m.rows) {
+      const src = read(path.join(CC, 'test', 'check', m.code, `${a.id}.mjs`));
+      if (src === null) { problems.push(`MISSING ${a.id}`); continue; }
+      const body = stripComments(src);
+      const lack = assertTokens(a, testids).filter(t => !tokenIn(body, t)).map(t => t.value);
+      if (lack.length) problems.push(`WEAK ${a.id} 缺少：${lack.join('、')}`);
+    }
+  }
+  return problems;
 }
 
 function regress() {
@@ -656,7 +808,9 @@ switch (cmd) {
     if (!rest[0]) fail('用法: spec.mjs apply-plan <计划文件>');
     const r = checkPlan(rest[0]);
     if (!r.ok) { printErrors('APPLY=fail', r.errors); process.exit(1); }
+    const base = baseOf(r.plan);
     for (const f of r.plan.files) writeAtomic(path.join(CC, f.path), f.content);
+    writeAtomic(path.join(RUNTIME, 'base.json'), `${JSON.stringify(base, null, 2)}\n`);
     const archived = path.join(CC, 'plans', `${stamp()}-${r.plan.meta.chain}.md`);
     writeAtomic(archived, read(rest[0]));
     console.log(`APPLY=ok files=${r.plan.files.length}`);
@@ -664,6 +818,8 @@ switch (cmd) {
     console.log(`EXEC=${r.plan.meta.exec}`);
     console.log(`FRONTEND=${r.plan.meta.frontend}`);
     console.log(`ARCHIVE=${path.relative(ROOT, archived)}`);
+    console.log(`BASE=${base.commit || 'null'}`);
+    console.log(`BASE_ASSERTS=${base.asserts.join(',')}`);
     for (const f of r.plan.files) console.log(`WROTE=.cc-code/${f.path}`);
     process.exit(0);
   }
@@ -721,6 +877,13 @@ switch (cmd) {
     console.log(JSON.stringify(buildArgs(rest), null, 2));
     process.exit(0);
   }
+  case 'lint-scripts': {
+    const problems = lintScripts(rest);
+    if (!problems.length) { console.log('LINT=ok'); process.exit(0); }
+    for (const l of problems) console.log(l);
+    console.log(`LINT=fail weak=${problems.filter(l => l.startsWith('WEAK')).length} missing=${problems.filter(l => l.startsWith('MISSING')).length}`);
+    process.exit(1);
+  }
   case 'summary': {
     if (!rest[0]) fail('用法: spec.mjs summary <计划文件>');
     const r = summarize(rest[0]);
@@ -756,5 +919,5 @@ switch (cmd) {
     process.exit(0);
   }
   default:
-    fail('用法: spec.mjs check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
+    fail('用法: spec.mjs check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
 }

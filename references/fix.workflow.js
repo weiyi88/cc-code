@@ -13,6 +13,7 @@ export const meta = {
 //   mode: 'round' | 'diagnose'
 //   projectRoot, pluginRoot, round（第几轮）
 //   modules: [{ code, file, write, failures: [{ id, output }], plan: [{ id, cause, fix }] }]
+//            failures 也可以来自 check-scope.sh register / spec.mjs lint-scripts：output 为「SYNTAX …」「WEAK … 缺少：…」「MISSING …」，按脚本问题处理
 //   concurrency, devAgentType, checkerAgentType
 
 const cfg = args || {}
@@ -44,6 +45,7 @@ const TRIAGE_SCHEMA = {
         required: ['id', 'verdict'],
       },
     },
+    note: { type: 'string', maxLength: 120 },
   },
   required: ['module', 'items'],
 }
@@ -56,6 +58,7 @@ const FIX_SCHEMA = {
     fixed: { type: 'array', items: { type: 'string' } },
     outOfScope: { type: 'array', items: { type: 'object', properties: { file: { type: 'string' }, reason: { type: 'string' } }, required: ['file', 'reason'] } },
     questions: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, recommend: { type: 'string' } }, required: ['question', 'recommend'] } },
+    note: { type: 'string', maxLength: 120 },
   },
   required: ['module', 'files'],
 }
@@ -80,17 +83,27 @@ function failureText(m) {
   return m.failures.map(f => `- ${f.id}：${(f.output || '').trim() || '（无输出）'}`).join('\n')
 }
 
+const LIB = `import { BASE, WAIT, api, page, freshApp, expect, run } from '../check-lib.mjs'`
+
+function isLintFailure(f) {
+  const o = String(f.output || '').trim()
+  return /^(WEAK|MISSING|SYNTAX)(\s|$)/.test(o) || /^缺少[：:]/.test(o)
+}
+
 function triagePrompt(m) {
+  const lint = m.failures.some(isLintFailure)
+    ? `其中「WEAK <断言号> 缺少：…」「MISSING <断言号>」来自脚本体检（spec.mjs lint-scripts），「SYNTAX <断言号> <错误>」来自登记时的语法检查，一律判 script：SYNTAX 就修好语法；MISSING 就按断言原文新写脚本；WEAK 就把缺少的每个记号（testid、「」文案、错误码、状态码）补成真实校验——真的去点、去读、去比对，用 expect 判定。⛔ 为了过体检往注释、无用字符串或不参与判定的变量里塞记号，这样的脚本照样算错。\n`
+    : ''
   return `模式：判定失败原因。项目根：${ROOT}。第 ${ROUND} 轮。
 模块：${m.code}。需求文件：${ROOT}/${m.file.replace(/^\.\//, '')}。检测脚本目录：${ROOT}/.cc-code/test/check/${m.code}/。
 应用已由主会话启动，地址在环境变量 CC_BASE_URL（没有就用 _index.md「项目命令」里的地址）。
 失败的断言与脚本输出：
 ${failureText(m)}
-逐条判定，可以单独运行该断言的脚本（在项目根运行，带上环境变量：CC_BASE_URL=<应用地址> CC_BROWSER_CHANNEL="$CC_BROWSER_CHANNEL" node <脚本路径>），也可以读业务代码定位；⛔ 运行 playwright install 或任何安装命令：
+${lint}逐条判定，可以单独运行该断言的脚本（在项目根运行，带上环境变量：CC_BASE_URL=<应用地址> CC_BROWSER_CHANNEL="$CC_BROWSER_CHANNEL" node <脚本路径>），也可以读业务代码定位；⛔ 运行 playwright install 或任何安装命令：
 - code：代码没满足断言原文 → 写清期望、实际、证据（脚本输出或请求结果）、涉及文件
-- script：脚本本身写错（选择器、地址、等待时机、与断言原文不符）→ 直接修好脚本并重新登记：bash ${P}/scripts/check-scope.sh covers-write ${m.code} <断言号> <脚本路径>；⛔ 放宽断言原文要求的任何东西
+- script：脚本本身写错或不够严（选择器、地址、等待时机、与断言原文不符、缺记号）→ 直接重写好脚本：一个脚本只判一条断言，基于公共库（${LIB}），用 run 包住、expect 判定、按 data-testid 定位、每次等待最多 10 秒（WAIT）、⛔ 断言依赖全局状态、零注释；⛔ 放宽断言原文要求的任何东西；⛔ 登记（断言原文没变，登记不用动）
 - spec：断言原文自相矛盾或无法判定 → 写清哪里矛盾
-⛔ 改业务代码、⛔ 改需求文件。按结构化格式交回 module 与 items。`
+⛔ 改业务代码、⛔ 改需求文件。按结构化格式交回 module、items、note（中文、120 字以内）。`
 }
 
 function fixPrompt(m, items) {
@@ -102,7 +115,7 @@ function fixPrompt(m, items) {
 ${items.map(i => `- ${i.id}：期望 ${i.expected || '见断言'}；实际 ${i.actual || '见证据'}；证据 ${i.evidence || '-'}；疑似位置 ${(i.files || []).join('、') || '-'}`).join('\n')}${plan}
 只改代码，⛔ 改需求文件与检测脚本，⛔ 写测试。
 纪律：⛔ 运行任何安装命令（npm / pnpm / yarn install、playwright install 等）、⛔ 启动服务、⛔ 跑任何检查或测试；新增依赖只写进依赖声明文件，安装与重跑检测由主会话统一做。
-需要人决定的写进 questions。按结构化格式交回 module、files、fixed、outOfScope、questions。`
+需要人决定的写进 questions。按结构化格式交回 module、files、fixed、outOfScope、questions、note（中文、120 字以内）。`
 }
 
 function diagPrompt(m) {

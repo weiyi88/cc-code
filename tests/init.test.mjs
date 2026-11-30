@@ -15,7 +15,7 @@ test('新项目：目录、入口、宪法、.gitignore、权限白名单、版�
   const entry = fs.readFileSync(path.join(d, '.cc-code/CLAUDE.md'), 'utf8');
   assert.match(entry, /## 四、生成项目零注释/);
   const gi = fs.readFileSync(path.join(d, '.gitignore'), 'utf8').split('\n');
-  for (const l of ['.cc-code/.runtime/', '.cc-code/status.md', '.codegraph/']) assert.ok(gi.includes(l));
+  for (const l of ['.cc-code/.runtime/', '.cc-code/status.md', '.codegraph/', 'node_modules/']) assert.ok(gi.includes(l));
   const allow = JSON.parse(fs.readFileSync(path.join(d, '.claude/settings.json'), 'utf8')).permissions.allow;
   assert.deepEqual(allow, ['Skill(cc-code:agent-mvp)', 'Skill(cc-code:agent-feature)', 'Skill(cc-code:agent-uiux)', 'Skill(cc-code:check-fix)']);
   const pv = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8')).version;
@@ -40,6 +40,17 @@ test('已有 CLAUDE.md 与 settings.json：只追加引入行、只合并权限�
   assert.equal(cfg.permissions.allow.length, 5);
   const gi = fs.readFileSync(path.join(d, '.gitignore'), 'utf8');
   assert.equal(gi.split('\n').filter(l => l === '.codegraph/').length, 1);
+  assert.equal(gi.split('\n').filter(l => l === 'node_modules/').length, 1);
+});
+
+test('.gitignore 已有 /node_modules 等写法时不重复追加 node_modules/', () => {
+  const d = tempProject({ init: false });
+  fs.writeFileSync(path.join(d, '.gitignore'), '/node_modules\n');
+  bash('init.sh', [d], d);
+  bash('init.sh', [d], d);
+  const gi = fs.readFileSync(path.join(d, '.gitignore'), 'utf8').split('\n');
+  assert.equal(gi.filter(l => /node_modules/.test(l)).length, 1);
+  assert.equal(gi.filter(l => l === '.cc-code/.runtime/').length, 1);
 });
 
 test('settings.json 不是合法 JSON 时不改动', () => {

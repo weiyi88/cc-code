@@ -3,7 +3,7 @@ export const meta = {
   description: 'cc-code 开发：契约先行，所有模块同时开工；dev 与检测员共用一个槽位池，dev 优先，空槽再派检测员按断言写检测脚本',
   phases: [
     { title: '开发', detail: '所有模块一开始就可开工，按依赖模块的需求文件（约定）写，⛔ 等依赖' },
-    { title: '检测脚本', detail: '每份（≤4 条断言）一个检测员，只看需求写脚本；没有 dev 可派时才占槽位' },
+    { title: '检测脚本', detail: '每份（≤4 条断言）一个检测员，按提示里的断言原文与页面元素表、基于 check-lib 一轮写完；没有 dev 可派时才占槽位' },
   ],
 }
 
@@ -11,8 +11,10 @@ export const meta = {
 // args 由 spec.mjs build-args 生成：
 //   projectRoot, pluginRoot, chain, planArchive, designFile
 //   concurrency: 总槽位（dev + 检测员共用），缺省 6
-//   modules:    [{ code, name, deps, write, file, asserts, common, contracts }]   要开发的模块；为空则只写检测脚本
-//   scriptWork: [{ code, file, part, asserts: [{ id, kind }] }]                   每份 ≤4 条断言，kind = NEW | STALE
+//   modules:    [{ code, name, deps, write, file, asserts, common, contracts, pages, apis, assertRows }]   要开发的模块；为空则只写检测脚本
+//               pages: [{ code, name, route, elements: [{ name, testid, desc }] }]；apis: [{ method, path, desc, input, output }]
+//               assertRows: [{ id, scene, pre, op, expect }]
+//   scriptWork: [{ code, file, part, asserts: [{ id, kind, scene, pre, op, expect }], pages, apis }]   每份 ≤4 条断言，kind = NEW | STALE
 //   answers:    主会话对上一轮 dev 疑问的回答（原文），可空
 //   devAgentType, checkerAgentType
 //   旧参数 checkerConcurrency 忽略
@@ -37,7 +39,7 @@ const DEV_SCHEMA = {
     complete: { type: 'boolean' },
     outOfScope: { type: 'array', items: { type: 'object', properties: { file: { type: 'string' }, reason: { type: 'string' } }, required: ['file', 'reason'] } },
     questions: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, recommend: { type: 'string' }, implemented: { type: 'boolean' } }, required: ['question', 'recommend', 'implemented'] } },
-    note: { type: 'string' },
+    note: { type: 'string', maxLength: 120 },
   },
   required: ['module', 'files', 'complete'],
 }
@@ -48,7 +50,7 @@ const SCRIPT_SCHEMA = {
     module: { type: 'string' },
     written: { type: 'array', items: { type: 'string' } },
     blocked: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, reason: { type: 'string' } }, required: ['id', 'reason'] } },
-    note: { type: 'string' },
+    note: { type: 'string', maxLength: 120 },
   },
   required: ['module', 'written'],
 }
@@ -65,37 +67,91 @@ function contractsText(m) {
   return `依赖模块的需求文件（约定）：${list.join('、')}。它们是约定，按约定写（路由、接口方法与路径、数据字段照约定用）；对方可能正在同时开发，⛔ 等待对方完成、⛔ 改它的文件。\n`
 }
 
+const cell = v => String(v === undefined || v === null ? '' : v).replace(/\|/g, '／').replace(/\s*\n\s*/g, ' ')
+
+function assertTable(rows, withKind) {
+  if (!rows.length) return ''
+  const head = withKind ? '| 断言 | 写法 | 场景 | 前置 | 操作 | 期望 |\n| --- | --- | --- | --- | --- | --- |' : '| 断言 | 场景 | 前置 | 操作 | 期望 |\n| --- | --- | --- | --- | --- |'
+  const line = a => `| ${[a.id, ...(withKind ? [a.kind === 'STALE' ? '原文改了，重写已有脚本' : '新写'] : []), a.scene, a.pre, a.op, a.expect].map(cell).join(' | ')} |`
+  return `${head}\n${rows.map(line).join('\n')}`
+}
+
+function pagesText(pages) {
+  if (!Array.isArray(pages) || !pages.length) return '（本模块没有页面）'
+  return pages.map(p => {
+    const els = Array.isArray(p.elements) ? p.elements : []
+    const table = els.length ? `\n| 元素 | testid | 说明 |\n| --- | --- | --- |\n${els.map(e => `| ${cell(e.name)} | ${cell(e.testid)} | ${cell(e.desc)} |`).join('\n')}` : '\n（没有元素表）'
+    return `${p.code} ${p.name}${p.route ? `　路由：${p.route}` : ''}${table}`
+  }).join('\n\n')
+}
+
+function apisText(apis) {
+  if (!Array.isArray(apis) || !apis.length) return '（本模块没有接口表）'
+  return `| 方法 | 路径 | 用途 | 关键入参 | 关键出参 |\n| --- | --- | --- | --- | --- |\n${apis.map(a => `| ${[a.method, a.path, a.desc, a.input, a.output].map(cell).join(' | ')} |`).join('\n')}`
+}
+
 function devPrompt(m) {
   const commonPart = m.common
     ? `本模块是「公共」模块：负责脚手架、依赖声明、全局布局、路由注册${DESIGN ? `、按 ${DESIGN} 第九章生成各端主题文件（只放令牌，页面只引用它）` : ''}，以及检测依赖（有前端时把 npm 包 playwright 写进开发依赖）；写对依赖声明与 _index.md「项目命令」里安装 / 构建 / 启动 / 检测依赖命令需要的脚本配置。有中后台端时，用 bash ${P}/scripts/admin-base.sh <后台目录> 取 shadcn-admin 基座，规则见 ${P}/references/frontend.md 第三节。\n`
     : ''
+  const rows = Array.isArray(m.assertRows) ? m.assertRows : []
+  const assertPart = rows.length
+    ? `要实现的断言（原文，检测脚本逐条按它判定）：\n${assertTable(rows, false)}\n`
+    : `要实现的断言：${(m.asserts || []).join('、') || '（见需求文件）'}。\n`
+  const pagePart = Array.isArray(m.pages) ? `页面与元素 testid（照写，检测脚本按 data-testid 定位）：\n${pagesText(m.pages)}\n` : ''
+  const apiPart = Array.isArray(m.apis) && m.apis.length ? `接口（方法与路径照写）：\n${apisText(m.apis)}\n` : ''
   return `模式：模块开发。项目根：${ROOT}。
-模块：${m.code} ${m.name}。需求文件：${rel(m.file)}（读全文）；总览：${INDEX}（只读需求摘要、端与形态、全局规则、项目命令）${DESIGN ? `；视觉数值：${DESIGN}（只读）` : ''}。
-${contractsText(m)}要实现的断言：${(m.asserts || []).join('、') || '（见需求文件）'}。
-只准写：${(m.write || []).join('、')}。范围外的文件哪怕一行也不动，写进 outOfScope（文件 + 原因）。
+模块：${m.code} ${m.name}。需求文件：${rel(m.file)}（规则与边界、原型图在里面）；总览：${INDEX}（只读需求摘要、端与形态、全局规则、项目命令）${DESIGN ? `；视觉数值：${DESIGN}（只读）` : ''}。
+${contractsText(m)}${assertPart}${pagePart}${apiPart}只准写：${(m.write || []).join('、')}。范围外的文件哪怕一行也不动，写进 outOfScope（文件 + 原因）。
 ${commonPart}工作区里已有本模块的实现（上次中断留下的）就先核对、只补缺的。
-需求文件里的页面元素 testid、路由、接口方法与路径必须照写，检测员按它们写脚本。
+页面元素 testid、路由、接口方法与路径必须照写，检测员按它们写脚本。
 需求没写清、且会改变用户看得到的结果的，写进 questions（一句业务语言问题 + 推荐答案 + implemented）：推荐答案是常见做法、改起来代价小 → 按推荐实现并标 implemented: true；会影响业务规则或别的模块 → 这部分不做，标 implemented: false。其余照做；内部实现细节自己定。
 ${ANSWERS ? `主会话对上一轮疑问的回答（按此执行）：\n${ANSWERS}\n` : ''}纪律：⛔ 运行任何安装命令（npm / pnpm / yarn install、playwright install 等）、⛔ 启动服务、⛔ 跑任何检查或测试、⛔ 写测试；依赖只写进依赖声明文件，安装由检测阶段统一做。
-完成后按结构化格式交回：module、files（列全改动文件）、complete（本模块断言涉及的功能是否全部实现）、outOfScope、questions、note。`
+完成后按结构化格式交回：module、files（列全改动文件）、complete（本模块断言涉及的功能是否全部实现）、outOfScope、questions、note（中文、120 字以内）。`
 }
 
 function scriptLabel(w) {
   return `检测脚本:${w.code}${w.part !== undefined && w.part !== null && w.part !== '' ? `#${w.part}` : ''}`
 }
 
+const LIB_EXAMPLE = `import { api, page, expect, run } from '../check-lib.mjs'
+run(async () => {
+  const r = await api('POST', '/api/todos', { title: '写周报' })
+  expect(r.status === 201, '返回 201', r.status)
+  const p = await page('/')
+  await p.getByTestId('todo-add').click()
+  expect(await p.getByTestId('todo-error').isVisible(), 'todo-error 可见', '不可见')
+})`
+
 function scriptPrompt(w) {
-  const list = w.asserts.map(a => `${a.id}（${a.kind === 'STALE' ? '断言原文改了，重写已有脚本' : '新写'}）`).join('、')
-  return `模式：写检测脚本。项目根：${ROOT}。
-模块：${w.code}。需求文件：${rel(w.file)}；总览：${INDEX}（只读「项目命令」与「端与形态」）。
-要写的断言：${list}。
-此时业务代码可能还在写，⛔ 读业务代码、⛔ 运行脚本去打应用；脚本只依据需求原文（断言、页面 testid 与路由、接口方法与路径）。
-每条断言一个脚本：${ROOT}/.cc-code/test/check/${w.code}/<断言号>.mjs（Node 18+，接口用 fetch，页面用 import { chromium } from 'playwright'，playwright 由「公共」模块写在项目开发依赖里，检测阶段统一安装）；地址取环境变量 CC_BASE_URL，缺省用「项目命令」里的地址；页面元素按 data-testid 属性定位；通过退出码 0，不通过退出码 1，并在最后一行打印「期望 X，实际 Y」。脚本零注释。
-浏览器一律用 chromium.launch({ channel: process.env.CC_BROWSER_CHANNEL || undefined }) 启动；页面每次等待（等元素、等跳转、等请求）都显式设超时，最多 10 秒，⛔ 无限等待。
-脚本运行时当前目录是项目根；多个脚本会并发跑在同一个服务上：每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）——例如要判断排序，就判断「刚新增的那条排在本脚本更早新增的条目之前」；断言要求全新或空的环境时，用「项目命令」里的启动命令另起一个实例（PORT 换成空闲端口），测完关掉。
-写完一个就登记：bash ${P}/scripts/check-scope.sh covers-write ${w.code} <断言号> .cc-code/test/check/${w.code}/<断言号>.mjs（在项目根运行）。
-只检查断言原文写了的内容，⛔ 加严或放宽。断言含糊到无法写成脚本的，不写，写进 blocked（断言号 + 一句原因）。
-⛔ 运行 playwright install 或任何安装命令；可以用 node --check 检查语法。完成后按结构化格式交回：module、written、blocked、note。`
+  const dir = `${ROOT}/.cc-code/test/check/${w.code}`
+  return `模式：写检测脚本。项目根：${ROOT}。模块：${w.code}。
+要写的断言（原文就是全部依据，⛔ 再去读需求文件或业务代码）：
+${assertTable(w.asserts, true)}
+
+页面与元素 testid：
+${pagesText(w.pages)}
+
+接口：
+${apisText(w.apis)}
+
+每条断言写一个脚本：${dir}/<断言号>.mjs，一个脚本只判一条断言。一律基于公共库写：
+import { BASE, WAIT, api, page, freshApp, expect, run } from '../check-lib.mjs'
+- api(method, path, body?, { base, headers }?) → { status, body, headers }
+- page(path, { base }?) → 已打开的 playwright Page，浏览器由 run 统一关闭
+- freshApp() → { base }：另起一个全新实例，断言要求全新或空环境时才用，run 结束自动停
+- expect(cond, want, got)：cond 为假即失败并打印「期望 want，实际 got」
+- run(async () => { … })：包住整个脚本，负责退出码与清理
+示例：
+${LIB_EXAMPLE}
+要求：
+- 页面元素一律按 data-testid 定位（getByTestId），只用上面表里有的 testid；接口方法与路径照接口表。
+- 每次等待都显式超时，最多 10 秒（用 WAIT），⛔ 无限等待。
+- 多个脚本会并发跑在同一个服务上：每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）——例如判断排序，就判断「刚新增的那条排在本脚本更早新增的条目之前」。
+- 断言原文里的 testid、「」文案、错误码、状态码都要在脚本里真实校验到。只检查原文写了的内容，⛔ 加严或放宽。
+- 脚本零注释。断言含糊到无法写成脚本的，不写，写进 blocked（断言号 + 一句原因）。
+纪律：只写文件。⛔ 运行脚本、⛔ 检查语法、⛔ 登记、⛔ 运行 playwright install 或任何安装命令——这些由检测阶段统一做。
+一轮把全部脚本写完，再按结构化格式交回：module、written（写好的断言号）、blocked、note（中文、120 字以内）。`
 }
 
 const devReports = new Array(MODULES.length)

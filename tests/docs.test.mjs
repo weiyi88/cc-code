@@ -130,3 +130,27 @@ test('不允许裸的 playwright install：出现处必须带 ⛔、PLAYWRIGHT_S
   }
   assert.deepEqual(bare, []);
 });
+
+test('check-fix 的检测顺序：register → lint-scripts → rerun → redgreen', () => {
+  const t = fs.readFileSync(path.join(PLUGIN, 'skills/check-fix/SKILL.md'), 'utf8');
+  const flow = t.slice(t.indexOf('## 流程'));
+  const pos = ['check-scope.sh register', 'spec.mjs lint-scripts', 'check-scope.sh rerun', 'check-scope.sh redgreen'].map(k => {
+    const i = flow.indexOf(k);
+    assert.ok(i >= 0, `check-fix 缺「${k}」`);
+    return i;
+  });
+  assert.deepEqual([...pos].sort((a, b) => a - b), pos, 'check-fix 的顺序不对');
+  assert.match(t, /先红后绿：RED n \/ GREEN n \/ 跳过/, 'check-fix 报告缺先红后绿一行');
+});
+
+test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运行脚本', () => {
+  const t = fs.readFileSync(path.join(PLUGIN, 'agents/checker.md'), 'utf8');
+  for (const k of ['check-lib', 'freshApp', 'api(', 'page(', 'register']) assert.ok(t.includes(k), `checker 缺「${k}」`);
+  const asks = t.split('\n').filter(l => /covers-write|node --check/.test(l) && !l.includes('⛔'));
+  assert.deepEqual(asks, [], 'checker 仍有要求 covers-write 或 node --check 的行');
+});
+
+test('插件版本为 2.1.0', () => {
+  const p = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
+  assert.equal(p.version, '2.1.0');
+});

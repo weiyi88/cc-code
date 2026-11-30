@@ -182,13 +182,16 @@ test('build-args：字段、契约、每 4 条一份的切分、状态与设计�
   assert.equal(a.checkerAgentType, 'cc-code:checker');
   assert.deepEqual(a.modules.map(m => m.code), ['LG', 'OR']);
   const or = a.modules[1];
-  assert.deepEqual(Object.keys(or), ['code', 'name', 'deps', 'write', 'file', 'asserts', 'common', 'contracts']);
+  assert.deepEqual(Object.keys(or), ['code', 'name', 'deps', 'write', 'file', 'asserts', 'common', 'contracts', 'pages', 'apis', 'assertRows']);
+  assert.deepEqual(or.pages, []);
+  assert.deepEqual(or.apis, []);
+  assert.deepEqual(or.assertRows[0], { id: 'A-OR-1', scene: '正常', pre: '前置1', op: '操作1', expect: '期望1' });
   assert.equal(or.file, '.cc-code/prd/OR-订单.md');
   assert.deepEqual(or.contracts, ['.cc-code/prd/COM-公共.md', '.cc-code/prd/LG-登录.md']);
   assert.equal(or.common, false);
   const lg = a.scriptWork.filter(w => w.code === 'LG');
   assert.deepEqual(lg.map(w => [w.part, w.asserts.length]), [[1, 4], [2, 4], [3, 1]]);
-  assert.deepEqual(lg[2].asserts, [{ id: 'A-LG-9', kind: 'NEW' }]);
+  assert.deepEqual(lg[2].asserts, [{ id: 'A-LG-9', kind: 'NEW', scene: '正常', pre: '前置9', op: '操作9', expect: '期望9' }]);
   assert.equal(lg[0].file, '.cc-code/prd/LG-登录.md');
   assert.deepEqual(a.scriptWork.map(w => w.code), ['COM', 'LG', 'LG', 'LG', 'OR']);
 });
@@ -203,7 +206,7 @@ test('build-args：STALE / REUSE 识别、--scripts-only、--codes、体检不�
   write(d, '.cc-code/prd/LG-登录.md', MODULE('LG', '登录').replace('期望1', '期望一'));
   let a = JSON.parse(node('spec.mjs', ['build-args', '--scripts-only'], d).out);
   assert.deepEqual(a.modules, []);
-  assert.deepEqual(a.scriptWork.find(w => w.code === 'LG').asserts, [{ id: 'A-LG-1', kind: 'STALE' }]);
+  assert.deepEqual(a.scriptWork.find(w => w.code === 'LG').asserts, [{ id: 'A-LG-1', kind: 'STALE', scene: '正常', pre: '前置1', op: '操作1', expect: '期望一' }]);
   assert.equal(a.answers, '');
   assert.equal(a.chain, '');
   assert.equal(a.designFile, '');

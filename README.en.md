@@ -18,7 +18,9 @@ A development workflow plugin for Claude Code. **You only run three commands**: 
  agent-* (automatic)   Workflow: all modules built in parallel against written contracts,
    │                   checkers write scripts alongside (≤4 assertions each); shared pool min(16, CPU-2), devs first
    ▼
- check-fix (automatic) build → start → run scripts → triage (code / script / spec) → fix, ≤3 rounds
+ check-fix (automatic) install → register & lint scripts → build → start → run scripts
+   │                   → triage (code / script / spec) → fix, ≤3 rounds
+   │                   plan-feature / plan-debug: red-then-green, new assertions must fail on the old version
    ▼
  final report, stops before /cc-code:pr
 ```
@@ -31,9 +33,9 @@ Only what the code cannot tell: requirements with assertions, page prototypes wi
 
 | Goal | Mechanism |
 | --- | --- |
-| Fast | One planning context, no role relay; dependency-driven parallel builds; check scripts written alongside the code; reruns need no LLM |
+| Fast | One planning context, no role relay; dependency-driven parallel builds; checkers only write scripts (one shared check-lib), registration happens once in check-fix; reruns need no LLM |
 | Stable | Chain stage changes only through a state script; hooks inject the stage at session start, on every prompt and after compaction, and block stopping mid-chain |
-| Correct | Module → feature → assertion split enforced by script; independent checker writes scripts before seeing the code and never relaxes an assertion |
+| Correct | Module → feature → assertion split enforced by script; independent checker writes scripts before seeing the code and never relaxes an assertion; a lint verifies each script really checks the test ids, quoted copy, error codes and status codes; new assertions must fail on the pre-change version (red-then-green) |
 
 ## Install
 
@@ -44,4 +46,4 @@ Only what the code cannot tell: requirements with assertions, page prototypes wi
 /cc-code:plan-mvp <your idea>
 ```
 
-The previous multi-role architecture is kept at tag `v1.27.8-final`. License: MIT.
+Current version: 2.1.0. The previous multi-role architecture is kept at tag `v1.27.8-final`. License: MIT.

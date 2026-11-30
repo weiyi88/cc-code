@@ -10,6 +10,7 @@
  ② 取工作流参数（一条脚本，⛔ 手拼）
       node $P/scripts/spec.mjs build-args > .cc-code/.runtime/build-args.json
       → 完整 args：模块（含契约）、按 4 条切分的 scriptWork、concurrency 等
+        任务里已带断言五列原文与页面元素表，dev 与检测员不必再从需求文件里找
  ③ 预热依赖（可选，与 ④ 同时）
       项目根已有依赖声明文件（package.json 等）→ 后台运行「项目命令」里的安装命令
       没有 → 跳过（「公共」模块写完依赖声明后，check-fix 会安装）
@@ -23,6 +24,14 @@
  ⑦ 立即调用 Skill：cc-code:check-fix
 ```
 
+## 检测员在这一步只写不跑
+
+| 检测员做 | 检测员⛔ | 由谁统一做 |
+| --- | --- | --- |
+| 每条断言一个脚本，基于 check-lib（接口 `api`、页面 `page`、隔离状态 `freshApp`） | 运行 `node --check`、登记（covers-write）、运行脚本、安装任何东西 | check-fix：安装 → 登记（含语法检查）→ 核对脚本 → 启动 → 重跑 → 先红后绿 |
+
+原因：多个检测员各自查语法、登记、跑脚本，会抢同一份登记文件、在应用没写完时打空服务；集中到 check-fix 一次做完更快、结果唯一。
+
 ## ⑤ 处理结果
 
 | 返回 | 主会话做什么 |
@@ -31,6 +40,7 @@
 | `questions`（implemented 为 false，或主会话不同意推荐） | 先用自己的规划上下文与需求文件回答：能答的写进一个 JSON 文件，运行 `node $P/scripts/spec.mjs build-args --codes <码,码> --answers <文件> > .cc-code/.runtime/build-args.json`，再调一次 build.workflow.js（只补一轮）；答不了的（需要开发者定业务规则）→ `spec.mjs set-status <码> 挂起`，记进最终报告 |
 | `outOfScope`（越界） | 判断该文件归谁：归正在开发的模块 → 小改动主会话自己补上；需要调整模块写入路径 → 记进最终报告，⛔ 改需求文件 |
 | `scriptReports.blocked`（断言写不成脚本） | 记进最终报告「需求要补」，该断言本次算未验证 |
+| 工作流里各 agent 的 note | 中文、120 字以内；主会话只取需要进报告的，⛔ 整段转贴 |
 | 子 agent 没有返回 | 用 `build-args --codes <码>` 对该模块再调一次；仍失败 → set-status 挂起，记进报告 |
 
 - 模块之间不级联挂起：一个模块有疑问或失败，只影响它自己，依赖它的模块照常按约定开发、照常进检测。

@@ -1,4 +1,4 @@
-# cc-code 2.0 架构说明
+# cc-code 2.1 架构说明
 
 ## 一、设计判断
 
@@ -28,6 +28,7 @@
                         agent-mvp · agent-feature · agent-uiux · check-fix
                         pr · deploy · version · just-do-it · login_auto · project_resume · short
  templates/             CLAUDE.md · prd-index.md · prd-module.md · design.md · plan.md · run.sh
+                        check-lib.mjs（检测脚本共用库，登记时复制进生成项目）
  tests/                 脚本与钩子的测试（tests/run-all.sh）
 ```
 
@@ -48,7 +49,7 @@
 | 会话开始（含恢复、压缩后） | 有进行中的链路就注入一行阶段与下一步 |
 | 每次发消息 | 规划中 / 执行中 / 检测中时注入一行阶段与下一步 |
 | 提交确认包前 | 规划中时运行 `spec.mjs check-plan`，不通过就拒绝提交并给出原因 |
-| 批准后 | 运行 `spec.mjs apply-plan` 写入需求与存档，`state.mjs approve` 推进阶段，注入「立即调用 agent-* / check-fix」 |
+| 批准后 | 运行 `spec.mjs apply-plan` 写入需求与存档，并生成 `.runtime/base.json`（批准前的提交 + 本次新增 / 改动的断言号，供先红后绿用）；`state.mjs approve` 推进阶段，注入「立即调用 agent-* / check-fix」 |
 | 准备停下 | 执行中 / 检测中且没有后台工作流或子 agent 在跑 → 拦住（官方上限：连续 8 次后放行） |
 
 ## 四、脚本职责
@@ -56,8 +57,8 @@
 | 脚本 | 职责 |
 | --- | --- |
 | `state.mjs` | 阶段的唯一写者；入口校验；生成 status.md |
-| `spec.mjs` | 确认包检查与写入；需求格式检查（模块表、依赖成环、功能点必有断言、场景合法、页面必有原型、改动模块必须标「待开发」）；模块 JSON；改动文件 → 模块；改状态列；`build-args`（工作流完整参数）· `regress`（回归模块）· `summary`（确认包的修改对比表与执行预估） |
-| `check-scope.sh` | 本次改动范围、断言差异、检测脚本复用判定（按完整断言号算指纹）、登记脚本、重跑（串行、每脚本硬超时、失败自动重试一次并标 FLAKY）、检测状态与指纹；`browser` / `install-browser` 准备浏览器 |
+| `spec.mjs` | 确认包检查与写入；需求格式检查（模块表、依赖成环、功能点必有断言、场景合法、页面必有原型、改动模块必须标「待开发」）；模块 JSON；改动文件 → 模块；改状态列；`build-args`（工作流完整参数，任务里直接带断言五列原文与页面元素表）· `regress`（回归模块）· `summary`（确认包的修改对比表与执行预估）· `lint-scripts`（核对脚本是否校验了断言里的 testid、「」文案、错误码、状态码） |
+| `check-scope.sh` | 本次改动范围、断言差异、检测脚本复用判定（按完整断言号算指纹）、`register`（复制 check-lib、统一语法检查、统一登记）、重跑（串行、每脚本硬超时、失败自动重试一次并标 FLAKY）、`redgreen`（在旧版本上验证新断言先红后绿）、检测状态与指纹；`browser` / `install-browser` 准备浏览器 |
 | `init.sh` | 建目录、入口、.gitignore、权限白名单、版本戳（只升不降），零删除 |
 | `version.sh` | 版本比较 |
 
@@ -66,14 +67,48 @@
 | 机制 | 做法 | 依据 |
 | --- | --- | --- |
 | 工作流并发上限 | 一个共用槽位池，上限 = min(16, CPU 核数 − 2)，由 `spec.mjs build-args` 计算 | 子 agent 主要耗时在模型调用，可以远多于核数；留 2 核给主会话、后台安装与构建；16 封顶避免一次派出过多 agent |
-| 子 agent 限工具 + `omitClaudeMd` | dev 与检测员只开 Read / Write / Edit / Bash / Glob / Grep（检测员加 codegraph），不加载 CLAUDE.md；需要的规则（零注释、只看结果、不装不跑）直接写进角色正文 | 少加载无关工具说明与项目全量规则，每个子 agent 启动更快、上下文更省 |
+| 子 agent 限工具 + `omitClaudeMd` | dev 与检测员只开 Read / Write / Edit / Bash / Glob / Grep（检测员加 codegraph），不加载 CLAUDE.md；需要的规则（零注释、只看结果、不装不跑）直接写进角色正文；派子 agent 必须用 `cc-code:dev` / `cc-code:checker` 类型，⛔ general-purpose | 实测 general-purpose 子 agent 首轮装入约 15.8 万 token（全部 MCP 工具说明）；v2 的工具白名单就是为此 |
+| 任务单自带尺子 | `build-args` 把断言五列原文与页面元素表直接写进 dev / 检测员的任务 | 检测员不用再读整份需求文件，少一轮读取 |
 | 契约先行 | 被依赖模块的需求文件写清共享函数、路由、数据格式；所有模块同时开工，不等依赖模块完成，⛔ 级联挂起 | 按依赖分批时最长依赖链决定总时长；有约定后链长对总时长不再起作用 |
 | dev 优先槽位池 | dev 与检测员共用一个池，空槽先给 dev | dev 是关键路径（检测要等代码）；检测脚本写得再快也要等应用 |
 | 检测脚本 4 条一份 | 检测员每份任务 ≤4 条断言，写脚本用低思考强度 | 一份太大会成为长尾；脚本写法固定，不需要深度推理 |
 | dev 不装不跑 | dev ⛔ 安装、启动、跑检测，依赖只写进依赖声明；主会话在调工作流时后台预装，check-fix 统一安装与构建 | 多个 dev 同时安装会争抢锁文件与 node_modules；各自启动服务会抢端口 |
+| 检测员只写不跑 | 检测员只写脚本：⛔ 查语法、登记、运行脚本、安装；check-fix 用 `register` 一次完成复制共用库、语法检查、登记 | 多个检测员各自登记会抢同一份登记文件；应用没写完时跑脚本只会打空服务 |
+| check-lib 共用库 | 所有脚本从 `check-lib.mjs` 取 `api` / `page` / `freshApp` / `expect` / `run`；地址、浏览器通道、10 秒等待上限、输出格式、退出码、关浏览器与清理实例都在库里 | 每个脚本少写几十行样板；超时与清理不会漏；需要空数据时用 `freshApp` 另起实例，不再各自起服务抢端口 |
+| lint-scripts 核对 | 脚本对照断言期望核对 testid、「」文案、错误码、状态码，缺了标 WEAK / MISSING，交检测员重写（⛔ 塞无效字符串过关） | 防止脚本只测状态码、漏掉文案，结果「通过」却没守住需求；用脚本核对代替模型复查（宪法第一条） |
+| 先红后绿 | 仅 plan-feature / plan-debug：检测全过后，在批准前的旧提交上（独立工作树、另一端口）起旧版本，串行跑新增 / 改动断言的当前脚本，应当失败；GREEN 交检测员判断「脚本太松」还是「旧版本已具备」 | 新脚本在旧版本上也通过，说明它校验不住本次改动；plan-debug 的修复断言 GREEN 等于没复现问题，直接挂起交开发者 |
 | 串行检测 + 硬超时 | run.sh 串行运行，每个脚本硬超时（CC_CHECK_TIMEOUT，缺省 60 秒），失败重试一次；页面每次等待最多 10 秒 | 实测并行运行会让依赖全局状态的脚本（列表第一项、总条数）互相干扰、卡死；硬超时保证单个脚本卡住不拖垮整轮 |
 | 系统 Chrome + `PLAYWRIGHT_SKIP_BROWSER_GC` | `check-scope.sh browser` 优先用系统 Chrome（`CC_BROWSER_CHANNEL=chrome`）；没有才 `install-browser`（带不清理开关）；⛔ 任何角色直接运行 playwright install | 实测直接运行 playwright install 清空了本机其它项目的浏览器缓存；系统 Chrome 省去下载 |
 | 脚本取证代替模型 | 工作流参数、回归范围、确认包对比表与预估全由 `spec.mjs` 输出，主会话原样使用 | 宪法第一条；省模型轮次，数字不会写错 |
+
+### 检测阶段顺序
+
+```
+ agent-*：dev 写代码 ║ 检测员只写脚本（不跑、不登记）
+                │
+                ▼
+ check-fix：安装依赖 → 登记（共用库 + 语法 + 登记）→ 核对脚本 → 构建启动 → 重跑检测
+                │            │                 │                            │
+                │            └── 有问题 ──► 检测员重写 ◄── 脚本错 ─────────┤
+                │                                                           ▼
+                │                                      失败：判定 → 修复（≤3 轮）
+                ▼                                                           │
+   全过 → 先红后绿（仅 plan-feature / plan-debug）◄──────────────────────────┘
+                │
+        RED：正常    GREEN：检测员诊断 → 脚本太松就重写重跑 / 旧版本已具备则列进报告
+                │                        （plan-debug 的修复断言 GREEN → 挂起交开发者）
+                ▼
+        全部通过才标记完成
+```
+
+| 判定 | 来源 | 处理 |
+| --- | --- | --- |
+| SYNTAX | 登记 | 算脚本错，检测员重写 |
+| WEAK / MISSING | 核对脚本 | 算脚本错，检测员补上真实校验后重写 |
+| FAIL | 重跑检测 | 检测员判定代码错 / 脚本错 / 需求矛盾，进修复回环 |
+| RED | 先红后绿 | 正常 |
+| GREEN | 先红后绿 | 检测员诊断：脚本太松 → 重写；旧版本已具备 → 报告列出不算失败 |
+| old-app-down | 先红后绿 | 旧版本起不来，全部算 RED |
 
 ## 六、已知限制
 
@@ -89,3 +124,4 @@
 ## 七、版本
 
 2.0.0 起为本架构，不兼容 1.x 生成的项目目录；1.x 最后版本保留在标签 `v1.27.8-final`。
+2.1.0：检测员只写不跑、`register` 统一登记、`check-lib` 共用库、`lint-scripts` 核对、`redgreen` 先红后绿、模块自带样式文件。

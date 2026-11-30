@@ -7,12 +7,20 @@
 #   covers-write <模块码> <断言号> <脚本相对路径>
 #                      登记一条断言脚本（指纹现算）；模块目录缺 run.sh 时从插件模板生成。
 #                      同模块并发登记用目录锁 .covers.lock 串行，异常退出也释放
+#   register [模块码...]
+#                      统一登记检测脚本（检测员只写脚本）：复制 check-lib.mjs 到 test/check/，
+#                      对模块目录下每个 A-*.mjs 跑 node --check，失败输出 SYNTAX <断言号> <错误>；
+#                      通过的按 covers-write 登记指纹；最后 REGISTERED <n>；有 SYNTAX 退出码 1
+#   redgreen           红绿验证：读 .runtime/base.json，在 git worktree 里起改动前的旧版本，
+#                      用当前项目的检测脚本逐条跑旧版本：失败 RED / 通过 GREEN / 无脚本 MISSING。
+#                      结尾 REDGREEN=ok | green <n> | skip；有 GREEN（脚本该失败却通过）退出码 1
 #   browser            打印浏览器环境（eval 使用）：PLAYWRIGHT_SKIP_BROWSER_GC=1 与 CC_BROWSER_CHANNEL
 #                      （有系统 Chrome = chrome，没有 = 空，需先 install-browser）
 #   install-browser    没有系统 Chrome 时用项目里的 playwright 安装 chromium
 #   deps [深度]        依赖改动文件的文件（codegraph，缺省 2 层；未安装则跳过）
 #   rerun [模块码...]  重跑检测脚本（不给模块码 = 全部模块）；任一失败退出码 1。
-#                      每个脚本硬超时 CC_CHECK_TIMEOUT 秒（缺省 60），超时连同子进程一起杀掉，串行执行
+#                      每个脚本硬超时 CC_CHECK_TIMEOUT 秒（缺省 60），超时连同子进程一起杀掉，串行执行。
+#                      运行前复制 check-lib.mjs，并导出 CC_START_CMD（prd/_index.md「七、项目命令」的「启动」行）
 #   pass [范围说明]    检测符合：基线前移，写入状态
 #   fail <n> [说明]    检测不符合（n 项）：写入状态
 #   verify             退出码 0 符合且指纹一致 / 1 未检测 / 2 不符合 / 3 过期 / 4 非 cc-code 项目
@@ -30,6 +38,7 @@ CC="$ROOT/.cc-code"
 RUN="$CC/.runtime/check"
 TAB="$(printf '\t')"
 RUNNER_TEMPLATE="$HERE/../templates/run.sh"
+LIB_TEMPLATE="$HERE/../templates/check-lib.mjs"
 
 if [ ! -d "$CC" ]; then
   echo "检测：不适用（当前目录没有 .cc-code/）"
@@ -217,6 +226,106 @@ scope_baseline() {
     }' "$RUN/baseline.manifest" "$RUN/manifest.now" | LC_ALL=C sort -t "$TAB" -k2,2 > "$RUN/changed.list"
 }
 
+ensure_check_lib() {
+  local dst="$CC/test/check/check-lib.mjs"
+  mkdir -p "$CC/test/check"
+  if [ -f "$LIB_TEMPLATE" ] && ! cmp -s "$LIB_TEMPLATE" "$dst"; then
+    cp "$LIB_TEMPLATE" "$dst.tmp.$$"
+    mv "$dst.tmp.$$" "$dst"
+  fi
+  return 0
+}
+
+start_cmd() {
+  local c=""
+  if [ -n "${CC_START_CMD:-}" ]; then
+    printf '%s' "$CC_START_CMD"
+    return 0
+  fi
+  if [ -f "$CC/prd/_index.md" ]; then
+    c="$(awk -F'|' '
+      /^## / { sec = ($0 ~ /^## 七/) }
+      sec && NF >= 4 {
+        k = $2; gsub(/^[ \t]+|[ \t]+$/, "", k)
+        if (k == "启动") { v = $3; gsub(/`/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v); print v; exit }
+      }' "$CC/prd/_index.md")"
+  fi
+  case "$c" in ''|-|无) c="npm start" ;; esac
+  printf '%s' "$c"
+}
+
+free_port() {
+  node -e 'const s=require("net").createServer();s.listen(0,()=>{const p=s.address().port;s.close(()=>console.log(p))})'
+}
+
+run_script() {
+  case "$1" in
+    *.mjs|*.js|*.cjs) node "$1" ;;
+    *.ts) npx --no-install tsx "$1" ;;
+    *.py) python3 "$1" ;;
+    *.sh) bash "$1" ;;
+    *) echo "不认识的脚本类型：$1"; return 2 ;;
+  esac
+}
+
+script_of() {
+  local id="$1" mod cv line
+  mod="$(printf '%s' "$id" | sed -nE 's/^A-([A-Za-z0-9]+)-[0-9]+$/\1/p')"
+  [ -n "$mod" ] || return 0
+  cv="$CC/test/check/$mod/covers.list"
+  line=""
+  if [ -f "$cv" ]; then line="$(awk -F'\t' -v id="$id" '$1 == id { print $3; exit }' "$cv")"; fi
+  if [ -n "$line" ] && [ -f "$ROOT/$line" ]; then
+    printf '%s' "$line"
+  elif [ -f "$CC/test/check/$mod/$id.mjs" ]; then
+    printf '%s' ".cc-code/test/check/$mod/$id.mjs"
+  fi
+  return 0
+}
+
+LOCKED=0
+LOCK=""
+CV=""
+covers_unlock() {
+  if [ -n "$CV" ]; then rm -f "$CV.tmp.$$"; fi
+  if [ "$LOCKED" = 1 ]; then rmdir "$LOCK" 2>/dev/null || true; LOCKED=0; fi
+  return 0
+}
+
+covers_write_one() {
+  local mod="$1" id="$2" script="$3" d tries fp
+  d="$CC/test/check/$mod"
+  mkdir -p "$d"
+  LOCK="$d/.covers.lock"
+  CV="$d/covers.list"
+  trap 'covers_unlock' EXIT
+  trap 'covers_unlock; exit 130' INT
+  trap 'covers_unlock; exit 143' TERM
+  trap 'covers_unlock; exit 129' HUP
+  tries=0
+  while :; do
+    if mkdir "$LOCK" 2>/dev/null; then LOCKED=1; break; fi
+    tries=$((tries + 1))
+    if [ "$tries" -gt 300 ]; then
+      echo "covers.list 被占用超过 30 秒：${LOCK}（确认没有其它登记在进行后删除该目录）"
+      exit 3
+    fi
+    sleep 0.1
+  done
+  if [ ! -f "$d/run.sh" ] && [ -f "$RUNNER_TEMPLATE" ]; then
+    cp "$RUNNER_TEMPLATE" "$d/run.sh"
+    chmod +x "$d/run.sh"
+  fi
+  fp="$(fingerprint_of "$id")"
+  {
+    if [ -f "$CV" ]; then awk -F'\t' -v id="$id" '$1 != id' "$CV"; fi
+    printf '%s\t%s\t%s\n' "$id" "$fp" "$script"
+  } | LC_ALL=C sort > "$CV.tmp.$$"
+  mv "$CV.tmp.$$" "$CV"
+  covers_unlock
+  COVERS_FP="$fp"
+}
+
 case "$SUB" in
   scope)
     build_manifest
@@ -301,41 +410,51 @@ case "$SUB" in
       echo "脚本不存在：${SCRIPT}（路径相对项目根）"
       exit 3
     fi
-    D="$CC/test/check/$MOD"
-    mkdir -p "$D"
-    LOCK="$D/.covers.lock"
-    CV="$D/covers.list"
-    LOCKED=0
-    covers_unlock() {
-      rm -f "$CV.tmp.$$"
-      if [ "$LOCKED" = 1 ]; then rmdir "$LOCK" 2>/dev/null || true; LOCKED=0; fi
-    }
-    trap 'covers_unlock' EXIT
-    trap 'covers_unlock; exit 130' INT
-    trap 'covers_unlock; exit 143' TERM
-    trap 'covers_unlock; exit 129' HUP
-    TRIES=0
-    while :; do
-      if mkdir "$LOCK" 2>/dev/null; then LOCKED=1; break; fi
-      TRIES=$((TRIES + 1))
-      if [ "$TRIES" -gt 300 ]; then
-        echo "covers.list 被占用超过 30 秒：${LOCK}（确认没有其它登记在进行后删除该目录）"
-        exit 3
-      fi
-      sleep 0.1
-    done
-    if [ ! -f "$D/run.sh" ] && [ -f "$RUNNER_TEMPLATE" ]; then
-      cp "$RUNNER_TEMPLATE" "$D/run.sh"
-      chmod +x "$D/run.sh"
-    fi
-    FP="$(fingerprint_of "$ID")"
-    {
-      if [ -f "$CV" ]; then awk -F'\t' -v id="$ID" '$1 != id' "$CV"; fi
-      printf '%s\t%s\t%s\n' "$ID" "$FP" "$SCRIPT"
-    } | LC_ALL=C sort > "$CV.tmp.$$"
-    mv "$CV.tmp.$$" "$CV"
-    covers_unlock
+    covers_write_one "$MOD" "$ID" "$SCRIPT"
+    FP="$COVERS_FP"
     echo "COVERS-WRITE $ID → $MOD/covers.list 指纹=$FP 脚本=$SCRIPT"
+    ;;
+
+  register)
+    ensure_check_lib
+    if [ $# -gt 0 ]; then
+      for M in "$@"; do
+        M="${M//,/ }"
+        for X in $M; do
+          if [ -d "$CC/test/check/$X" ]; then printf '%s\n' "$X"; fi
+        done
+      done | LC_ALL=C sort -u > "$RUN/.reg.tmp"
+    else
+      find "$CC/test/check" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sed 's#.*/##' | LC_ALL=C sort > "$RUN/.reg.tmp" || true
+    fi
+    N_REG=0
+    N_SYN=0
+    while IFS= read -r MOD; do
+      [ -n "$MOD" ] || continue
+      D="$CC/test/check/$MOD"
+      if [ -f "$D/run.sh" ] && [ -f "$RUNNER_TEMPLATE" ] && ! cmp -s "$RUNNER_TEMPLATE" "$D/run.sh"; then
+        cp "$RUNNER_TEMPLATE" "$D/run.sh"
+        chmod +x "$D/run.sh"
+      fi
+      find "$D" -mindepth 1 -maxdepth 1 -type f -name 'A-*.mjs' 2>/dev/null | LC_ALL=C sort > "$RUN/.regf.tmp" || true
+      while IFS= read -r F; do
+        [ -n "$F" ] || continue
+        ID="$(basename "$F" .mjs)"
+        if ERR="$(node --check "$F" 2>&1)"; then
+          covers_write_one "$MOD" "$ID" ".cc-code/test/check/$MOD/$ID.mjs"
+          N_REG=$((N_REG + 1))
+        else
+          N_SYN=$((N_SYN + 1))
+          MSG="$(printf '%s\n' "$ERR" | grep -m1 -E '^[A-Za-z]*Error' || true)"
+          if [ -z "$MSG" ]; then MSG="$(printf '%s\n' "$ERR" | grep -m1 -v '^[[:space:]]*$' || true)"; fi
+          echo "SYNTAX $ID $MSG"
+        fi
+      done < "$RUN/.regf.tmp"
+    done < "$RUN/.reg.tmp"
+    rm -f "$RUN/.reg.tmp" "$RUN/.regf.tmp"
+    echo "REGISTERED $N_REG"
+    if [ "$N_SYN" -gt 0 ]; then exit 1; fi
+    exit 0
     ;;
 
   browser)
@@ -403,6 +522,9 @@ case "$SUB" in
 
   rerun)
     export PLAYWRIGHT_SKIP_BROWSER_GC=1
+    ensure_check_lib
+    CC_START_CMD="$(start_cmd)"
+    export CC_START_CMD
     TOTAL=0
     FAILED=0
     if [ $# -gt 0 ]; then
@@ -431,6 +553,128 @@ case "$SUB" in
     rm -f "$RUN/.rerun.tmp"
     echo "RERUN modules=$TOTAL failed=$FAILED"
     if [ "$FAILED" -gt 0 ]; then exit 1; fi
+    exit 0
+    ;;
+
+  redgreen)
+    export PLAYWRIGHT_SKIP_BROWSER_GC=1
+    BJ="$CC/.runtime/base.json"
+    if [ ! -f "$BJ" ]; then echo "REDGREEN=skip"; exit 0; fi
+    PARSED="$(node -e '
+      try {
+        const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+        const c = typeof j.commit === "string" ? j.commit.trim() : "";
+        const a = Array.isArray(j.asserts) ? j.asserts.filter(x => typeof x === "string" && /^A-[A-Za-z0-9]+-[0-9]+$/.test(x)) : [];
+        console.log(c);
+        for (const x of [...new Set(a)]) console.log(x);
+      } catch { console.log("") }' "$BJ")"
+    COMMIT="$(printf '%s\n' "$PARSED" | sed -n '1p')"
+    printf '%s\n' "$PARSED" | sed '1d' | { grep -v '^$' || true; } > "$RUN/.rg-asserts.tmp"
+    if [ -z "$COMMIT" ] || [ "$COMMIT" = "null" ] || [ ! -s "$RUN/.rg-asserts.tmp" ]; then
+      rm -f "$RUN/.rg-asserts.tmp"
+      echo "REDGREEN=skip"
+      exit 0
+    fi
+    if ! in_git || ! git -C "$ROOT" cat-file -e "$COMMIT^{commit}" 2>/dev/null; then
+      rm -f "$RUN/.rg-asserts.tmp"
+      echo "基线提交 $COMMIT 不存在，无法做红绿验证"
+      echo "REDGREEN=skip"
+      exit 0
+    fi
+    LIMIT="${CC_CHECK_TIMEOUT:-60}"
+    case "$LIMIT" in ''|*[!0-9]*|0) LIMIT=60 ;; esac
+    ensure_check_lib
+    CC_START_CMD="$(start_cmd)"
+    export CC_START_CMD
+    WT="$CC/.runtime/redgreen"
+    RGW="$(mktemp -d "${TMPDIR:-/tmp}/cc-redgreen.XXXXXX")"
+    mv "$RUN/.rg-asserts.tmp" "$RGW/asserts"
+    APP=""
+    APPWD=""
+    rg_cleanup() {
+      exec 2>/dev/null
+      if [ -n "$APPWD" ]; then kill -TERM -"$APPWD" 2>/dev/null || true; fi
+      if [ -n "$APP" ]; then
+        kill -TERM -"$APP" 2>/dev/null || true
+        local i=0
+        while [ "$i" -lt 30 ] && kill -0 -"$APP" 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
+        kill -KILL -"$APP" 2>/dev/null || true
+        APP=""
+      fi
+      if [ -L "$WT/node_modules" ]; then rm -f "$WT/node_modules"; fi
+      git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1 || true
+      if [ -d "$WT" ]; then rm -rf "$WT"; fi
+      git -C "$ROOT" worktree prune >/dev/null 2>&1 || true
+      rm -rf "$RGW"
+      return 0
+    }
+    trap 'rg_cleanup' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap 'exit 129' HUP
+    set -m
+    git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1 || true
+    if [ -d "$WT" ]; then rm -rf "$WT"; fi
+    git -C "$ROOT" worktree prune >/dev/null 2>&1 || true
+    UP=0
+    OLD=""
+    if git -C "$ROOT" worktree add --detach "$WT" "$COMMIT" >/dev/null 2>&1; then
+      if [ -d "$ROOT/node_modules" ] && [ ! -e "$WT/node_modules" ]; then ln -s "$ROOT/node_modules" "$WT/node_modules"; fi
+      PORT_OLD="$(free_port)"
+      OLD="http://localhost:$PORT_OLD"
+      (cd "$WT" && PORT="$PORT_OLD" exec bash -c "$CC_START_CMD") < /dev/null > "$RGW/app.log" 2>&1 &
+      APP=$!
+      N_AS="$(wc -l < "$RGW/asserts" | tr -d ' ')"
+      BUDGET=$(( LIMIT * (N_AS + 1) + 30 ))
+      ( sleep "$BUDGET"; kill -TERM -"$APP"; sleep 2; kill -KILL -"$APP" ) > /dev/null 2>&1 &
+      APPWD=$!
+      END=$(( $(date +%s) + LIMIT ))
+      while [ "$(date +%s)" -lt "$END" ]; do
+        if ! kill -0 "$APP" 2>/dev/null; then break; fi
+        if node -e 'fetch(process.argv[1],{redirect:"manual",signal:AbortSignal.timeout(1000)}).then(()=>process.exit(0),()=>process.exit(1))' "$OLD" 2>/dev/null; then
+          UP=1
+          break
+        fi
+        sleep 0.5
+      done
+    fi
+    N_GREEN=0
+    if [ "$UP" = 1 ]; then
+      while IFS= read -r ID; do
+        [ -n "$ID" ] || continue
+        SCRIPT="$(script_of "$ID")"
+        if [ -z "$SCRIPT" ]; then
+          echo "MISSING $ID"
+          continue
+        fi
+        rm -f "$RGW/timeout"
+        (cd "$ROOT" && export CC_BASE_URL="$OLD" CC_APP_DIR="$WT" && run_script "$SCRIPT") < /dev/null > "$RGW/out" 2>&1 &
+        PID=$!
+        ( sleep "$LIMIT"; : > "$RGW/timeout"; kill -TERM -"$PID"; sleep 2; kill -KILL -"$PID" ) > /dev/null 2>&1 &
+        WD=$!
+        RC=0
+        wait "$PID" 2>/dev/null || RC=$?
+        kill -TERM -"$WD" 2>/dev/null || true
+        wait "$WD" 2>/dev/null || true
+        kill -KILL -"$PID" 2>/dev/null || true
+        if [ -f "$RGW/timeout" ] || [ "$RC" -ne 0 ]; then
+          echo "RED $ID"
+        else
+          N_GREEN=$((N_GREEN + 1))
+          echo "GREEN $ID"
+        fi
+      done < "$RGW/asserts"
+    else
+      while IFS= read -r ID; do
+        if [ -n "$ID" ]; then echo "RED $ID"; fi
+      done < "$RGW/asserts"
+      echo "REDGREEN=old-app-down"
+    fi
+    if [ "$N_GREEN" -gt 0 ]; then
+      echo "REDGREEN=green $N_GREEN"
+      exit 1
+    fi
+    echo "REDGREEN=ok"
     exit 0
     ;;
 
@@ -472,7 +716,7 @@ case "$SUB" in
     ;;
 
   *)
-    echo "用法: bash check-scope.sh scope | assertions | covers [清单] | covers-write <模块码> <断言号> <脚本> | browser | install-browser | deps [深度] | rerun [模块码...] | pass [范围] | fail <n> [说明] | verify"
+    echo "用法: bash check-scope.sh scope | assertions | covers [清单] | covers-write <模块码> <断言号> <脚本> | register [模块码...] | redgreen | browser | install-browser | deps [深度] | rerun [模块码...] | pass [范围] | fail <n> [说明] | verify"
     exit 64
     ;;
 esac

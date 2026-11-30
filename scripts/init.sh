@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # cc-code 初始化（零 LLM，零删除）。用法: bash init.sh [项目根，缺省当前目录]
 #   建 .cc-code/ 目录 → 写入口 .cc-code/CLAUDE.md 并注入宪法 → 根 CLAUDE.md 引入它（不覆盖已有内容）
-#   → .gitignore 补本机文件 → .claude/settings.json 合并权限白名单 → 盖版本戳 → 生成 status.md
+#   → .gitignore 补本机文件（含 node_modules/） → .claude/settings.json 合并权限白名单 → 盖版本戳 → 生成 status.md
 # 输出 KEY=VALUE 行；退出码 0 成功 / 3 项目版本比插件新（只升不降）/ 2 环境不满足
 set -euo pipefail
 
@@ -51,8 +51,10 @@ fi
 GI="$ROOT/.gitignore"
 touch "$GI"
 ADDED=0
-for line in ".cc-code/.runtime/" ".cc-code/status.md" ".codegraph/"; do
-  if ! grep -qxF "$line" "$GI"; then
+for line in ".cc-code/.runtime/" ".cc-code/status.md" ".codegraph/" "node_modules/"; do
+  bare="${line%/}"
+  bare="${bare#/}"
+  if ! grep -qxE "/?${bare//./\\.}/?" "$GI"; then
     printf '%s\n' "$line" >> "$GI"
     ADDED=$((ADDED + 1))
   fi

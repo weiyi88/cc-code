@@ -132,7 +132,7 @@ test('build：有未实现的疑问、未完成或返回 null 的模块挂起；
   assert.equal(res.devReports[2].complete, false);
 });
 
-test('build：dev 提示词含纪律与 contracts 路径；检测员提示词含浏览器通道、等待超时与登记', async () => {
+test('build：dev 提示词含纪律与 contracts 路径；检测员提示词含 check-lib、等待超时，不再登记与查语法', async () => {
   const run = load('build.workflow.js');
   const h = harness(okAnswer);
   const modules = [mod('COM', [], true), mod('A', ['COM'], false, ['.cc-code/prd/COM-x.md'])];
@@ -153,15 +153,58 @@ test('build：dev 提示词含纪律与 contracts 路径；检测员提示词含
   assert.match(a, /⛔ 等待/);
   assert.doesNotMatch(com, /依赖模块的需求文件/);
   const chk = h.calls.find(c => c.label === '检测脚本:A#1').prompt;
-  assert.match(chk, /CC_BROWSER_CHANNEL/);
-  assert.match(chk, /chromium\.launch\(\{ channel: process\.env\.CC_BROWSER_CHANNEL \|\| undefined \}\)/);
   assert.match(chk, /最多 10 秒/);
   assert.match(chk, /⛔ 无限等待/);
   assert.match(chk, /⛔ 断言依赖全局状态/);
   assert.match(chk, /⛔ 运行 playwright install/);
   assert.match(chk, /data-testid/);
   assert.match(chk, /零注释/);
-  assert.match(chk, /bash \/plug\/scripts\/check-scope\.sh covers-write A/);
+  assert.match(chk, /from '\.\.\/check-lib\.mjs'/);
+  assert.match(chk, /\/p\/\.cc-code\/test\/check\/A\/<断言号>\.mjs/);
+  assert.doesNotMatch(chk, /covers-write/);
+  assert.doesNotMatch(chk, /node --check/);
+  assert.doesNotMatch(chk, /chromium\.launch/);
+});
+
+const rowPart = (code, n, rows) => ({ code, file: `.cc-code/prd/${code}-x.md`, part: n, asserts: rows, pages: [{ code: `P-${code}-1`, name: '列表页', route: '/todos', elements: [{ name: '添加按钮', testid: 'todo-add', desc: '点击新增' }] }], apis: [{ method: 'POST', path: '/api/todos', desc: '新增', input: 'title', output: 'todo' }] });
+
+test('build：检测员提示直接给断言五列原文、页面元素表与接口，⛔ 再读需求，⛔ 运行与登记', async () => {
+  const run = load('build.workflow.js');
+  const h = harness(okAnswer);
+  const rows = [
+    { id: 'A-A-1', kind: 'NEW', scene: '正常', pre: '已登录', op: '点 todo-add', expect: '返回 201，出现「写周报」' },
+    { id: 'A-A-2', kind: 'STALE', scene: '出错', pre: '无', op: '提交 a|b', expect: '错误码 TITLE_REQUIRED' },
+  ];
+  await run({ modules: [], scriptWork: [rowPart('A', 1, rows)], projectRoot: '/p', pluginRoot: '/plug' }, h.agent, h.parallel, h.pipeline, noop, noop);
+  const chk = h.calls.find(c => c.label === '检测脚本:A#1').prompt;
+  assert.match(chk, /\| A-A-1 \| 新写 \| 正常 \| 已登录 \| 点 todo-add \| 返回 201，出现「写周报」 \|/);
+  assert.match(chk, /\| A-A-2 \| 原文改了，重写已有脚本 \| 出错 \| 无 \| 提交 a／b \| 错误码 TITLE_REQUIRED \|/);
+  assert.match(chk, /P-A-1 列表页　路由：\/todos/);
+  assert.match(chk, /\| 添加按钮 \| todo-add \| 点击新增 \|/);
+  assert.match(chk, /\| POST \| \/api\/todos \|/);
+  assert.match(chk, /⛔ 再去读需求文件或业务代码/);
+  assert.match(chk, /⛔ 运行脚本/);
+  assert.match(chk, /一个脚本只判一条断言/);
+  assert.match(chk, /freshApp/);
+  assert.match(chk, /一轮把全部脚本写完/);
+  assert.match(chk, /中文、120 字以内/);
+  assert.doesNotMatch(chk, /需求文件：/);
+});
+
+test('build：dev 提示直接给本模块断言原文与页面元素表；两个 schema 的 note 限 120 字', async () => {
+  const run = load('build.workflow.js');
+  const h = harness(okAnswer);
+  const m = { ...mod('A'), pages: rowPart('A', 1, []).pages, apis: rowPart('A', 1, []).apis, assertRows: [{ id: 'A-A-1', scene: '正常', pre: '已登录', op: '点 todo-add', expect: '返回 201' }] };
+  await run({ modules: [m], scriptWork: [part('A', 1, ['A-A-1'])], projectRoot: '/p' }, h.agent, h.parallel, h.pipeline, noop, noop);
+  const dev = h.calls.find(c => c.label === '开发:A');
+  assert.match(dev.prompt, /\| A-A-1 \| 正常 \| 已登录 \| 点 todo-add \| 返回 201 \|/);
+  assert.match(dev.prompt, /\| 添加按钮 \| todo-add \| 点击新增 \|/);
+  assert.match(dev.prompt, /\| POST \| \/api\/todos \|/);
+  assert.match(dev.prompt, /\/p\/\.cc-code\/prd\/A-x\.md/);
+  assert.match(dev.prompt, /中文、120 字以内/);
+  assert.equal(dev.opts.schema.properties.note.maxLength, 120);
+  const chk = h.calls.find(c => c.label === '检测脚本:A#1');
+  assert.equal(chk.opts.schema.properties.note.maxLength, 120);
 });
 
 test('build：answers 会传给 dev', async () => {
@@ -199,6 +242,33 @@ test('fix round：每个模块先判定，只有代码错才派 dev；脚本错�
   assert.match(triage, /CC_BASE_URL/);
   assert.match(triage, /CC_BROWSER_CHANNEL/);
   assert.match(triage, /⛔ 运行 playwright install/);
+  assert.match(triage, /from '\.\.\/check-lib\.mjs'/);
+  assert.match(triage, /一个脚本只判一条断言/);
+  assert.doesNotMatch(triage, /covers-write/);
+  assert.doesNotMatch(triage, /lint-scripts/, '没有体检失败时不提体检');
+  assert.match(triage, /中文、120 字以内/);
+  assert.match(fixPrompt, /中文、120 字以内/);
+  assert.equal(h.calls.find(c => c.label === '判定:A').opts.schema.properties.note.maxLength, 120);
+  assert.equal(h.calls.find(c => c.label === '修复:A').opts.schema.properties.note.maxLength, 120);
+});
+
+test('fix round：lint-scripts 的 WEAK / MISSING 按脚本问题处理，补真实校验，⛔ 塞无效字符串', async () => {
+  const run = load('fix.workflow.js');
+  const h = harness(label => ({ module: label.slice(3), items: [{ id: 'A-A-1', verdict: 'script' }] }));
+  const modules = [{ code: 'A', file: 'a.md', write: ['src/a/'], failures: [{ id: 'A-A-1', output: 'WEAK A-A-1 缺少：todo-add、201' }, { id: 'A-A-2', output: 'MISSING A-A-2' }] }];
+  await run({ mode: 'round', modules }, h.agent, h.parallel, h.pipeline, () => {}, () => {});
+  const triage = h.calls.find(c => c.label === '判定:A').prompt;
+  assert.match(triage, /WEAK A-A-1 缺少：todo-add、201/);
+  assert.match(triage, /spec\.mjs lint-scripts/);
+  assert.match(triage, /一律判 script/);
+  assert.match(triage, /MISSING 就按断言原文新写脚本/);
+  assert.match(triage, /真实校验/);
+  assert.match(triage, /⛔ 为了过体检往注释、无用字符串/);
+  assert.equal(h.byLabel['修复:A'], undefined);
+  const h2 = harness(label => ({ module: label.slice(3), items: [] }));
+  await run({ mode: 'round', modules: [{ code: 'B', file: 'b.md', failures: [{ id: 'A-B-1', output: 'SYNTAX A-B-1 Unexpected token' }] }] }, h2.agent, h2.parallel, h2.pipeline, () => {}, () => {});
+  const t2 = h2.calls.find(c => c.label === '判定:B').prompt;
+  assert.match(t2, /SYNTAX 就修好语法/);
 });
 
 test('fix diagnose：只派检测员诊断，不派 dev', async () => {
