@@ -165,6 +165,18 @@ test('context：不指定模块只给摘要、模块表（断言数、检测脚�
   assert.doesNotMatch(r.out, /最近提交/);
 });
 
+test('context <模块码> --full：原样输出 _index.md 与模块需求文件全文，不再重复拆表', () => {
+  const d = tempProject();
+  const td = `${TD}\n## 五、规则与边界\n\n- 标题最长 200 字\n`;
+  seedPrd(d, { '_index.md': INDEX([['TD', '待办', '-', 'src/', '待开发']]), 'TD-待办.md': td });
+  const r = node('spec.mjs', ['context', 'TD', '--full'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^## 原文 \.cc-code\/prd\/_index\.md$/m);
+  assert.ok(r.out.includes(td.trimEnd()), r.out);
+  assert.equal(r.out.split('| A-TD-2 |').length, 2);
+  assert.match(r.out, /^检测脚本：已有 0 \/ 缺 4/m);
+});
+
 test('context <模块码>：展开断言五列原文、页面元素表、接口、规则与边界、缺哪些检测脚本；未知模块退出码 1', () => {
   const d = tempProject();
   seedPrd(d, { '_index.md': INDEX([['TD', '待办', '-', 'src/', '待开发']]), 'TD-待办.md': `${TD}\n## 五、规则与边界\n\n- 标题最长 200 字\n` });

@@ -59,7 +59,7 @@ function nextOf(s) {
   switch (s.stage) {
     case 'planning': return `在规划模式中完成访谈与切分，写好确认包后提交（ExitPlanMode），等开发者批准；没有规划模式时，开发者明确批准后运行 node ${path.join(SCRIPTS, 'state.mjs')} submit <确认包文件>`;
     case 'executing': return `立即调用 /cc-code:${s.exec}`;
-    case 'checking': return '完成 /cc-code:check-fix：构建、启动、跑检测脚本、修复（最多 3 轮），结束时执行 state.mjs advance done 或 blocked';
+    case 'checking': return '完成 /cc-code:check-fix：跑 gate，按它输出的 NEXT 修复（轮数上限取 profile），结束时执行 state.mjs advance done 或 blocked';
     case 'done': return '链路已结束，检测通过；开发者决定是否运行 /cc-code:pr';
     case 'blocked': return '链路已结束，有未通过或挂起的项，见最终报告';
     default: return '无进行中的链路；运行 /cc-code:plan-mvp、plan-feature 或 plan-debug 开始';

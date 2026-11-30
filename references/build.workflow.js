@@ -3,7 +3,7 @@ export const meta = {
   description: 'cc-code 开发：契约先行，所有模块同时开工；dev 与检测员共用一个槽位池，dev 优先，空槽再派检测员按断言写检测脚本',
   phases: [
     { title: '开发', detail: '所有模块一开始就可开工，按依赖模块的需求文件（约定）写，⛔ 等依赖' },
-    { title: '检测脚本', detail: '每份（≤4 条断言）一个检测员，按提示里的断言原文与页面元素表、基于 check-lib 一轮写完；没有 dev 可派时才占槽位' },
+    { title: '检测脚本', detail: '每份（一小批断言，条数由 build-args 定）一个检测员，按提示里的断言原文与页面元素表、基于 check-lib 一轮写完；没有 dev 可派时才占槽位' },
   ],
 }
 
@@ -11,10 +11,12 @@ export const meta = {
 // args 由 spec.mjs build-args 生成：
 //   projectRoot, pluginRoot, chain, planArchive, designFile
 //   concurrency: 总槽位（dev + 检测员共用），缺省 6
+//   waitMs:      检测脚本每次等待的上限（毫秒，profile 的 check.waitMs），缺省 10000
+//   assertsPerTask: 每份检测脚本任务最多几条断言，缺省 4
 //   modules:    [{ code, name, deps, write, file, asserts, common, contracts, pages, apis, assertRows }]   要开发的模块；为空则只写检测脚本
 //               pages: [{ code, name, route, elements: [{ name, testid, desc }] }]；apis: [{ method, path, desc, input, output }]
 //               assertRows: [{ id, scene, pre, op, expect }]
-//   scriptWork: [{ code, file, part, asserts: [{ id, kind, scene, pre, op, expect }], pages, apis }]   每份 ≤4 条断言，kind = NEW | STALE
+//   scriptWork: [{ code, file, part, asserts: [{ id, kind, scene, pre, op, expect }], pages, apis }]   每份 ≤assertsPerTask 条断言，kind = NEW | STALE
 //   answers:    主会话对上一轮 dev 疑问的回答（原文），可空
 //   devAgentType, checkerAgentType
 //   旧参数 checkerConcurrency 忽略
@@ -25,6 +27,8 @@ const P = cfg.pluginRoot || '${CLAUDE_PLUGIN_ROOT}'
 const MODULES = Array.isArray(cfg.modules) ? cfg.modules : []
 const SCRIPT_WORK = Array.isArray(cfg.scriptWork) ? cfg.scriptWork.filter(w => Array.isArray(w.asserts) && w.asserts.length) : []
 const LIMIT = Math.max(1, Number(cfg.concurrency) || 6)
+const WAIT_SEC = Number((Math.max(1000, Number(cfg.waitMs) || 10000) / 1000).toFixed(1))
+const PER_TASK = Math.max(1, Number(cfg.assertsPerTask) || 4)
 const DEV_TYPE = cfg.devAgentType || 'cc-code:dev'
 const CHECK_TYPE = cfg.checkerAgentType || 'cc-code:checker'
 const DESIGN = cfg.designFile || ''
@@ -125,7 +129,7 @@ run(async () => {
 
 function scriptPrompt(w) {
   const dir = `${ROOT}/.cc-code/test/check/${w.code}`
-  return `模式：写检测脚本。项目根：${ROOT}。模块：${w.code}。
+  return `模式：写检测脚本。项目根：${ROOT}。模块：${w.code}。本份 ${w.asserts.length} 条断言（每份最多 ${PER_TASK} 条）。
 要写的断言（原文就是全部依据，⛔ 再去读需求文件或业务代码）：
 ${assertTable(w.asserts, true)}
 
@@ -146,7 +150,7 @@ import { BASE, WAIT, api, page, freshApp, expect, run } from '../check-lib.mjs'
 ${LIB_EXAMPLE}
 要求：
 - 页面元素一律按 data-testid 定位（getByTestId），只用上面表里有的 testid；接口方法与路径照接口表。
-- 每次等待都显式超时，最多 10 秒（用 WAIT），⛔ 无限等待。
+- 每次等待都显式超时，最多 ${WAIT_SEC} 秒（用 WAIT），⛔ 无限等待。
 - 多个脚本会并发跑在同一个服务上：每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）——例如判断排序，就判断「刚新增的那条排在本脚本更早新增的条目之前」。
 - 断言原文里的 testid、「」文案、错误码、状态码都要在脚本里真实校验到。只检查原文写了的内容，⛔ 加严或放宽。
 - 脚本零注释。断言含糊到无法写成脚本的，不写，写进 blocked（断言号 + 一句原因）。
@@ -181,7 +185,7 @@ const queue = [
 ]
 
 if (MODULES.length) phase('开发')
-log(`共 ${LIMIT} 个槽位：${MODULES.length} 个模块同时可开工（dev 优先），${SCRIPT_WORK.length} 份检测脚本共 ${SCRIPT_WORK.reduce((n, w) => n + w.asserts.length, 0)} 条断言在空槽时派出`)
+log(`共 ${LIMIT} 个槽位：${MODULES.length} 个模块同时可开工（dev 优先），${SCRIPT_WORK.length} 份检测脚本（每份最多 ${PER_TASK} 条）共 ${SCRIPT_WORK.reduce((n, w) => n + w.asserts.length, 0)} 条断言在空槽时派出`)
 
 let next = 0
 async function worker() {

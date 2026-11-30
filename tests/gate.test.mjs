@@ -109,7 +109,7 @@ test('gate：永远通过的脚本 → VACUOUS + GATE=scripts；用 freshApp 的
   const { d, tag } = await project({ scripts: { 'A-LG-1': EMPTY, 'A-LG-2': FRESH, 'A-LG-3': HEALTH } });
   const r = gate(d, ['--chain', 'plan-mvp', 'LG']);
   assert.equal(r.code, 1, r.out + r.err);
-  assert.deepEqual(r.out.trim().split('\n'), ['VACUOUS A-LG-1', 'GATE=scripts']);
+  assert.deepEqual(r.out.trim().split('\n'), ['VACUOUS A-LG-1', 'NEXT=rewrite 1/2', 'GATE=scripts']);
   assert.equal(alive(tag), false);
   const j = json(d, 'gate.json');
   assert.equal(j.result, 'scripts');
@@ -179,14 +179,14 @@ test('gate：启动命令出错 → GATE=app-down + 日志末尾，不残留进�
   const { d, tag } = await project({ start: t => `node -e "console.log('boot-${t}'); setInterval(() => {}, 1000)"` });
   const r = gate(d, ['--chain', 'plan-mvp'], { CC_START_TIMEOUT: '3' });
   assert.equal(r.code, 1, r.out + r.err);
-  assert.match(r.out, /^GATE=app-down\n/);
+  assert.match(r.out, /^NEXT=fix 1\/3\nGATE=app-down\n/);
   assert.match(r.out, new RegExp(`boot-${tag}`));
   assert.equal(alive(tag), false);
   assert.equal(fs.existsSync(pidFile(d)), false);
   const { d: d2 } = await project({ start: t => `node nope-${t}.js` });
   const r2 = gate(d2, ['--chain', 'plan-mvp']);
   assert.equal(r2.code, 1, r2.out + r2.err);
-  assert.match(r2.out, /^GATE=app-down\n/);
+  assert.match(r2.out, /^NEXT=fix 1\/3\nGATE=app-down\n/);
   assert.match(r2.out, /Cannot find module/);
 });
 
@@ -194,11 +194,11 @@ test('gate：安装 / 构建失败 → install-failed / build-failed 带日志�
   const { d } = await project({ install: '`echo install-boom && exit 3`' });
   let r = gate(d, ['--chain', 'plan-mvp']);
   assert.equal(r.code, 1);
-  assert.match(r.out, /^GATE=install-failed\ninstall-boom/);
+  assert.match(r.out, /^NEXT=fix 1\/3\nGATE=install-failed\ninstall-boom/);
   const { d: d2 } = await project({ install: 'true', build: 'echo build-boom; exit 2' });
   r = gate(d2, ['--chain', 'plan-mvp']);
   assert.equal(r.code, 1);
-  assert.match(r.out, /^GATE=build-failed\nbuild-boom/);
+  assert.match(r.out, /^NEXT=fix 1\/3\nGATE=build-failed\nbuild-boom/);
   assert.equal(json(d2, 'gate.json').result, 'build-failed');
 });
 
@@ -249,4 +249,73 @@ test('gate：启动中被中断 → 停掉自己启动的应用，gate.json 记 
   assert.equal(alive(tag), false);
   assert.equal(fs.existsSync(pidFile(d)), false);
   assert.equal(json(d, 'gate.json').result, 'interrupted');
+});
+
+test('gate：profile 写错 → BAD 行 + GATE=profile-bad，不安装不启动', async () => {
+  const { d, tag } = await project();
+  write(d, '.cc-code/profile.json', '{"workflow":{"fixRounds":"x"}}\n');
+  const r = gate(d, ['--chain', 'plan-mvp']);
+  assert.equal(r.code, 1, r.out + r.err);
+  const lines = r.out.trim().split('\n');
+  assert.match(lines[0], /^BAD workflow\.fixRounds /);
+  assert.equal(lines.at(-1), 'GATE=profile-bad');
+  assert.equal(alive(tag), false);
+  assert.equal(json(d, 'gate.json').result, 'profile-bad');
+});
+
+test('gate：修复轮数按 plan 累计、上限取 profile → fix / diagnose / stop，换 plan 重新计数', async () => {
+  const { d, port } = await project({ scripts: { 'A-LG-1': HEALTH, 'A-LG-2': MISSING } });
+  write(d, '.cc-code/profile.json', '{"workflow":{"fixRounds":2}}\n');
+  const st = plan => write(d, '.cc-code/.runtime/state.json', JSON.stringify({ chain: 'plan-mvp', stage: 'checking', plan }));
+  st('p1');
+  let r = gate(d);
+  let lines = r.out.trim().split('\n');
+  assert.deepEqual(lines.slice(-3), ['NEXT=fix 1/2', `CC_BASE_URL=http://localhost:${port}`, 'GATE=fail 1/2']);
+  r = gate(d);
+  lines = r.out.trim().split('\n');
+  assert.equal(lines.at(-3), 'NEXT=diagnose 2/2');
+  r = gate(d);
+  lines = r.out.trim().split('\n');
+  assert.deepEqual(lines.slice(-2), ['NEXT=stop 2/2', 'GATE=fail 1/2']);
+  assert.equal(await up(port), false);
+  assert.equal(fs.existsSync(pidFile(d)), false);
+  const j = json(d, 'gate.json');
+  assert.equal(j.plan, 'p1');
+  assert.equal(j.fixRound, 2);
+  assert.deepEqual(j.lastFailed, ['A-LG-2']);
+  st('p2');
+  r = gate(d, [], { CC_FIX_ROUNDS: '5' });
+  assert.match(r.out, /NEXT=fix 1\/5\n/);
+  spawnSync('bash', [S('check-scope.sh'), 'stop'], { cwd: d });
+});
+
+test('gate：代码有注释 → COMMENT + NEXT=fix 1/1 + GATE=comments，不启动应用；机会用完后记 WARN 继续检测', async () => {
+  const { d, tag } = await project();
+  write(d, 'src/x.js', 'const a = 1 // note\nmodule.exports = { a, url: "http://x/y" }\n');
+  let r = gate(d, ['--chain', 'plan-mvp']);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.deepEqual(r.out.trim().split('\n'), ['COMMENT src/x.js:1 const a = 1 // note', 'NEXT=fix 1/1', 'GATE=comments 1']);
+  assert.equal(alive(tag), false);
+  let j = json(d, 'gate.json');
+  assert.equal(j.result, 'comments');
+  assert.deepEqual(j.comments, ['src/x.js:1']);
+  assert.equal(j.commentTries, 1);
+  r = gate(d, ['--chain', 'plan-mvp']);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.deepEqual(r.out.trim().split('\n'), ['WARN COMMENT src/x.js:1 const a = 1 // note', 'GATE=pass 2/2']);
+  j = json(d, 'gate.json');
+  assert.equal(j.commentStatus, 'warn');
+});
+
+test('gate：plan-feature 只查 base.json 之后的新增行，旧注释不拦', async () => {
+  const { d, git } = await project();
+  write(d, 'src/old.js', 'const a = 1 // legacy\n');
+  git('add', '-A');
+  git('commit', '-qm', 'legacy');
+  write(d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: git('rev-parse', 'HEAD'), asserts: [] }));
+  write(d, 'src/new.js', 'const b = 2 /* fresh */\n');
+  const r = gate(d, ['--chain', 'plan-feature']);
+  assert.match(r.out, /^COMMENT src\/new\.js:1 /m);
+  assert.doesNotMatch(r.out, /old\.js/);
+  assert.match(r.out, /GATE=comments 1\n$/);
 });

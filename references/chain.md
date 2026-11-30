@@ -24,7 +24,7 @@
  check-fix ── 补脚本（plan-debug 同时按修复方案修）
    │          → gate：一条命令完成 安装 → 登记 → 核对脚本 → 空环境反证 → 构建启动
    │                  → 重跑检测 → 先红后绿（仅 plan-feature / plan-debug）→ 停应用
-   │          → 没过：重写脚本（≤2 次）或修复（≤3 轮），再跑 gate
+   │          → 没过：按 gate 输出的 NEXT 重写脚本或修复（上限取 profile），再跑 gate
    │        阶段 → 待 pr 或 待处理
    ▼
  最终报告，在 pr 前停下
@@ -128,7 +128,7 @@
 | Workflow 不可用或报错 | 退回为一条消息同时派多个 Agent，任务单与工作流里的提示词相同 |
 
 - 开发者运行 plan-* 即同意本链路使用 Workflow 与多个子 agent 并发（agent-* 与 check-fix 会用到）。
-- 并发：一个共用槽位池，上限 = min(16, CPU 核数 − 2)，dev 优先占槽；模块契约先行，全部模块同时开工（不等依赖模块完成）；检测员每份任务 ≤4 条断言。数值由 `spec.mjs build-args` 算好，⛔ 手填。
+- 并发：一个共用槽位池，上限 = profile 的 workflow.concurrency（auto = min(16, CPU 核数 − 2)），dev 优先占槽；模块契约先行，全部模块同时开工（不等依赖模块完成）；检测员每份任务 ≤4 条断言。数值由 `spec.mjs build-args` 算好，⛔ 手填。
 - 模块多时一次工作流的 agent 数会超过会话默认规模指引；按本条执行，⛔ 为了压规模而减少并发。会话设置不允许时，工作流内部按上限排队，不丢任务。
 - 子 agent 类型：dev = `cc-code:dev`，检测员 = `cc-code:checker`；⛔ 用 general-purpose（实测它首轮装入全部 MCP 工具说明，约 15.8 万 token）。
 - 检测员只写脚本，⛔ 查语法、登记、运行、安装；这些由 check-fix 的 gate 统一做。工作流结果的 note 一律中文、120 字以内。

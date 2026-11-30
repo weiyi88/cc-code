@@ -252,6 +252,28 @@ test('fix round：每个模块先判定，只有代码错才派 dev；脚本错�
   assert.equal(h.calls.find(c => c.label === '修复:A').opts.schema.properties.note.maxLength, 120);
 });
 
+test('build / fix：等待上限与每份断言数来自 args（waitMs / assertsPerTask），缺省 10 秒、4 条', async () => {
+  const build = load('build.workflow.js');
+  const h = harness(okAnswer);
+  const logs = [];
+  await build({ modules: [], scriptWork: [part('A', 1, ['A-A-1', 'A-A-2'])], waitMs: 20000, assertsPerTask: 6, projectRoot: '/p' }, h.agent, h.parallel, h.pipeline, noop, m => logs.push(m));
+  const chk = h.calls.find(c => c.label === '检测脚本:A#1').prompt;
+  assert.match(chk, /最多 20 秒（用 WAIT）/);
+  assert.doesNotMatch(chk, /最多 10 秒/);
+  assert.match(chk, /本份 2 条断言（每份最多 6 条）/);
+  assert.match(logs.join('\n'), /每份最多 6 条/);
+  const h0 = harness(okAnswer);
+  await build({ modules: [], scriptWork: [part('A', 1, ['A-A-1'])] }, h0.agent, h0.parallel, h0.pipeline, noop, noop);
+  assert.match(h0.calls[0].prompt, /最多 10 秒（用 WAIT）/);
+  assert.match(h0.calls[0].prompt, /每份最多 4 条/);
+  const fix = load('fix.workflow.js');
+  const hf = harness(() => ({ module: 'A', items: [] }));
+  await fix({ mode: 'round', waitMs: 15000, modules: [{ code: 'A', file: 'a.md', failures: [{ id: 'A-A-1', output: 'FAIL' }] }] }, hf.agent, hf.parallel, hf.pipeline, noop, noop);
+  assert.match(hf.calls[0].prompt, /每次等待最多 15 秒（WAIT）/);
+  const src = fs.readFileSync(path.join(PLUGIN, 'references/build.workflow.js'), 'utf8');
+  assert.doesNotMatch(src.slice(0, src.indexOf('}\n') + 2), /≤\d/, 'meta 不写死每份条数');
+});
+
 test('fix round：lint-scripts 的 WEAK / MISSING 按脚本问题处理，补真实校验，⛔ 塞无效字符串', async () => {
   const run = load('fix.workflow.js');
   const h = harness(label => ({ module: label.slice(3), items: [{ id: 'A-A-1', verdict: 'script' }] }));

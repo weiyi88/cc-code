@@ -11,6 +11,9 @@
 | 没有规划模式时怎么批准 | `state.mjs submit <确认包>`，开发者在对话里明确批准后由主会话运行 | 无交互模式没有 ExitPlanMode 与批准钩子；实测主会话为此读了 3 轮钩子源码。submit 与钩子同一套逻辑，检查不过退出 1、不改任何东西 |
 | 链路靠什么串起来 | 状态脚本 + 钩子 | 长访谈、上下文压缩、后台工作流完成后，模型都可能忘了下一步；阶段写在文件里，钩子负责注入与拦截 |
 | 执行用 Workflow 还是 Agent Teams | Workflow | 官方文档：Agent Teams 实验性、不适合依赖多的任务、不能续跑；Workflow 流程固定、返回值有格式校验、可在同一会话内续跑 |
+| 参数怎么配置 | 项目 `.cc-code/profile.json`（入 git，团队共享）；个人或本机用环境变量覆盖；没写的键用插件默认值 | 插件自带的 userConfig 官方只从用户级与组织级读取、Bash 里运行的脚本读不到，做不了按项目配置；旧版两层档案 + 合并产物 + 会话开始注入，改了不生效且每次都占上下文 |
+| 配置怎么生效 | 每个用处用到时现读：脚本直接读，工作流由 build-args 带参数，skill 加载时用 `` !`profile.mjs inject` `` 注入一行，钩子每次事件读；运行中以 gate 的输出为准 | 改了 profile 下一步就生效，不用重启会话；skill 注入只是提示，判断只认脚本当时读到的值，避免两套说法 |
+| 零注释靠什么保证 | gate 机器检查（feature / debug 只查新增行），修复机会 1 次，之后记警告继续 | 宪法第一条：能用脚本就不用 LLM；误报只会多一条警告，不会让链路卡死 |
 | 并发开发用不用独立 git 工作树 | 不用 | 同一工作区 + 每模块写入路径边界更快；越界冲突频繁时再升级 |
 
 ## 二、文件地图（插件）
@@ -24,7 +27,8 @@
                         assertions.md（写断言检查清单）· frontend.md（前端默认值）
                         build.workflow.js（开发 + 写检测脚本）· fix.workflow.js（判定 + 修复 / 诊断）
  scripts/               init.sh · state.mjs · spec.mjs · check-scope.sh · version.sh
-                        inject-constitution.mjs · admin-base.sh
+                        profile.mjs（配置查看 / 修改 / 注入）· comments.mjs（零注释扫描）
+                        inject-constitution.mjs · admin-base.sh · lib/（profile · comments · plan-gate）
  skills/                init · plan-mvp · plan-feature · plan-debug
                         agent-mvp · agent-feature · agent-uiux · check-fix
                         pr · deploy · version · just-do-it · login_auto · project_resume · short
@@ -58,16 +62,18 @@
 | 脚本 | 职责 |
 | --- | --- |
 | `state.mjs` | 阶段的唯一写者；入口校验；生成 status.md；`submit`（没有规划模式时提交确认包，与批准钩子逻辑相同） |
-| `spec.mjs` | 确认包检查与写入；需求格式检查（模块表、依赖成环、功能点必有断言、场景合法、页面必有原型、改动模块必须标「待开发」）；模块 JSON；改动文件 → 模块；改状态列；`build-args`（工作流完整参数，任务里直接带断言五列原文与页面元素表）· `regress`（回归模块）· `summary`（确认包的修改对比表与执行预估）· `lint-scripts`（核对脚本是否校验了断言里的 testid、「」文案、错误码、状态码）· `context`（规划时一次拿全资料：模块表、项目命令、指定模块的断言原文 / 页面元素 / 接口 / 规则、脚本覆盖；`--diff` 加最近一次提交的改动文件与归属模块；末尾给确认包模板路径） |
-| `check-scope.sh` | `gate`（一条命令完成检测阶段全部机械步骤，结果写 `.runtime/gate.json` 与 status.md）· `stop`（停掉 gate 保留的应用）；本次改动范围、断言差异、检测脚本复用判定（按完整断言号算指纹）、`register`（复制 check-lib、统一语法检查、统一登记）、重跑（串行、每脚本硬超时、失败自动重试一次并标 FLAKY）、`redgreen`（在旧版本上验证新断言先红后绿）、检测状态与指纹；`browser` / `install-browser` 准备浏览器 |
-| `init.sh` | 建目录、入口、.gitignore、权限白名单、版本戳（只升不降），零删除 |
+| `spec.mjs` | 确认包检查与写入；需求格式检查（模块表、依赖成环、功能点必有断言、场景合法、页面必有原型、改动模块必须标「待开发」）；模块 JSON；改动文件 → 模块；改状态列；`build-args`（工作流完整参数，任务里直接带断言五列原文与页面元素表）· `regress`（回归模块）· `summary`（确认包的修改对比表与执行预估）· `lint-scripts`（核对脚本是否校验了断言里的 testid、「」文案、错误码、状态码）· `context`（规划时一次拿全资料：模块表、项目命令、指定模块的断言原文 / 页面元素 / 接口 / 规则、脚本覆盖；`--diff` 加最近一次提交的改动文件与归属模块；`--full` 原样输出需求全文；末尾给确认包模板路径） |
+| `check-scope.sh` | `gate`（一条命令完成检测阶段全部机械步骤，含读配置、零注释检查、修复轮数累计与 NEXT 下一步，结果写 `.runtime/gate.json` 与 status.md）· `stop`（停掉 gate 保留的应用）；本次改动范围、断言差异、检测脚本复用判定（按完整断言号算指纹）、`register`（复制 check-lib、统一语法检查、统一登记）、重跑（串行、每脚本硬超时、失败自动重试一次并标 FLAKY）、`redgreen`（在旧版本上验证新断言先红后绿）、检测状态与指纹；`browser` / `install-browser` 准备浏览器 |
+| `profile.mjs` | 配置唯一入口：`show`（生效值与来源）· `set <键> <值>`（先校验再写）· `env`（给 gate eval）· `inject <名字>`（skill 加载时注入一行，永远退出 0）· `init`（写空的 profile.json，默认值随插件升级） |
+| `comments.mjs` | 零注释扫描：JS / TS / JSX、CSS、HTML / Vue / Svelte、Shell / Python / YAML；有 TypeScript 用它精确解析；`--base` 只看新增行；工具指令不算注释 |
+| `init.sh` | 建目录、入口、.gitignore、权限白名单、空 profile.json、版本戳（只升不降），零删除 |
 | `version.sh` | 版本比较 |
 
 ## 五、性能设计
 
 | 机制 | 做法 | 依据 |
 | --- | --- | --- |
-| 工作流并发上限 | 一个共用槽位池，上限 = min(16, CPU 核数 − 2)，由 `spec.mjs build-args` 计算 | 子 agent 主要耗时在模型调用，可以远多于核数；留 2 核给主会话、后台安装与构建；16 封顶避免一次派出过多 agent |
+| 工作流并发上限 | 一个共用槽位池，上限取 profile 的 workflow.concurrency（auto = min(16, CPU 核数 − 2)），由 `spec.mjs build-args` 计算 | 子 agent 主要耗时在模型调用，可以远多于核数；留 2 核给主会话、后台安装与构建；16 封顶避免一次派出过多 agent |
 | 子 agent 限工具 + `omitClaudeMd` | dev 与检测员只开 Read / Write / Edit / Bash / Glob / Grep（检测员加 codegraph），不加载 CLAUDE.md；需要的规则（零注释、只看结果、不装不跑）直接写进角色正文；派子 agent 必须用 `cc-code:dev` / `cc-code:checker` 类型，⛔ general-purpose | 实测 general-purpose 子 agent 首轮装入约 15.8 万 token（全部 MCP 工具说明）；v2 的工具白名单就是为此 |
 | 任务单自带尺子 | `build-args` 把断言五列原文与页面元素表直接写进 dev / 检测员的任务 | 检测员不用再读整份需求文件，少一轮读取 |
 | 契约先行 | 被依赖模块的需求文件写清共享函数、路由、数据格式；所有模块同时开工，不等依赖模块完成，⛔ 级联挂起 | 按依赖分批时最长依赖链决定总时长；有约定后链长对总时长不再起作用 |
@@ -75,10 +81,10 @@
 | 检测脚本 4 条一份 | 检测员每份任务 ≤4 条断言，写脚本用低思考强度 | 一份太大会成为长尾；脚本写法固定，不需要深度推理 |
 | dev 不装不跑 | dev ⛔ 安装、启动、跑检测，依赖只写进依赖声明；主会话在调工作流时后台预装，check-fix 统一安装与构建 | 多个 dev 同时安装会争抢锁文件与 node_modules；各自启动服务会抢端口 |
 | 检测员只写不跑 | 检测员只写脚本：⛔ 查语法、登记、运行脚本、安装；check-fix 的 gate（内部 `register`）一次完成复制共用库、语法检查、登记 | 多个检测员各自登记会抢同一份登记文件；应用没写完时跑脚本只会打空服务 |
-| check-lib 共用库 | 所有脚本从 `check-lib.mjs` 取 `api` / `page` / `freshApp` / `expect` / `run`；地址、浏览器通道、10 秒等待上限、输出格式、退出码、关浏览器与清理实例都在库里 | 每个脚本少写几十行样板；超时与清理不会漏；需要空数据时用 `freshApp` 另起实例，不再各自起服务抢端口 |
+| check-lib 共用库 | 所有脚本从 `check-lib.mjs` 取 `api` / `page` / `freshApp` / `expect` / `run`；地址、浏览器通道、等待上限（CC_WAIT_MS，来自 profile）、输出格式、退出码、关浏览器与清理实例都在库里 | 每个脚本少写几十行样板；超时与清理不会漏；需要空数据时用 `freshApp` 另起实例，不再各自起服务抢端口 |
 | lint-scripts 核对 | 脚本对照断言期望核对 testid、「」文案、错误码、状态码，缺了标 WEAK / MISSING，交检测员重写（⛔ 塞无效字符串过关） | 防止脚本只测状态码、漏掉文案，结果「通过」却没守住需求；用脚本核对代替模型复查（宪法第一条） |
 | 先红后绿 | 仅 plan-feature / plan-debug：检测全过后，在批准前的旧提交上（独立工作树、另一端口）起旧版本，串行跑新增 / 改动断言的当前脚本，应当失败；GREEN 交检测员判断「脚本太松」还是「旧版本已具备」 | 新脚本在旧版本上也通过，说明它校验不住本次改动；plan-debug 的修复断言 GREEN 等于没复现问题，直接挂起交开发者 |
-| 串行检测 + 硬超时 | run.sh 串行运行，每个脚本硬超时（CC_CHECK_TIMEOUT，缺省 60 秒），失败重试一次；页面每次等待最多 10 秒 | 实测并行运行会让依赖全局状态的脚本（列表第一项、总条数）互相干扰、卡死；硬超时保证单个脚本卡住不拖垮整轮 |
+| 串行检测 + 硬超时 | run.sh 串行运行，每个脚本硬超时（CC_CHECK_TIMEOUT，来自 profile），失败重试一次；页面每次等待有上限（CC_WAIT_MS，来自 profile） | 实测并行运行会让依赖全局状态的脚本（列表第一项、总条数）互相干扰、卡死；硬超时保证单个脚本卡住不拖垮整轮 |
 | 系统 Chrome + `PLAYWRIGHT_SKIP_BROWSER_GC` | `check-scope.sh browser` 优先用系统 Chrome（`CC_BROWSER_CHANNEL=chrome`）；没有才 `install-browser`（带不清理开关）；⛔ 任何角色直接运行 playwright install | 实测直接运行 playwright install 清空了本机其它项目的浏览器缓存；系统 Chrome 省去下载 |
 | gate 一条命令 | 停残留应用 → 安装 → 登记 → 核对脚本 → 空环境反证 → 构建 → 浏览器 → 后台启动并等健康 → 重跑 → 先红后绿 → 停应用，stdout 只留结果行，最后一行 `GATE=pass / scripts / fail / green / install-failed / build-failed / app-down / port-busy / lint-failed`；失败时应用保持运行供判定 | 实测 plan-debug 批准后 15 轮大多在逐条执行安装、登记、核对、找端口、启动、复现、重启、回归、先红后绿；每轮都带约 17 万上下文 |
 | 空环境反证（VACUOUS） | 启动应用前，把地址指向没人监听的端口、让 `freshApp` 也起不来，先跑一遍脚本；仍通过 = 没请求被测应用、永远通过，标 `VACUOUS`，交检测员重写 | lint-scripts 只核对记号是否出现，查不出「根本不连应用」的脚本；脚本取证，不靠模型复查 |
@@ -98,8 +104,8 @@
                 ▼
           ┌─► gate：安装 → 登记 → 核对脚本 → 空环境反证 → 构建启动 → 重跑 → 先红后绿 → 停应用
           │     │
-          │     ├─ scripts（SYNTAX / WEAK / MISSING / VACUOUS）→ 检测员重写（≤2 次）──┐
-          │     ├─ fail（应用保持运行）→ 判定 → 修复（≤3 轮）─────────────────────────┤
+          │     ├─ scripts（SYNTAX / WEAK / MISSING / VACUOUS）→ 检测员重写（按 NEXT）──┐
+          │     ├─ fail（应用保持运行）→ 判定 → 修复（按 NEXT）─────────────────────────┤
           │     ├─ green → 检测员诊断：脚本太松就重写（1 次）/ 旧版本已具备列进报告 ───┤
           │     │          （plan-debug 的修复断言 GREEN → 挂起交开发者）              │
           └─────┴──────────────────────────────────────────────────────────────────┘
@@ -136,6 +142,7 @@
 | 会话默认的工作流规模指引约 10 个 agent | skill 写明需要的并发；README 建议在 `/config` 调大；工作流内部按槽位池排队 |
 | 压缩上下文时 skill 内容是否保留，官方未写明 | 压缩后的会话开始钩子重新注入阶段 |
 | 检测脚本依赖可运行的应用 | 项目命令写在 `_index.md`，「公共」模块负责让它们跑通；环境缺失时标未验证 |
+| 零注释内置扫描器的边界 | 没有 TypeScript 时，`)` 后面的 `/` 一律当除号，同一行可能漏报；HTML 的 textarea / pre 里出现 `<!--` 可能误报。误报最多变成一条警告 |
 | 没有视觉自动检测 | 视觉靠 design.md 数值、主题生成与去 AI 味清单；功能回归靠检测脚本 |
 
 ## 七、版本
@@ -143,3 +150,4 @@
 2.0.0 起为本架构，不兼容 1.x 生成的项目目录；1.x 最后版本保留在标签 `v1.27.8-final`。
 2.1.0：检测员只写不跑、`register` 统一登记、`check-lib` 共用库、`lint-scripts` 核对、`redgreen` 先红后绿、模块自带样式文件。
 2.2.0：主会话轮数减半——`check-scope.sh gate` 一条命令完成检测阶段、空环境反证（VACUOUS）、`spec.mjs context` 规划一次拿全资料、`state.mjs submit` 无规划模式时提交确认包、plan-debug 去掉修前复现。
+2.3.0：profile.json 动态配置（环境变量 > 项目 profile > 默认值，脚本 / 工作流 / skill / 钩子用到时现读）、gate 零注释检查、gate 累计修复轮数并给出 NEXT、`context --full`。

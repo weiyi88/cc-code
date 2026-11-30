@@ -12,7 +12,8 @@
 //   build-args [--codes A,B] [--scripts-only] [--answers <文件>]
 //                                输出 build.workflow.js 的完整 args（JSON）：待开发模块 + 契约文件 + 页面元素表 + 接口表、
 //                                按模块每 4 条切分的 NEW / STALE 断言脚本任务（带断言五列原文、页面、接口）、链路与确认包存档、
-//                                并发数；需求体检不过输出 LINT=fail，退出码 1
+//                                并发数（profile 的 workflow.concurrency）、每次等待上限 waitMs（check.waitMs）、每份断言数 assertsPerTask；
+//                                需求体检不过输出 LINT=fail，退出码 1
 //   lint-scripts [模块码...]     核对检测脚本 test/check/<模块码>/<断言号>.mjs 是否包含断言「操作」「期望」里的记号：
 //                                页面元素表声明过的 testid、「」文案、错误码（带下划线，或 ≥4 位全大写）、HTTP 状态码（前面有返回 / 状态 / 响应等字样）；
 //                                缺记号 WEAK <断言号> 缺少：x、y，缺脚本 MISSING <断言号>，全部通过 LINT=ok；有问题退出码 1
@@ -21,10 +22,11 @@
 //                                去掉挂起；改到「公共」或无主代码时 = 全部非挂起模块。输出 MODULES= / ESCALATE= / SUSPENDED=
 //   set-status <模块码> <状态>   改模块表状态列（待开发 / 已完成 / 挂起）
 //   asserts <模块码>             列出该模块全部断言号
-//   context [模块码...] [--diff] 规划时一次拿全资料（紧凑 Markdown）：需求摘要一行、需求体检结果、模块表（含断言数与检测脚本
+//   context [模块码...] [--diff] [--full] 规划时一次拿全资料（紧凑 Markdown）：需求摘要一行、需求体检结果、模块表（含断言数与检测脚本
 //                                已有 / 缺）、项目命令；指定模块码时再展开该模块的功能点与断言五列原文、页面元素表（testid）、
 //                                接口表、规则与边界原文、缺哪些检测脚本（不指定只给模块表，不展开断言）；--diff 附最近一次提交
-//                                改动的文件、增删行数与归属模块（非 git 或无提交时省略）；最后一行是确认包模板路径
+//                                改动的文件、增删行数与归属模块（非 git 或无提交时省略）；--full 改为原样输出 _index.md 与所列模块的需求文件全文
+//                                （整份改写时用，省得再逐个读文件）；最后一行是确认包模板路径
 //   meta <计划文件>              只读头部三行：CHAIN= / EXEC= / FRONTEND=
 
 import fs from 'node:fs';
@@ -32,6 +34,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { loadProfile } from './lib/profile.mjs';
 
 const ROOT = process.cwd();
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -690,13 +693,16 @@ function buildArgs(args) {
   let state = {};
   try { state = JSON.parse(read(path.join(RUNTIME, 'state.json')) || '{}'); } catch { state = {}; }
   const design = path.join(CC, 'design.md');
+  const profile = loadProfile(ROOT).values;
   return {
     projectRoot: ROOT,
     pluginRoot: PLUGIN,
     chain: state.chain || '',
     planArchive: state.plan || '',
     designFile: fs.existsSync(design) ? design : '',
-    concurrency: Math.min(16, Math.max(1, os.cpus().length - 2)),
+    concurrency: profile['workflow.concurrency'],
+    waitMs: profile['check.waitMs'],
+    assertsPerTask: PART_SIZE,
     modules,
     scriptWork,
     answers,
@@ -858,6 +864,7 @@ const CONTEXT_FILE_CAP = 60;
 
 function contextMd(args) {
   const diff = args.includes('--diff');
+  const full = args.includes('--full');
   const want = args.filter(a => !a.startsWith('--')).flatMap(splitList);
   const out = ['# 规划资料', ''];
   const idxText = read(path.join(PRD, INDEX));
@@ -887,11 +894,16 @@ function contextMd(args) {
     })));
     const cmds = sectionLines(idxText, '项目命令').map(cells).filter(Boolean).filter(r => !isSeparator(r));
     if (cmds.length > 1) out.push('', '## 项目命令', '', ...mdTable(cmds[0], cmds.slice(1)));
+    if (full) out.push('', `## 原文 .cc-code/prd/${INDEX}`, '', '````markdown', idxText.trimEnd(), '````');
     for (const code of want) {
       const m = modules.find(x => x.code === code);
       const d = detail.get(code);
       out.push('', `## ${m.code} ${m.name}（${d.file ? `.cc-code/${d.file}` : '缺需求文件'}）`);
       if (!d.file) continue;
+      if (full) {
+        out.push('', '````markdown', d.text.trimEnd(), '````', '', `检测脚本：已有 ${d.scripts.have} / 缺 ${d.scripts.missing.length}${d.scripts.missing.length ? `（缺 ${d.scripts.missing.join('、')}）` : ''}`);
+        continue;
+      }
       for (const f of d.pm.features) {
         out.push('', `### ${f.id} ${f.title}`.trimEnd(), '', ...mdTable(['断言', '场景', '前置', '操作', '期望'], f.asserts.map(a => [a.id, a.scene, a.pre, a.act, a.expect])));
       }
@@ -1046,5 +1058,5 @@ switch (cmd) {
     process.exit(0);
   }
   default:
-    fail('用法: spec.mjs context [模块码...] [--diff] | check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
+    fail('用法: spec.mjs context [模块码...] [--diff] [--full] | check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
 }

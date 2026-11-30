@@ -22,11 +22,15 @@
 #                      每个脚本硬超时 CC_CHECK_TIMEOUT 秒（缺省 60），超时连同子进程一起杀掉，串行执行。
 #                      运行前复制 check-lib.mjs，并导出 CC_START_CMD（prd/_index.md「七、项目命令」的「启动」行）
 #   gate [--chain 链路] [模块码...]
-#                      检测闸门：一条命令串起 停旧应用 → 安装 → 登记 → 核对 → 空环境反证 → 构建 → 浏览器 → 启动 → 重跑 → 先红后绿。
+#                      检测闸门：一条命令串起 读配置 → 停旧应用 → 安装 → 登记 → 核对 → 空环境反证 → 零注释 → 构建 → 浏览器 → 启动 → 重跑 → 先红后绿。
+#                      配置取 profile.mjs env（环境变量 > .cc-code/profile.json > 默认值），每次现读；配置有误 → BAD 行 + GATE=profile-bad。
 #                      链路缺省取 .runtime/state.json，模块缺省取 spec.mjs regress。stderr 是进度，stdout 只有结果行：
-#                      SYNTAX / WEAK / MISSING / VACUOUS（应用不在时也通过的脚本）/ FAIL / FLAKY / RED / GREEN，
-#                      最后一行 GATE=pass n/n | fail 失败数/总数（前一行 CC_BASE_URL=，应用保持运行）| scripts | green n |
-#                      install-failed | build-failed（后附日志末 20 行）| port-busy 端口 | app-down（后附日志末 20 行）| lint-failed。
+#                      SYNTAX / WEAK / MISSING / VACUOUS（应用不在时也通过的脚本）/ COMMENT / FAIL / FLAKY / RED / GREEN，
+#                      fail / scripts / comments 时在结果行之前给 NEXT=fix k/n | diagnose k/n | stop n/n | rewrite k/n | exclude
+#                      install-failed / build-failed / app-down 也给 NEXT 并与 fail 共用修复轮数（轮数按 state.json 的 plan 累计，上限取 profile；stop 时应用已停、不再输出 CC_BASE_URL）；
+#                      零注释：feature / debug 只查 base.json 之后的新增行，修复机会 1 次，用完后记为 WARN COMMENT 继续。
+#                      最后一行 GATE=pass n/n | fail 失败数/总数（前一行 CC_BASE_URL=，应用保持运行）| scripts | comments n | green n |
+#                      install-failed | build-failed（后附日志末 20 行）| port-busy 端口 | app-down（后附日志末 20 行）| lint-failed | profile-bad。
 #                      项目命令取 prd/_index.md「七、项目命令」的安装 / 构建 / 启动 / 地址（- / 无 / 空 = 没有）。
 #                      每次写 .runtime/gate.json 并 state.mjs note 一行摘要；pass 退出 0，其余退出 1
 #   stop               停掉 gate 留下的应用（.runtime/app.pid 的进程组），没有就静默退出 0
@@ -403,9 +407,24 @@ covers_write_one() {
   COVERS_FP="$fp"
 }
 
+profile_env() {
+  local out
+  if [ -n "${CC_PROFILE_LOADED:-}" ]; then return 0; fi
+  out="$(CC_ROOT="$ROOT" node "$HERE/profile.mjs" env 2>/dev/null)" || return 0
+  eval "$out"
+  export CC_PROFILE_LOADED=1
+  return 0
+}
+
 G_APP=""
 G_KEEP=0
 G_DONE=0
+G_PLAN=""
+G_FIX=0
+G_SCRIPT=0
+G_COMMENT=0
+G_CSTAT="ok"
+G_NEXT=""
 G_W=""
 G_T0=0
 G_TOTAL=0
@@ -436,13 +455,16 @@ gate_write() {
   G_DONE=1
   note="$(node -e '
     const fs = require("fs");
-    const [w, result, total, passed, rg, secs, out, extra] = process.argv.slice(1);
+    const [w, result, total, passed, rg, secs, out, extra, plan, fix, script, comment, cstat] = process.argv.slice(1);
     const ids = n => { try { return fs.readFileSync(`${w}/${n}`, "utf8").split("\n").map(s => s.trim()).filter(Boolean) } catch { return [] } };
     const j = {
       result, total: Number(total), passed: Number(passed),
       failed: ids("failed"), flaky: ids("flaky"), syntax: ids("syntax"), weak: ids("weak"),
       missing: ids("missing"), vacuous: ids("vacuous"),
+      comments: ids("comments"), commentStatus: cstat,
       redgreen: { status: rg, red: ids("red"), green: ids("green") },
+      plan, fixRound: Number(fix), scriptRound: Number(script), commentTries: Number(comment),
+      lastFailed: result === "fail" ? ids("failed") : ids("lastfailed"),
       seconds: Number(secs),
     };
     fs.writeFileSync(out + ".tmp", JSON.stringify(j, null, 2) + "\n");
@@ -450,10 +472,12 @@ gate_write() {
     const rgText = rg === "skip" ? "跳过" : rg === "old-app-down" ? `旧版起不来（RED ${j.redgreen.red.length}）` : `RED ${j.redgreen.red.length} / GREEN ${j.redgreen.green.length}`;
     const head = `检测 ${j.passed}/${j.total}`;
     const lines = {
-      pass: `${head}｜先红后绿 ${rgText}｜反证 ${j.vacuous.length}`,
-      fail: `${head}（失败 ${j.failed.length}：${j.failed.slice(0, 5).join("、")}${j.failed.length > 5 ? "…" : ""}）｜应用保持运行`,
+      pass: `${head}｜先红后绿 ${rgText}｜反证 ${j.vacuous.length}${cstat === "warn" ? `｜注释警告 ${j.comments.length}` : ""}`,
+      fail: `${head}（失败 ${j.failed.length}：${j.failed.slice(0, 5).join("、")}${j.failed.length > 5 ? "…" : ""}）｜第 ${j.fixRound} 次失败`,
       green: `${head}｜先红后绿 ${rgText}（GREEN 可疑）`,
       scripts: `检测脚本不合格：语法 ${j.syntax.length} / 薄弱 ${j.weak.length} / 缺失 ${j.missing.length} / 反证 ${j.vacuous.length}`,
+      comments: `代码有注释 ${j.comments.length} 处`,
+      "profile-bad": "profile 配置有误，没跑检测",
       "install-failed": "安装依赖失败",
       "build-failed": "构建失败",
       "port-busy": `端口 ${extra} 已被占用，应用没启动`,
@@ -462,7 +486,8 @@ gate_write() {
       interrupted: "检测中断",
     };
     console.log(`检测闸门：${lines[result] || result}`);' \
-    "$G_W" "$1" "$G_TOTAL" "$G_PASSED" "$G_RG" "$(( $(date +%s) - G_T0 ))" "$CC/.runtime/gate.json" "$G_EXTRA" 2>/dev/null)" || note=""
+    "$G_W" "$1" "$G_TOTAL" "$G_PASSED" "$G_RG" "$(( $(date +%s) - G_T0 ))" "$CC/.runtime/gate.json" "$G_EXTRA" \
+    "$G_PLAN" "$G_FIX" "$G_SCRIPT" "$G_COMMENT" "$G_CSTAT" 2>/dev/null)" || note=""
   if [ -n "$note" ]; then node "$HERE/state.mjs" note "$note" > /dev/null 2>&1 || true; fi
   return 0
 }
@@ -484,8 +509,45 @@ gate_cleanup() {
   return 0
 }
 
+gate_next() {
+  local max
+  case "$1" in
+    fail)
+      G_FIX=$((G_FIX + 1))
+      max="${CC_FIX_ROUNDS:-3}"
+      if [ "$G_FIX" -gt "$max" ]; then
+        G_FIX="$max"
+        G_NEXT="stop $max/$max"
+      elif [ "$G_FIX" -gt 1 ] && [ -s "$G_W/lastfailed" ] && [ "$(LC_ALL=C sort -u "$G_W/failed" 2>/dev/null)" = "$(LC_ALL=C sort -u "$G_W/lastfailed")" ]; then
+        G_NEXT="diagnose $G_FIX/$max"
+      else
+        G_NEXT="fix $G_FIX/$max"
+      fi
+      ;;
+    scripts)
+      G_SCRIPT=$((G_SCRIPT + 1))
+      max="${CC_SCRIPT_ROUNDS:-2}"
+      if [ "$G_SCRIPT" -gt "$max" ]; then G_NEXT="exclude"; else G_NEXT="rewrite $G_SCRIPT/$max"; fi
+      ;;
+    env)
+      G_FIX=$((G_FIX + 1))
+      max="${CC_FIX_ROUNDS:-3}"
+      if [ "$G_FIX" -gt "$max" ]; then G_FIX="$max"; G_NEXT="stop $max/$max"; else G_NEXT="fix $G_FIX/$max"; fi
+      ;;
+    comments)
+      G_COMMENT=$((G_COMMENT + 1))
+      G_NEXT="fix $G_COMMENT/1"
+      ;;
+  esac
+  return 0
+}
+
 gate_end() {
   local result="$1" line="$2" log="${3:-}"
+  case "$result" in
+    scripts|comments) gate_next "$result"; printf 'NEXT=%s\n' "$G_NEXT" ;;
+    install-failed|build-failed|app-down) gate_next env; printf 'NEXT=%s\n' "$G_NEXT" ;;
+  esac
   printf '%s\n' "$line"
   if [ -n "$log" ] && [ -f "$log" ]; then tail -n 20 "$log"; fi
   gate_write "$result"
@@ -494,7 +556,7 @@ gate_end() {
 }
 
 gate_main() {
-  local chain="" mods="" x out rc install build addr start host port eport limit dead id fp script end
+  local chain="" mods="" x base out rc install build addr start host port eport limit dead id fp script end
   while [ $# -gt 0 ]; do
     case "$1" in
       --chain) chain="${2:-}"; shift; if [ $# -gt 0 ]; then shift; fi ;;
@@ -511,9 +573,27 @@ gate_main() {
   set -m
   export PLAYWRIGHT_SKIP_BROWSER_GC=1
 
-  if [ -z "$chain" ] && [ -f "$CC/.runtime/state.json" ]; then
-    chain="$(node -e 'try { const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(s.chain || "") } catch { console.log("") }' "$CC/.runtime/state.json")"
+  profile_env
+  if [ "${CC_PROFILE_ERRORS:-0}" != 0 ]; then
+    gate_end profile-bad "$( { CC_ROOT="$ROOT" node "$HERE/profile.mjs" show 2>/dev/null || true; } | { grep '^BAD ' || true; }; echo GATE=profile-bad)"
   fi
+
+  read -r x G_PLAN G_FIX G_SCRIPT G_COMMENT <<EOF
+$(node -e '
+  const fs = require("fs");
+  const [sf, gf, lf] = process.argv.slice(1);
+  let s = {}, g = {};
+  try { s = JSON.parse(fs.readFileSync(sf, "utf8")) } catch {}
+  try { g = JSON.parse(fs.readFileSync(gf, "utf8")) } catch {}
+  const plan = s.plan || "";
+  const same = (g.plan || "") === plan;
+  const n = k => same && Number.isInteger(g[k]) ? g[k] : 0;
+  fs.writeFileSync(lf, (same && Array.isArray(g.lastFailed) ? g.lastFailed : []).join("\n"));
+  console.log([s.chain || "-", plan || "-", n("fixRound"), n("scriptRound"), n("commentTries")].join(" "));' \
+  "$CC/.runtime/state.json" "$CC/.runtime/gate.json" "$G_W/lastfailed" 2>/dev/null || echo "- - 0 0 0")
+EOF
+  if [ "$G_PLAN" = "-" ]; then G_PLAN=""; fi
+  if [ -z "$chain" ] && [ "$x" != "-" ]; then chain="$x"; fi
   if [ -z "$(printf '%s' "$mods" | tr -d ' ')" ]; then
     rc=0
     out="$(node "$HERE/spec.mjs" regress 2>&1)" || rc=$?
@@ -572,6 +652,27 @@ gate_main() {
     gate_end scripts "GATE=scripts"
   fi
 
+  base=""
+  case "$chain" in
+    plan-feature|plan-debug)
+      base="$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).commit || "") } catch { console.log("") }' "$CC/.runtime/base.json" 2>/dev/null || true)"
+      ;;
+  esac
+  if [ -n "$base" ]; then gate_say "零注释检查（${base:0:7} 之后的新增行）"; else gate_say "零注释检查（全部源文件）"; fi
+  out="$(node "$HERE/comments.mjs" --root "$ROOT" ${base:+--base "$base"} 2>/dev/null)" || true
+  out="$(printf '%s\n' "$out" | { grep '^COMMENT ' || true; })"
+  if [ -n "$out" ]; then
+    printf '%s\n' "$out" | awk '{ print $2 }' > "$G_W/comments"
+    if [ "$G_COMMENT" -lt 1 ]; then
+      G_CSTAT="blocked"
+      printf '%s\n' "$out"
+      gate_end comments "GATE=comments $(gate_count comments)"
+    fi
+    G_CSTAT="warn"
+    gate_say "仍有 $(gate_count comments) 处注释，修复机会已用完，记为警告继续"
+    printf '%s\n' "$out" | sed 's/^/WARN /'
+  fi
+
   build="$(proj_cmd 构建)"
   if [ -n "$build" ]; then
     gate_say "构建：$build"
@@ -582,12 +683,12 @@ gate_main() {
     gate_say "没有构建命令，跳过构建"
   fi
 
-  eval "$(bash "$HERE/check-scope.sh" browser)"
+  if [ -z "${CC_BROWSER_CHANNEL+x}" ]; then eval "$(bash "$HERE/check-scope.sh" browser)"; fi
   if [ -z "${CC_BROWSER_CHANNEL:-}" ]; then
-    gate_say "没有系统 Chrome，用项目里的 playwright 安装 chromium"
+    gate_say "浏览器：playwright 自带 chromium（没有可用的系统浏览器或 profile 指定 bundled）"
     bash "$HERE/check-scope.sh" install-browser >&2 || gate_say "浏览器没装上，用到浏览器的脚本会失败"
   else
-    gate_say "浏览器：系统 Chrome"
+    gate_say "浏览器：系统 ${CC_BROWSER_CHANNEL}"
   fi
 
   addr="$(proj_cmd 地址)"
@@ -632,8 +733,12 @@ gate_main() {
   gate_ids "$out" FLAKY flaky
   G_PASSED=$(( G_TOTAL - $(gate_count failed) ))
   if [ "$rc" -ne 0 ]; then
-    if [ -n "$G_APP" ]; then G_KEEP=1; fi
-    printf 'CC_BASE_URL=%s\n' "$addr"
+    gate_next fail
+    printf 'NEXT=%s\n' "$G_NEXT"
+    if [ "${G_NEXT%% *}" != stop ]; then
+      if [ -n "$G_APP" ]; then G_KEEP=1; fi
+      printf 'CC_BASE_URL=%s\n' "$addr"
+    fi
     gate_end fail "GATE=fail $(gate_count failed)/$G_TOTAL"
   fi
 
@@ -857,6 +962,7 @@ case "$SUB" in
     ;;
 
   rerun)
+    profile_env
     export PLAYWRIGHT_SKIP_BROWSER_GC=1
     ensure_check_lib
     CC_START_CMD="$(start_cmd)"
@@ -893,6 +999,7 @@ case "$SUB" in
     ;;
 
   redgreen)
+    profile_env
     export PLAYWRIGHT_SKIP_BROWSER_GC=1
     BJ="$CC/.runtime/base.json"
     if [ ! -f "$BJ" ]; then echo "REDGREEN=skip"; exit 0; fi

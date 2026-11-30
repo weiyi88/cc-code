@@ -175,7 +175,31 @@ test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运�
   assert.deepEqual(asks, [], 'checker 仍有要求 covers-write 或 node --check 的行');
 });
 
-test('插件版本为 2.2.0', () => {
+test('插件版本为 2.3.0', () => {
   const p = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.equal(p.version, '2.2.0');
+  assert.equal(p.version, '2.3.0');
+});
+
+test('profile 管的数值不写死：skill / 参考文档 / 工作流 / 角色卡 / 状态提示里没有固定轮数、次数、等待秒数', () => {
+  const files = [
+    ...SKILLS.map(s => path.join('skills', s, 'SKILL.md')),
+    ...fs.readdirSync(path.join(PLUGIN, 'references')).map(f => path.join('references', f)),
+    ...fs.readdirSync(path.join(PLUGIN, 'agents')).map(f => path.join('agents', f)),
+    'scripts/state.mjs',
+    'hooks/chain.mjs',
+  ];
+  const bad = [/最多\s*\d+\s*轮/, /≤\s*\d+\s*轮/, /重写[^。\n|]{0,12}≤\s*\d+\s*次/, /WAIT（\d/, /等待最多\s*\d+\s*秒/, /min\(16,\s*CPU[^)]*\)）?(?!.*auto)/];
+  const hits = [];
+  for (const f of files) {
+    const lines = fs.readFileSync(path.join(PLUGIN, f), 'utf8').split('\n');
+    lines.forEach((l, i) => { for (const re of bad) if (re.test(l) && !/auto\s*=/.test(l)) hits.push(`${f}:${i + 1} ${l.trim().slice(0, 60)}`); });
+  }
+  assert.deepEqual(hits, []);
+});
+
+test('用到 profile 的 skill 在加载时注入生效配置（注入命令独占一行、指向 profile.mjs inject）', () => {
+  const want = { 'check-fix': 'check-fix', 'plan-mvp': 'plan', 'plan-feature': 'plan' };
+  for (const [s, name] of Object.entries(want)) {
+    assert.match(front(s).body, new RegExp(`^!\`node \\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/profile\\.mjs inject ${name}\`$`, 'm'), s);
+  }
 });

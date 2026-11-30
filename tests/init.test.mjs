@@ -21,6 +21,18 @@ test('新项目：目录、入口、宪法、.gitignore、权限白名单、版�
   const pv = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8')).version;
   assert.equal(fs.readFileSync(path.join(d, '.cc-code/.cc-code_version'), 'utf8').trim(), pv);
   assert.ok(fs.existsSync(path.join(d, '.cc-code/status.md')));
+  assert.match(r.out, /^PROFILE_INIT=created$/m);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, '.cc-code/profile.json'), 'utf8')), {});
+});
+
+test('profile.json 已存在时 init 不覆盖', () => {
+  const d = tempProject({ init: false });
+  fs.mkdirSync(path.join(d, '.cc-code'));
+  fs.writeFileSync(path.join(d, '.cc-code/profile.json'), '{"workflow":{"fixRounds":5}}\n');
+  const r = bash('init.sh', [d], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^PROFILE_INIT=exists$/m);
+  assert.equal(fs.readFileSync(path.join(d, '.cc-code/profile.json'), 'utf8'), '{"workflow":{"fixRounds":5}}\n');
 });
 
 test('已有 CLAUDE.md 与 settings.json：只追加引入行、只合并权限，不动原内容；重复运行幂等', () => {

@@ -32,7 +32,7 @@ omitClaudeMd: true
    | 打开页面 | `page(路径)` → 已打开的 Playwright 页面，元素一律 `getByTestId` 定位 |
    | 需要空数据、首次使用等隔离状态（断言前置写了「全新实例」） | `freshApp()` → `{ base }`，另起一个全新实例，用完由 `run` 清理 |
    | 判定 | `expect(条件, 期望, 实际)`，不满足抛出「期望 X，实际 Y」 |
-   | 等待 | 显式传 `WAIT`（10 秒），⛔ 无限等待 |
+   | 等待 | 显式传 `WAIT`（上限由 profile 的 check.waitMs 决定，任务单会写明），⛔ 无限等待 |
 
    ```js
    import { api, page, expect, run } from '../check-lib.mjs'

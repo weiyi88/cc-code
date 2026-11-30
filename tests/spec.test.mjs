@@ -170,13 +170,15 @@ test('build-args：字段、契约、每 4 条一份的切分、状态与设计�
   const r = node('spec.mjs', ['build-args', '--answers', 'ans.txt'], d);
   assert.equal(r.code, 0, r.out);
   const a = JSON.parse(r.out);
-  assert.deepEqual(Object.keys(a), ['projectRoot', 'pluginRoot', 'chain', 'planArchive', 'designFile', 'concurrency', 'modules', 'scriptWork', 'answers', 'devAgentType', 'checkerAgentType']);
+  assert.deepEqual(Object.keys(a), ['projectRoot', 'pluginRoot', 'chain', 'planArchive', 'designFile', 'concurrency', 'waitMs', 'assertsPerTask', 'modules', 'scriptWork', 'answers', 'devAgentType', 'checkerAgentType']);
   assert.equal(a.projectRoot, fs.realpathSync(d));
   assert.ok(fs.existsSync(path.join(a.pluginRoot, 'scripts', 'spec.mjs')));
   assert.equal(a.chain, 'plan-feature');
   assert.equal(a.planArchive, '.cc-code/plans/x.md');
   assert.equal(a.designFile, path.join(a.projectRoot, '.cc-code', 'design.md'));
   assert.equal(a.concurrency, Math.min(16, Math.max(1, os.cpus().length - 2)));
+  assert.equal(a.waitMs, 10000);
+  assert.equal(a.assertsPerTask, 4);
   assert.equal(a.answers, '答案一\n');
   assert.equal(a.devAgentType, 'cc-code:dev');
   assert.equal(a.checkerAgentType, 'cc-code:checker');
@@ -194,6 +196,19 @@ test('build-args：字段、契约、每 4 条一份的切分、状态与设计�
   assert.deepEqual(lg[2].asserts, [{ id: 'A-LG-9', kind: 'NEW', scene: '正常', pre: '前置9', op: '操作9', expect: '期望9' }]);
   assert.equal(lg[0].file, '.cc-code/prd/LG-登录.md');
   assert.deepEqual(a.scriptWork.map(w => w.code), ['COM', 'LG', 'LG', 'LG', 'OR']);
+});
+
+test('build-args：并发数与等待上限来自 .cc-code/profile.json，非法值回退默认', () => {
+  const d = tempProject();
+  seedPrd(d);
+  write(d, '.cc-code/profile.json', JSON.stringify({ workflow: { concurrency: 3 }, check: { waitMs: 25000 } }));
+  const a = JSON.parse(node('spec.mjs', ['build-args'], d).out);
+  assert.equal(a.concurrency, 3);
+  assert.equal(a.waitMs, 25000);
+  write(d, '.cc-code/profile.json', JSON.stringify({ workflow: { concurrency: 99 } }));
+  const b = JSON.parse(node('spec.mjs', ['build-args'], d).out);
+  assert.equal(b.concurrency, Math.min(16, Math.max(1, os.cpus().length - 2)));
+  assert.equal(b.waitMs, 10000);
 });
 
 test('build-args：STALE / REUSE 识别、--scripts-only、--codes、体检不过退出码 1', () => {

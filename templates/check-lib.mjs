@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 
 export const BASE = process.env.CC_BASE_URL || 'http://localhost:3000';
-export const WAIT = 10000;
+export const WAIT = /^\d+$/.test(process.env.CC_WAIT_MS || '') && Number(process.env.CC_WAIT_MS) > 0 ? Number(process.env.CC_WAIT_MS) : 10000;
 
 class CheckError extends Error {}
 

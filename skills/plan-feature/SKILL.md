@@ -10,6 +10,9 @@ disable-model-invocation: true
 > 共用规则唯一出处：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`（先读它）。本文件只写 plan-feature 独有的步骤。
 > 运行本命令即同意：批准后 agent-feature（或 agent-uiux）与 check-fix 会自动运行，并使用 Workflow 与多个子 agent 并发开发与检测。
 
+> 生效配置（加载时读取 profile，改了下次运行就生效）：
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/profile.mjs inject plan`
+
 ## 步骤
 
 ```
@@ -22,7 +25,7 @@ disable-model-invocation: true
           最近一次提交的改动文件与归属模块；末尾一行是确认包模板路径，以它为准
         从开发者原话判断不出模块码 → 先跑不带模块码的 context --diff 看概览，再带模块码跑一次
         再读写作要用的：chain.md、references/assertions.md；有前端再读 frontend.md 与 .cc-code/design.md
-        ⛔ 逐个读需求文件（只有要整份改写、context 输出不全的那个模块文件才读）；⛔ 读插件源码（hooks/、scripts/）
+        ⛔ 逐个读需求文件（要整份改写某个模块时，context 加 --full 直接拿原文）；⛔ 读插件源码（hooks/、scripts/）
  ⑤ 读代码（并发）：有 codegraph 用它查相关符号与影响面；
        涉及目录多 → 一条消息同时派 2~4 个 Explore 子 agent 分目录读，只要结论
  ⑥ 找冲突（见下表），有冲突用业务语言问开发者，一次问全

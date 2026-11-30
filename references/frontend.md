@@ -19,13 +19,11 @@
 
 ## 二、默认技术栈与组件库
 
+网页、中后台、文档、接口服务的默认栈以项目 profile 为准（`.cc-code/profile.json` 的 stack.*，plan-* 加载时已注入「技术栈默认」一行）；下表只列 profile 不管的场景。中后台用 shadcn-admin 基座时见第三节。
+
 | 场景 | 默认 |
 | --- | --- |
-| 网页（营销 / SaaS / 文档） | React + Next.js + shadcn 组件 + Tailwind |
-| 中后台 | shadcn-admin 基座（Vite + React + TanStack Router），见第三节 |
-| 文档 | Next.js 文档框架（如 Fumadocs） |
 | 含小程序 | 选能同时覆盖小程序与其余端的组件库家族（TDesign / NutUI / Vant 等），写进「待确认」 |
-| 接口服务 | 跟随前端栈（Next.js 路由处理器）或开发者指定 |
 | 检测依赖 | 有前端：Playwright（chromium）；纯接口：Node 自带 fetch |
 
 硬规则：

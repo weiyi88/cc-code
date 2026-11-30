@@ -10,6 +10,9 @@ disable-model-invocation: true
 > 共用规则唯一出处：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`（先读它）。本文件只写 plan-mvp 独有的步骤。
 > 运行本命令即同意：批准后 agent-mvp 与 check-fix 会自动运行，并使用 Workflow 与多个子 agent 并发开发与检测。
 
+> 生效配置（加载时读取 profile，改了下次运行就生效）：
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/profile.mjs inject plan`
+
 ## 步骤
 
 ```

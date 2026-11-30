@@ -76,6 +76,13 @@ test('check-lib 零注释，导出约定的 7 个名字', async () => {
   assert.equal(m.WAIT, 10000);
 });
 
+test('WAIT 取 CC_WAIT_MS（合法正整数才用），否则 10000', () => {
+  const lib = path.join(PLUGIN, 'templates/check-lib.mjs');
+  const wait = env => spawnSync('node', ['--input-type=module', '-e', `const m = await import(${JSON.stringify(lib)}); console.log(m.WAIT);`], { encoding: 'utf8', env: { ...process.env, ...env } }).stdout.trim();
+  assert.equal(wait({ CC_WAIT_MS: '25000' }), '25000');
+  for (const v of ['', 'abc', '0', '-5', '1.5', '10s']) assert.equal(wait({ CC_WAIT_MS: v }), '10000', v);
+});
+
 test('api + expect + run：通过打印「通过」退出 0；JSON 请求与响应自动处理', async () => {
   const d = project();
   const s = await startServer(d);
