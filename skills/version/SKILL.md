@@ -1,61 +1,30 @@
 ---
 name: version
 description: 核对插件、项目、线上三处版本，告诉你该不该更新（只读，不改任何文件）
-allowed-tools: Read, Bash
+allowed-tools: Read, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/version.sh)
 disable-model-invocation: true
 ---
 
 # /cc-code:version — 版本核对（只读，只升不降）
 
-> **定位**：多人协作时，每个人装的插件版本可能不一样。本命令只读三处版本、对比、给建议，**⛔ 不改任何文件、⛔ 不代跑 `init`、⛔ 不代更新插件**。
-> **只升不降**：项目里的版本戳比你本机的插件新，说明你的插件落后了，`init` 会拒绝执行（不会把项目回退成旧版）。
-
-| 用法 | 场景 |
-| --- | --- |
-| `/cc-code:version` | 拉取项目后、跑 `init` 之前，或怀疑装的插件不是最新时 |
-
-## 运行逻辑
+运行：
 
 ```
- ① 读三处版本（全部只读）
-      本机插件   bash "$CLAUDE_PLUGIN_ROOT/scripts/team-check.sh" version
-                 → PLUGIN=（本机已装插件）  PROJECT=（项目版本戳）  VERSION_CMP=newer|same|older|none
-      线上最新   git ls-remote --tags https://github.com/weiyi88/cc-code.git
-                 取形如 vX.Y.Z 的标签，按数字逐段比大小，最大者即线上最新
-                 （⛔ 不用 raw.githubusercontent.com：部分网络下不通；联网失败 → 只报「线上版本读取失败」，
-                   其余两处照常比较）
-   ▼
- ② 按下表给建议（每种情形只给一条）
-   ▼
- ③ 对主人只出一张三行表 + 一条建议，业务语言，不贴命令输出
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/version.sh
 ```
 
-## 建议表
+输出 `PLUGIN=`（本机插件）、`PROJECT=`（项目版本戳）、`VERSION_CMP=`（插件相对项目：newer / same / older / none）、`LATEST=`（线上最新标签，读不到时为「读取失败」）。
+
+## 建议（每种情形只给一条）
 
 | 情形 | 建议 |
-| :--- | :--- |
-| 插件 = 线上最新，且项目版本戳 = 插件（或项目没有 `.cc-code/`） | 无需动作 |
-| 插件 < 线上最新 | 建议更新插件：`/plugin update cc-code`。更新后再核对一次 |
-| 项目版本戳 > 插件（`VERSION_CMP=older`） | **先更新插件，⛔ 不要跑 `/cc-code:init`**（跑了也会被拒绝）。更新后再核对 |
-| 插件 > 项目版本戳（`VERSION_CMP=newer`） | 项目还是旧版形态。**团队项目由名单里的维护者**跑 `/cc-code:init` 升级并提交，其他人拉取后即对齐；没有 `team.md`（单人项目）则自己跑 |
+| --- | --- |
+| 插件 = 线上最新，且项目 = 插件或项目没有 `.cc-code/` | 无需动作 |
+| 插件 < 线上最新 | 更新插件：`/plugin update cc-code`，再核对一次 |
+| `VERSION_CMP=older`（项目比插件新） | 先更新插件，⛔ 运行 `/cc-code:init`（会被拒绝） |
+| `VERSION_CMP=newer`（插件比项目新） | 运行一次 `/cc-code:init` 升级项目入口与版本戳 |
 | 线上读取失败 | 只比较插件与项目，并说明「线上版本没读到，无法判断插件是否最新」 |
 
-## 输出样式
+## 输出
 
-```
-| 位置     | 版本    |
-| 本机插件 | 1.19.0  |
-| 项目     | 1.18.0  |
-| 线上最新 | 1.19.0  |
-
-结论：项目比插件旧，需要升级。团队项目请名单里的维护者跑 /cc-code:init 并提交。
-```
-
-## 铁律
-
-| 铁律 | 说明 |
-| :--- | :--- |
-| 只读 | ⛔ 不写任何文件，⛔ 不 `git` 提交 / 拉取 / 切分支（`ls-remote` 只是读远端标签，不改本地） |
-| 不代办 | ⛔ 不代跑 `init`，⛔ 不代更新插件；只告诉主人该做什么 |
-| 比较按数字 | 版本按 `x.y.z` 逐段按数字比，⛔ 不按字符串比（否则 `1.9.0` 会被当成大于 `1.18.0`） |
-| 失败要响 | 任何一处读不到，必须说出来，⛔ 静默当作「已是最新」 |
+一张三行表（本机插件 / 项目 / 线上最新）+ 一条建议。版本按 `x.y.z` 逐段按数字比较。⛔ 写任何文件、⛔ 代跑 init 或更新插件。

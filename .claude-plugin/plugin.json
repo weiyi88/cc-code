@@ -1,7 +1,7 @@
 {
   "name": "cc-code",
-  "version": "1.27.8",
-  "description": "给 AI 立规矩的开发工作流：固定资料脚本提取、渐进披露；pm/uiux/architect 持久预热、pm 后双轨、单队列逐题；规划产出断言，dev 一次完整实现；任务调度由脚本算，模块依赖驱动并发；交付前 check-fix 一次跑完，出错走 plan-debug（访谈→逻辑点→半径→结论，报案即事实不复核，修完才取证）；pr 可后台、deploy 认主干重跑；多人协作按卡隔离。双端支持 Claude Code / Codex。",
+  "version": "2.0.0",
+  "description": "开发工作流：只运行 plan-mvp / plan-feature / plan-debug 三条链路。规划模式里一个脑子把需求切成模块、功能点、断言与原型，开发者确认一次；之后自动按模块依赖并发开发、检测员同时按断言写检测脚本、构建检测修复（最多 3 轮），在 pr 前停下交报告。链路由状态脚本与钩子推进，不靠模型记忆。",
   "author": {
     "name": "rongye.liu"
   },
@@ -10,12 +10,10 @@
   "repository": "https://github.com/weiyi88/cc-code",
   "keywords": [
     "workflow",
-    "context-minimization",
+    "plan-mode",
+    "assertions",
     "state-machine",
-    "role-serialization",
-    "cold-hot-separation",
-    "frontend-design",
-    "design-system",
-    "visual-testing"
+    "workflow-concurrency",
+    "hooks"
   ]
 }

@@ -24,7 +24,7 @@ CI 用 `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD` 环境变量。⛔ 不�
 
 ## 数据库迁移
 
-按 project.md 声明的迁移工具走，⛔ 禁止 `pg_dump` 导表结构直接灌生产（没有迁移历史，下次就对不上）。
+按 .cc-code/deploy.md 声明的迁移工具走，⛔ 禁止 `pg_dump` 导表结构直接灌生产（没有迁移历史，下次就对不上）。
 
 | 迁移工具 | 预览 | 执行 |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ CI 用 `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD` 环境变量。⛔ 不�
 | Site URL + Redirect URLs | 控制台 Authentication → URL Configuration，加正式域名 |
 | 第三方登录（GitHub / Google 等） | 第三方应用里的回调地址填 `https://<项目ref>.supabase.co/auth/v1/callback` |
 
-这些都登记在 project.md 第8.4节，预检逐条确认。
+这些都登记在 .cc-code/deploy.md「回调」一节，预检逐条确认。
 
 ## 上线前安全检查
 

@@ -59,7 +59,7 @@ scp .env.production <主机>:<部署目录>/.env && ssh <主机> 'chmod 600 <部
 ssh <主机> 'cd <部署目录> && docker compose ps && docker compose logs --since 10m <服务>'
 ```
 
-应用按 project.md 第七章 输出 JSON 到 stdout，可按 `level` / `requestId` 过滤。
+应用按 .cc-code/deploy.md「日志」一节输出 JSON 到 stdout，可按 `level` / `requestId` 过滤。
 
 ## 常见坑
 

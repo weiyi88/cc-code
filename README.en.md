@@ -1,45 +1,47 @@
 # cc-code
 
-> A minimalist development workflow system — it puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
+> [简体中文](./README.md) ｜ English
 
-**Full documentation is maintained in Chinese: [README.md](./README.md).** This file is a short English summary; when the two disagree, the Chinese README is authoritative.
+A development workflow plugin for Claude Code. **You only run three commands**: `plan-mvp`, `plan-feature`, `plan-debug`. Planning happens in plan mode with a single context that splits the request into modules, features and testable assertions; you approve once. Development, checking and fixing then run automatically and stop before the pull request with a final report.
 
-## Architecture at a glance
-
-- **Role = agent.** The controller orchestrates and relays only; it plays no role and reads no code. Six agents each own one layer: `pm` (business requirements), `uiux` (interaction layout + visual spec), `architect` (tech contracts), `dev` (code), `checker` (script-proven verification), `curator` (lessons, silent background).
-- **State lives in files.** Memory, status and rules live under `.cc-code/`; every session re-reads them instead of relying on model memory.
-- **Planning has no approval gate.** Requirements, layout and tech are written while they are being asked; unanswered questions continue on a default and are marked "to confirm", and answers are applied in place.
-- **Execution never asks mid-run.** Spec gaps are parked and reported once at the end, with the exact command to resume.
-- **One visual gate.** The first style pass locks itself when the static self-check passes; restyling waits for you to say "locked".
-
-## Lifecycle
+## Flow
 
 ```
-plan-mvp → plan-uiux (frontend) → agent-mvp → check-fix → pr → deploy
-plan-feature → agent-feature → check-fix
-plan-uiux (restyle) → agent-uiux → check-fix
-plan-debug → check-fix (automatic)
+ init (once per project)
+   │
+ plan-mvp / plan-feature / plan-debug     plan mode, read-only; write the confirmation package
+   │  hook: script validates the package, rejects it if incomplete
+   ▼
+ you approve: logic diagram / ASCII prototypes / change table   ("Yes, and use auto mode")
+   │  hook: script writes the specs into .cc-code/, stage → executing
+   ▼
+ agent-* (automatic)   Workflow: devs build modules in dependency order (≤3 at once)
+   │                   checkers write check scripts from assertions at the same time (≤6)
+   ▼
+ check-fix (automatic) build → start → run scripts → triage (code / script / spec) → fix, ≤3 rounds
+   ▼
+ final report, stops before /cc-code:pr
 ```
 
-`check-fix` is the delivery gate: it scopes this round's changes, writes and runs real scripts (real API requests, real browser clicks), fixes failures in place for up to three rounds, and only a machine verdict of "conforms" allows `pr` / `deploy`.
+## What gets stored
+
+Only what the code cannot tell: requirements with assertions, page prototypes with test ids, endpoint list, key decisions, project commands, design tokens, approved plans and the check scripts. Implementation details stay in the code.
+
+## Why it holds together
+
+| Goal | Mechanism |
+| --- | --- |
+| Fast | One planning context, no role relay; dependency-driven parallel builds; check scripts written alongside the code; reruns need no LLM |
+| Stable | Chain stage changes only through a state script; hooks inject the stage at session start, on every prompt and after compaction, and block stopping mid-chain |
+| Correct | Module → feature → assertion split enforced by script; independent checker writes scripts before seeing the code and never relaxes an assertion |
 
 ## Install
 
-```bash
+```
 /plugin marketplace add http://git.domob-inc.cn/ai-builder-project/cc-code.git
 /plugin install cc-code
-```
-
-## Quick start
-
-In any project root:
-
-```
 /cc-code:init
+/cc-code:plan-mvp <your idea>
 ```
 
-New projects scaffold the workspace and start from `pm`; existing projects get deterministic takeover forensics that writes all code-verifiable facts into `.cc-code/active/` and generates a static documentation site.
-
-## License
-
-MIT
+The previous multi-role architecture is kept at tag `v1.27.8-final`. License: MIT.

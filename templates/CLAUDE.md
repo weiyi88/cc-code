@@ -1,56 +1,40 @@
-# 🧭 CLAUDE.md — cc-code 工作流入口
+# CLAUDE.md — cc-code 项目入口
 
-> 本项目由 **cc-code 极简开发工作流系统**管控。本文件是入口引导，**不存业务状态**；状态机在 `.cc-code/active/`。
-> 本文件与 `active/Agent.md` 同为插件规范文件，唯一写者 = init 脚本（升级先快照、再机械覆盖）。⛔ 主控 / 任何 agent 不手改，项目差异写进 `active/global/project.md`。
-> ⚠️ 每次会话先执行下方「会话开启协议」，再回答任何问题。
-
-## 🚪 会话开启协议（每次必执行，顺序不可变）
-
-1. **先读导航** — `.cc-code/docs/INDEX.md` 存在时只读它；不存在时读 `.cc-code/active/Agent.md` 的主控职责、文件分层与当前角色卡，不默认通读。
-2. Read `.cc-code/active/global/status.md` → 取当前坐标。
-3. 按 `Agent.md` 第三章 对应 agent 的权限读写，禁止越权；主控不扮演任何 agent、不代写任何角色文件。
-4. **场域档案** — 快照由脚本自动维护：`tasks-plan.sh` 等读取前会按内容比对自动合并，⛔ 不需要人手动跑；各 agent 只读 `.cc-code/.runtime/profile.effective.md` 里自己那一节。
+> 本项目由 cc-code 管理。本文件由 `/cc-code:init` 生成，⛔ 不手改；项目的需求与命令写在 `.cc-code/prd/`。
 
 <!-- CONSTITUTION:BEGIN -->
-<!-- 本段由 scripts/inject-constitution.mjs 从插件根 CLAUDE.md 机械注入，⛔ 不手改 -->
 <!-- CONSTITUTION:END -->
 
-## ⚖️ 五大铁律（贯穿全会话）
+## 会话开始
 
-1. **上下文最小化** — 只读当前任务所需最小文件集。
-2. **调度异步化** — 启动即并行创建 pm / uiux / architect；派哪个 agent 就是哪个角色，⛔ 禁止主控代笔。
-3. **记忆外部化** — 进度 / 踩坑 / 归档全落 `.cc-code/` 静态文件，⛔ 禁止凭记忆作答。
-4. **active 三判据** — 最新 + 最完整 + 最纯净；细则见 `Agent.md` 第四章第 5 条。
-5. **就地更新 + 搬运归档** — 只动有变化的行；过期内容整段搬 `backup/retired/`，⛔ 不删内容。细则见 `Agent.md` 第四章第 5 条。
+1. 进行中的链路由 cc-code 钩子自动注入（阶段与下一步），照着做，⛔ 不凭记忆推进。
+2. 需要了解进度时读 `.cc-code/status.md`（状态脚本生成）。
+3. 需要了解需求时先读 `.cc-code/prd/_index.md`，再只读当前模块的 `.cc-code/prd/<模块码>-<名称>.md`。
 
-> 🗣️ **对用户说话**：说人话，逻辑用图、数据用表，不出现编号与内部术语，不贴代码。细则见 `Agent.md` 第四章第 6 条。
-
-## 🔁 agent 流水线
+## 三条链路（开发者只运行这三个命令）
 
 ```
-规划:  并行创建 pm / uiux / architect → pm 先出模块清单 → uiux ∥ architect 按模块追
-执行:  dev 一次完整实现（无验收环节）
-结算:  curator 后台静默整理经验
-出口:  check-fix（人手动）──► pr ──► deploy
-错误:  plan-debug（人触发）──► check-fix（自动调起）
-风格:  plan-uiux 定风格 ──► agent-uiux 落地（不派 uiux）
+ plan-mvp      新项目
+ plan-feature  加功能 / 改功能 / 改风格
+ plan-debug    修错误
+
+ 规划（规划模式，只读）→ 开发者确认 → 自动开发 → 自动检测与修复 → 在 pr 前停下交报告
 ```
 
-## 🗂️ 文件索引（按层查，按需读）
+## 文件
 
-| 层 | 文件 | 用途 |
-| :-- | :--- | :--- |
-| **L0** | `active/Agent.md` · `active/global/status.md` | 最高宪法 + 权限卡片 · 当前坐标 / 卡点 / 下一步 |
-| **—** | `active/INDEX.md` | 规格索引（脚本生成，⛔ 手改） |
-| **L1** | `active/global/prd.md` · `active/modules/<模块码>-<中文名>/prd.md` | 需求摘要 / 模块清单 / 全局规则 / 不做清单 · 模块规则 + 模块断言 |
-| **L2** | `active/pages/<页码>-<页面名>/ux.md` · `active/global/design.md` | 每页交互与布局 · 风格与长相（视觉数值唯一处） |
-| **L3** | `active/global/project.md` · `active/modules/<模块码>-<中文名>/`（`contract.md` · `api.md` · `data.md`） · `active/global/tasks.md` | 技术宪法 · 契约卡 · 模块接口 · 模块数据 · 本机任务清单 |
-| **L4** | `active/global/gates.md` · `active/global/bugs.md` | 本次检测明细 · 错误工单 |
+| 文件 | 内容 | 谁写 |
+| :--- | :--- | :--- |
+| `.cc-code/prd/_index.md` | 需求摘要、端与形态、模块表、全局规则、不做什么、关键决策、项目命令 | 只经确认包写入 |
+| `.cc-code/prd/<模块码>-<名称>.md` | 功能点、断言、页面原型、接口清单、规则与边界 | 只经确认包写入 |
+| `.cc-code/design.md` | 视觉数值（有前端才有） | 只经确认包写入 |
+| `.cc-code/status.md` | 链路进度 | 状态脚本 |
+| `.cc-code/test/check/<模块码>/` | 检测脚本与 `covers.list` | 检测员；`covers.list` 只经脚本登记 |
+| `.cc-code/plans/` | 已批准的确认包存档 | 脚本 |
 
-> 每个文件归谁写、谁能读 → `active/Agent.md` 第二章 / 第三章（单一出处）。
+## 规则
 
-## 🧭 唯一真相源
-
-规则 → `global/prd.md` + `modules/<模块码>/prd.md` · 风格 → `global/design.md` · 进度 → `global/status.md` · 契约 → `modules/<模块码>/contract.md` / `data.md` / `api.md` · 实测 → `global/gates.md` · 宪法 → 本文件 + `Agent.md`。禁止凭记忆作答。
-
-> **命令怎么选**：需求模糊 → `plan-feature`；出错 → `plan-debug`；定风格 → `plan-uiux` → `agent-uiux`；交付前 → `check-fix`；交付审查 → `pr`；上线 → `deploy`。完整用法见 `.cc-code/README.md`。
+- 需求文件、视觉数值只在开发者批准确认包后由脚本写入；⛔ 在链路之外直接改。模块表的状态列只由脚本改。
+- 接口、数据表、目录结构以代码为准，⛔ 另写文档描述代码。
+- 生成的主题文件⛔ 手改；改视觉走 plan-feature。
+- 对开发者说人话：逻辑用 ASCII 图，数据用表格，不贴代码。
