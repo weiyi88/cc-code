@@ -9,31 +9,37 @@
  init（新项目一次）
    │
  plan-*  ── 规划模式，只读，一个脑子完成访谈与切分
+   │        资料一次拿全：spec.mjs context（⛔ 逐个读需求文件、⛔ 读插件源码）
    │        写确认包（计划文件）→ 提交
    │        钩子：脚本检查确认包，不完整就打回
    ▼
  开发者批准（选「批准，并切换到自动模式」）
-   │        钩子：脚本把需求明细写入 .cc-code/，记下批准前的版本与本次新增 / 改动的断言，
+   │        没有规划模式时：对话里交要点 → 开发者明确批准 → state.mjs submit <文件>
+   │        钩子 / submit：脚本把需求明细写入 .cc-code/，记下批准前的版本与本次新增 / 改动的断言，
    │              阶段 → 执行中（plan-debug → 检测中）
    ▼
  agent-*  ── 工作流并发：模块按契约全部同时开发，检测员同时按断言写检测脚本（只写不跑）
    │        阶段 → 检测中
    ▼
- check-fix ── 安装 → 登记脚本 → 核对脚本 → 构建启动 → 重跑检测 → 修复（最多 3 轮）
-   │          → 先红后绿（仅 plan-feature / plan-debug：新断言在旧版本上必须失败）
+ check-fix ── 补脚本（plan-debug 同时按修复方案修）
+   │          → gate：一条命令完成 安装 → 登记 → 核对脚本 → 空环境反证 → 构建启动
+   │                  → 重跑检测 → 先红后绿（仅 plan-feature / plan-debug）→ 停应用
+   │          → 没过：重写脚本（≤2 次）或修复（≤3 轮），再跑 gate
    │        阶段 → 待 pr 或 待处理
    ▼
  最终报告，在 pr 前停下
 ```
+
+**主会话轮数是 token 的主要来源**（实测主会话占 99%，每轮约 17 万上下文）：能合并的命令合并（`&&` 串在一次 Bash 里，或用 gate / context / submit 这类一条做完的命令），⛔ 把一条命令能做完的事拆成多轮逐条运行。
 
 ## 二、阶段与谁推进
 
 | 阶段 | 进入方式 | 允许运行 | 离开方式 |
 | --- | --- | --- | --- |
 | 空闲 / 待 pr / 待处理 | — | plan-* | plan-* 第一步 `node $P/scripts/state.mjs start <链路>` |
-| 规划中 | plan-* | 只读探查、写计划文件、提问 | 开发者批准，钩子自动推进 |
+| 规划中 | plan-* | 只读探查、写计划文件、提问 | 开发者批准，钩子自动推进；没有规划模式时开发者明确批准后 `state.mjs submit <文件>` |
 | 执行中 | 钩子 | agent-*（入口 `state.mjs require executing --exec <名称>`） | agent-* 结束时 `state.mjs advance checking` |
-| 检测中 | agent-* 或钩子（plan-debug） | check-fix（入口 `state.mjs require checking`） | check-fix 结束时 `state.mjs advance done` 或 `advance blocked --note <原因>` |
+| 检测中 | agent-* 或钩子 / submit（plan-debug） | check-fix（入口 `state.mjs require checking`） | check-fix 结束时 `state.mjs advance done` 或 `advance blocked --note <原因>` |
 
 - 阶段只经 `state.mjs` 改，⛔ 手改 `.runtime/state.json` 或 `status.md`。
 - 执行中 / 检测中时，钩子会拦住中途停下；有后台工作流在跑时放行，等完成通知后继续。
@@ -47,7 +53,7 @@
 | --- | --- |
 | `.cc-code/prd/_index.md`、`.cc-code/prd/<码>-<名>.md`、`.cc-code/design.md` | 只经确认包（批准后钩子调 `spec.mjs apply-plan` 写入）；⛔ 在链路里用 Write / Edit 直接改 |
 | 模块表「状态」列 | `node $P/scripts/spec.mjs set-status <码> <待开发|已完成|挂起>` |
-| `.cc-code/test/check/<码>/` | 检测员只写脚本（基于 `.cc-code/test/check/check-lib.mjs`）；语法检查与 `covers.list` 登记只由 check-fix 运行 `bash $P/scripts/check-scope.sh register` 统一做 |
+| `.cc-code/test/check/<码>/` | 检测员只写脚本（基于 `.cc-code/test/check/check-lib.mjs`）；语法检查与 `covers.list` 登记只由 check-fix 的 `bash $P/scripts/check-scope.sh gate`（内部做 register）统一做 |
 | `.cc-code/status.md`、`.cc-code/.runtime/` | 只由脚本写 |
 | 业务代码 | 执行中 / 检测中由 dev（或主会话的小修复）写；规划中⛔ 改任何文件 |
 
@@ -97,7 +103,7 @@
 | 修复方案 | 仅 plan-debug：问题在哪（文件:行，期望 X，实际 Y）、原因、改法、影响范围、回归断言 |
 | 结尾提示 | 请开发者选「批准，并切换到自动模式」 |
 
-提交前自己先跑一次 `node $P/scripts/spec.mjs check-plan <计划文件>`，通过再提交；钩子会再查一次。
+提交前自己先跑一次 `node $P/scripts/spec.mjs check-plan <计划文件>`，通过再提交；钩子（或 `state.mjs submit`）会再查一次。
 
 ## 六、访谈
 
@@ -108,7 +114,8 @@
 | 一次问全 | 用提问工具一次最多 4 个问题，每个附推荐答案；影响模块划分的先问 |
 | 不阻塞 | 开发者没答的按推荐答案写，列进「待确认」 |
 | 读代码 | 改已有项目时，代码量大就在一条消息里同时派 2~4 个 Explore 子 agent 分目录读，只要结论；有 codegraph 索引优先用它 |
-| ⛔ | 拿代码现状当需求：期望只来自开发者原话与已有需求文件 |
+| 读需求 | 一次 `node $P/scripts/spec.mjs context [模块码...] [--diff]` 拿全模块表、项目命令、断言原文、页面元素、接口、规则、脚本覆盖与最近改动；⛔ 逐个读需求文件 |
+| ⛔ | 拿代码现状当需求：期望只来自开发者原话与已有需求文件；读插件源码（hooks、scripts）找办法 |
 
 ## 七、并发与工作流
 
@@ -117,14 +124,14 @@
 | 规划时读代码 | 一条消息同时派多个 Explore 子 agent |
 | 开发 + 写检测脚本 | Workflow：`$P/references/build.workflow.js` |
 | 修复 | Workflow：`$P/references/fix.workflow.js` |
-| 构建、启动、跑检测脚本 | 主会话直接运行命令（工作流脚本不能运行命令） |
+| 安装、构建、启动、跑检测脚本、先红后绿 | 主会话运行一条 `check-scope.sh gate`（工作流脚本不能运行命令） |
 | Workflow 不可用或报错 | 退回为一条消息同时派多个 Agent，任务单与工作流里的提示词相同 |
 
 - 开发者运行 plan-* 即同意本链路使用 Workflow 与多个子 agent 并发（agent-* 与 check-fix 会用到）。
 - 并发：一个共用槽位池，上限 = min(16, CPU 核数 − 2)，dev 优先占槽；模块契约先行，全部模块同时开工（不等依赖模块完成）；检测员每份任务 ≤4 条断言。数值由 `spec.mjs build-args` 算好，⛔ 手填。
 - 模块多时一次工作流的 agent 数会超过会话默认规模指引；按本条执行，⛔ 为了压规模而减少并发。会话设置不允许时，工作流内部按上限排队，不丢任务。
 - 子 agent 类型：dev = `cc-code:dev`，检测员 = `cc-code:checker`；⛔ 用 general-purpose（实测它首轮装入全部 MCP 工具说明，约 15.8 万 token）。
-- 检测员只写脚本，⛔ 查语法、登记、运行、安装；这些由 check-fix 统一做。工作流结果的 note 一律中文、120 字以内。
+- 检测员只写脚本，⛔ 查语法、登记、运行、安装；这些由 check-fix 的 gate 统一做。工作流结果的 note 一律中文、120 字以内。
 
 ## 八、对开发者说话
 

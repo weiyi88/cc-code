@@ -192,6 +192,27 @@ test('rerun：运行前复制 check-lib，导出 CC_START_CMD（取项目命令�
   const idx = path.join(d, '.cc-code/prd/_index.md');
   fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('| 地址 |', '| 启动 | `node server.js --port 1` |\n| 地址 |'));
   assert.match(go(), /FAIL A-LG-1 CMD=node server\.js --port 1$/m);
+  fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('| 启动 | `node server.js --port 1` |', '| 启动 | 无 |'));
+  assert.match(go(), /FAIL A-LG-1 CMD=npm start$/m);
+});
+
+test('stop：没有 app.pid 静默退出 0；有则停掉该进程组并删 pid 文件', async () => {
+  const d = tempProject();
+  let r = spawnSync('bash', [S('check-scope.sh'), 'stop'], { cwd: d, encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  assert.equal(`${r.stdout}${r.stderr}`, '');
+  const tag = `cc-stop-${process.pid}-${Date.now() % 100000}`;
+  const p = spawn('node', ['-e', 'setInterval(() => {}, 1000)', tag], { detached: true, stdio: 'ignore' });
+  const pidFile = path.join(d, '.cc-code/.runtime/app.pid');
+  write(d, '.cc-code/.runtime/app.pid', `${p.pid}\n`);
+  try {
+    r = spawnSync('bash', [S('check-scope.sh'), 'stop'], { cwd: d, encoding: 'utf8' });
+    assert.equal(r.status, 0);
+    assert.equal(fs.existsSync(pidFile), false);
+    assert.equal(spawnSync('pgrep', ['-f', tag], { encoding: 'utf8' }).stdout.trim(), '');
+  } finally {
+    spawnSync('pkill', ['-KILL', '-f', tag]);
+  }
 });
 
 const RG_SERVER = withNew => `const http = require('node:http');

@@ -20,15 +20,15 @@
       → 本轮回复到此结束，等完成通知（钩子允许在工作流运行时停下）
       → Workflow 不可用：一条消息同时派多个 Agent，提示词与 build.workflow.js 里的相同
  ⑤ 处理结果（见下表）
- ⑥ node $P/scripts/state.mjs advance checking
- ⑦ 立即调用 Skill：cc-code:check-fix
+ ⑥ ⑦ 一次完成：node $P/scripts/state.mjs advance checking，然后立即调用 Skill：cc-code:check-fix
+      （check-fix 用一条 gate 命令完成安装、登记、核对、构建启动、检测、先红后绿）
 ```
 
 ## 检测员在这一步只写不跑
 
 | 检测员做 | 检测员⛔ | 由谁统一做 |
 | --- | --- | --- |
-| 每条断言一个脚本，基于 check-lib（接口 `api`、页面 `page`、隔离状态 `freshApp`） | 运行 `node --check`、登记（covers-write）、运行脚本、安装任何东西 | check-fix：安装 → 登记（含语法检查）→ 核对脚本 → 启动 → 重跑 → 先红后绿 |
+| 每条断言一个脚本，基于 check-lib（接口 `api`、页面 `page`、隔离状态 `freshApp`） | 运行 `node --check`、登记（covers-write）、运行脚本、安装任何东西 | check-fix 的 gate：一条命令完成安装 → 登记（含语法检查）→ 核对脚本 → 空环境反证 → 构建启动 → 重跑 → 先红后绿 → 停应用 |
 
 原因：多个检测员各自查语法、登记、跑脚本，会抢同一份登记文件、在应用没写完时打空服务；集中到 check-fix 一次做完更快、结果唯一。
 
@@ -45,4 +45,5 @@
 
 - 模块之间不级联挂起：一个模块有疑问或失败，只影响它自己，依赖它的模块照常按约定开发、照常进检测。
 - 运行中只报一行进度，⛔ 贴工作流中间输出。
-- ⛔ 主会话不在这一步跑检测、构建、启动，不评判代码好坏；结果只由 check-fix 的脚本判定。
+- ⛔ 主会话不在这一步跑检测、构建、启动，不评判代码好坏；结果只由 check-fix 的 gate 判定。
+- 主会话轮数是 token 的主要来源（实测 99%）：能合并的命令用 `&&` 串在一次 Bash 里（如 ① 与 ②）。

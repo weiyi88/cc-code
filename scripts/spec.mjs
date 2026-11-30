@@ -21,6 +21,10 @@
 //                                去掉挂起；改到「公共」或无主代码时 = 全部非挂起模块。输出 MODULES= / ESCALATE= / SUSPENDED=
 //   set-status <模块码> <状态>   改模块表状态列（待开发 / 已完成 / 挂起）
 //   asserts <模块码>             列出该模块全部断言号
+//   context [模块码...] [--diff] 规划时一次拿全资料（紧凑 Markdown）：需求摘要一行、需求体检结果、模块表（含断言数与检测脚本
+//                                已有 / 缺）、项目命令；指定模块码时再展开该模块的功能点与断言五列原文、页面元素表（testid）、
+//                                接口表、规则与边界原文、缺哪些检测脚本（不指定只给模块表，不展开断言）；--diff 附最近一次提交
+//                                改动的文件、增删行数与归属模块（非 git 或无提交时省略）；最后一行是确认包模板路径
 //   meta <计划文件>              只读头部三行：CHAIN= / EXEC= / FRONTEND=
 
 import fs from 'node:fs';
@@ -583,12 +587,16 @@ function codeFiles(files) {
   return files.filter(f => !f.startsWith('.cc-code/') && !f.startsWith('.claude/') && !/\.md$/i.test(f));
 }
 
+function ownersOfFile(modules, f) {
+  return modules.filter(m => m.write.some(p => matchPrefix(f, p)));
+}
+
 function ownersOf(modules, files) {
   const hit = new Set();
   let escalate = false;
   const unowned = [];
   for (const f of codeFiles(files)) {
-    const owners = modules.filter(m => m.write.some(p => matchPrefix(f, p)));
+    const owners = ownersOfFile(modules, f);
     if (!owners.length) { unowned.push(f); escalate = true; continue; }
     for (const m of owners) {
       hit.add(m.code);
@@ -794,6 +802,121 @@ function regress() {
   return { list, escalate: o.escalate, suspended };
 }
 
+function oneLine(v) {
+  return String(v ?? '').replace(/\r?\n/g, ' ').replace(/\|/g, '｜').trim();
+}
+
+function mdTable(head, rows) {
+  if (!rows.length) return [];
+  return [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map(r => `| ${r.map(c => oneLine(c) || '-').join(' | ')} |`)];
+}
+
+function sectionLines(text, word) {
+  const lines = text.split(/\r?\n/);
+  const at = lines.findIndex(l => /^##\s/.test(l) && l.includes(word));
+  if (at < 0) return [];
+  const out = [];
+  let fence = false;
+  for (let i = at + 1; i < lines.length; i++) {
+    if (/^\s*```/.test(lines[i])) fence = !fence;
+    if (!fence && /^##\s/.test(lines[i])) break;
+    out.push(lines[i]);
+  }
+  return out;
+}
+
+function summaryLine(text) {
+  const body = sectionLines(text, '需求摘要').map(l => l.trim()).filter(l => l && !l.startsWith('>') && !l.startsWith('|'));
+  return body.join(' ') || '（无）';
+}
+
+function scriptState(code, ids) {
+  const missing = ids.filter(id => !fs.existsSync(path.join(CC, 'test', 'check', code, `${id}.mjs`)));
+  return { have: ids.length - missing.length, missing };
+}
+
+function lastCommit(modules) {
+  const head = spawnSync('git', ['log', '-1', '--format=%h %s'], { cwd: ROOT, encoding: 'utf8' });
+  if (head.status !== 0 || !head.stdout.trim()) return null;
+  const r = spawnSync('git', ['-c', 'core.quotepath=off', 'show', '--numstat', '--no-renames', '--format=', 'HEAD'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) return null;
+  const files = [];
+  for (const l of r.stdout.split(/\r?\n/)) {
+    const m = l.match(/^(\S+)\t(\S+)\t(.+)$/);
+    if (m) files.push({ add: m[1], del: m[2], file: m[3] });
+  }
+  const owner = f => {
+    if (f.startsWith('.cc-code/test/check/')) return '检测脚本';
+    if (f.startsWith('.cc-code/') || f.startsWith('.claude/') || /\.md$/i.test(f)) return '需求 / 文档';
+    const o = ownersOfFile(modules, f);
+    return o.length ? o.map(m => `${m.code}${COMMON_NAMES.has(m.name) ? '（公共）' : ''}`).join('、') : '无主';
+  };
+  return { head: head.stdout.trim(), files: files.map(x => ({ ...x, owner: owner(x.file) })), owners: ownersOf(modules, files.map(x => x.file)) };
+}
+
+const CONTEXT_FILE_CAP = 60;
+
+function contextMd(args) {
+  const diff = args.includes('--diff');
+  const want = args.filter(a => !a.startsWith('--')).flatMap(splitList);
+  const out = ['# 规划资料', ''];
+  const idxText = read(path.join(PRD, INDEX));
+  let modules = [];
+  if (idxText === null) {
+    out.push(`需求目录还没有 prd/${INDEX}（首次规划：模块表由确认包写入）。`);
+    if (want.length) fail(`模块表里没有：${want.join('、')}`, 1);
+  } else {
+    const idx = parseIndex(idxText);
+    modules = idx.modules;
+    const unknown = want.filter(c => !modules.some(m => m.code === c));
+    if (unknown.length) fail(`模块表里没有：${unknown.join('、')}`, 1);
+    const lint = lintDir(PRD);
+    out.push(`需求摘要：${summaryLine(idxText)}`);
+    out.push(lint.errors.length ? `需求体检：${lint.errors.length} 个问题（运行 spec.mjs lint 查看）` : '需求体检：LINT=ok', '');
+    const detail = new Map();
+    for (const m of modules) {
+      const files = fileForCode(PRD, m.code);
+      const text = files.length === 1 ? read(path.join(PRD, files[0])) : null;
+      const pm = text === null ? { features: [], asserts: [], pages: [], apis: [] } : parseModule(text, m.code);
+      detail.set(m.code, { file: files.length === 1 ? `prd/${files[0]}` : '', text, pm, scripts: scriptState(m.code, pm.asserts.map(a => a.id)) });
+    }
+    out.push('## 模块表', '');
+    out.push(...mdTable(['码', '名称', '依赖', '写入路径', '状态', '断言', '检测脚本'], modules.map(m => {
+      const d = detail.get(m.code);
+      return [m.code, m.name, m.deps.join('、'), m.write.join(', '), m.status, String(d.pm.asserts.length), `已有 ${d.scripts.have} / 缺 ${d.scripts.missing.length}`];
+    })));
+    const cmds = sectionLines(idxText, '项目命令').map(cells).filter(Boolean).filter(r => !isSeparator(r));
+    if (cmds.length > 1) out.push('', '## 项目命令', '', ...mdTable(cmds[0], cmds.slice(1)));
+    for (const code of want) {
+      const m = modules.find(x => x.code === code);
+      const d = detail.get(code);
+      out.push('', `## ${m.code} ${m.name}（${d.file ? `.cc-code/${d.file}` : '缺需求文件'}）`);
+      if (!d.file) continue;
+      for (const f of d.pm.features) {
+        out.push('', `### ${f.id} ${f.title}`.trimEnd(), '', ...mdTable(['断言', '场景', '前置', '操作', '期望'], f.asserts.map(a => [a.id, a.scene, a.pre, a.act, a.expect])));
+      }
+      const els = d.pm.pages.flatMap(p => p.elements.map(e => [`${p.id} ${p.name}`, p.route, e.name, e.testid, e.desc]));
+      if (d.pm.pages.length) out.push('', '### 页面元素', '', ...(els.length ? mdTable(['页面', '路由', '元素', 'testid', '说明'], els) : d.pm.pages.map(p => `- ${p.id} ${p.name} ${p.route}（无元素表）`)));
+      if (d.pm.apis.length) out.push('', '### 接口', '', ...mdTable(['方法', '路径', '用途', '入参', '出参'], d.pm.apis.map(a => [a.method, a.path, a.desc, a.input, a.output])));
+      const rules = sectionLines(d.text, '规则').filter(l => l.trim() && !l.trim().startsWith('>'));
+      if (rules.length) out.push('', '### 规则与边界', '', ...rules);
+      out.push('', `检测脚本：已有 ${d.scripts.have} / 缺 ${d.scripts.missing.length}${d.scripts.missing.length ? `（缺 ${d.scripts.missing.join('、')}）` : ''}`);
+    }
+  }
+  if (diff) {
+    const c = lastCommit(modules);
+    if (c) {
+      out.push('', `## 最近提交 ${c.head}`, '');
+      out.push(...mdTable(['文件', '增', '删', '归属模块'], c.files.slice(0, CONTEXT_FILE_CAP).map(x => [x.file, x.add, x.del, x.owner])));
+      if (c.files.length > CONTEXT_FILE_CAP) out.push(`…另有 ${c.files.length - CONTEXT_FILE_CAP} 个文件`);
+      if (!c.files.length) out.push('（该提交没有文件改动）');
+      if (modules.length) out.push('', `回归范围：MODULES=${(c.owners.escalate ? modules.map(m => m.code) : [...c.owners.hit]).join(',')} ESCALATE=${c.owners.escalate ? 'yes' : 'no'}`);
+    }
+  }
+  out.push('', `确认包模板：${path.join(PLUGIN, 'templates', 'plan.md')}`, '');
+  return out.join('\n');
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 
 switch (cmd) {
@@ -918,6 +1041,10 @@ switch (cmd) {
     for (const a of pm.asserts) console.log(a.id);
     process.exit(0);
   }
+  case 'context': {
+    process.stdout.write(contextMd(rest));
+    process.exit(0);
+  }
   default:
-    fail('用法: spec.mjs check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
+    fail('用法: spec.mjs context [模块码...] [--diff] | check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
 }

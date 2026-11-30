@@ -8,12 +8,17 @@
 //                                    规划中 → 执行中（agent-*）或 检测中（check-fix）
 //   advance <checking|done|blocked> [--note 文字]
 //                                    执行中 → 检测中 / 待处理；检测中 → 待 pr / 待处理
+//   submit <确认包文件>              没有规划模式（如 claude -p 无交互）时提交确认包，⛔ 仅在开发者明确批准后运行。
+//                                    与钩子 ExitPlanMode 的检查 + 批准完全相同（共用 lib/plan-gate.mjs）：只在「规划中」可用；
+//                                    检查不过输出 SUBMIT=fail + 原因、退出码 1、不改任何东西；通过则写需求、存档、base.json，
+//                                    按头部「执行：」批准，输出 SUBMIT=ok 与下一步
 //   require <阶段> [--exec 名称]     入口校验：当前阶段（与执行命令）不符则退出码 1
 //   note <文字>                      写最近结果
 //   reset                            回到空闲
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkGate, applyGate, denyText, nextText, SCRIPTS } from './lib/plan-gate.mjs';
 
 const ROOT = process.cwd();
 const CC = path.join(ROOT, '.cc-code');
@@ -52,7 +57,7 @@ function load() {
 
 function nextOf(s) {
   switch (s.stage) {
-    case 'planning': return '在规划模式中完成访谈与切分，写好确认包后提交（ExitPlanMode），等开发者批准';
+    case 'planning': return `在规划模式中完成访谈与切分，写好确认包后提交（ExitPlanMode），等开发者批准；没有规划模式时，开发者明确批准后运行 node ${path.join(SCRIPTS, 'state.mjs')} submit <确认包文件>`;
     case 'executing': return `立即调用 /cc-code:${s.exec}`;
     case 'checking': return '完成 /cc-code:check-fix：构建、启动、跑检测脚本、修复（最多 3 轮），结束时执行 state.mjs advance done 或 blocked';
     case 'done': return '链路已结束，检测通过；开发者决定是否运行 /cc-code:pr';
@@ -158,6 +163,22 @@ switch (cmd) {
     console.log(`STATE=${to}`);
     break;
   }
+  case 'submit': {
+    const file = rest[0];
+    if (!file) fail('用法: state.mjs submit <确认包文件>（仅在开发者批准后运行）', 2);
+    if (s.stage !== 'planning') fail(`STATE=refused 只有「规划中」才能提交确认包，当前是「${STAGES[s.stage]}」`);
+    let text = '';
+    try { text = fs.readFileSync(path.resolve(ROOT, file), 'utf8'); } catch { fail(`SUBMIT=fail 读不到确认包文件：${file}`); }
+    if (!text.trim()) fail(`SUBMIT=fail 确认包文件是空的：${file}`);
+    const g = checkGate(ROOT, text, s);
+    if (!g.ok) fail(`SUBMIT=fail\n${denyText(g.reasons)}`);
+    const r = applyGate(ROOT, text);
+    if (!r.ok && r.step === 'apply') fail(`SUBMIT=fail 确认包写入失败，阶段仍是「规划中」。原因：\n${r.out}`);
+    if (!r.ok) fail(`SUBMIT=fail 需求已写入，但状态推进失败：${r.out}`);
+    console.log(`SUBMIT=ok EXEC=${r.exec} ARCHIVE=${r.archive}`);
+    console.log(nextText(r.exec, r.archive));
+    break;
+  }
   case 'require': {
     const want = rest[0];
     if (!STAGES[want]) fail(`用法: state.mjs require <${Object.keys(STAGES).join('|')}> [--exec 名称]`, 2);
@@ -184,5 +205,5 @@ switch (cmd) {
     console.log('RENDER=ok');
     break;
   default:
-    fail('用法: state.mjs get | line | start <链路> | approve <执行命令> [存档] | advance <checking|done|blocked> [--note 文字] | require <阶段> [--exec 名称] | note <文字> | reset | render', 2);
+    fail('用法: state.mjs get | line | start <链路> | approve <执行命令> [存档] | submit <确认包文件>（仅在开发者批准后运行） | advance <checking|done|blocked> [--note 文字] | require <阶段> [--exec 名称] | note <文字> | reset | render', 2);
 }

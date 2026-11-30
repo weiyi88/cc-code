@@ -13,7 +13,7 @@ export const meta = {
 //   mode: 'round' | 'diagnose'
 //   projectRoot, pluginRoot, round（第几轮）
 //   modules: [{ code, file, write, failures: [{ id, output }], plan: [{ id, cause, fix }] }]
-//            failures 也可以来自 check-scope.sh register / spec.mjs lint-scripts：output 为「SYNTAX …」「WEAK … 缺少：…」「MISSING …」，按脚本问题处理
+//            failures 也可以来自 check-scope.sh register / spec.mjs lint-scripts：output 为「SYNTAX …」「WEAK … 缺少：…」「MISSING …」，以及 check-scope.sh gate 的「VACUOUS …」，按脚本问题处理
 //   concurrency, devAgentType, checkerAgentType
 
 const cfg = args || {}
@@ -87,12 +87,12 @@ const LIB = `import { BASE, WAIT, api, page, freshApp, expect, run } from '../ch
 
 function isLintFailure(f) {
   const o = String(f.output || '').trim()
-  return /^(WEAK|MISSING|SYNTAX)(\s|$)/.test(o) || /^缺少[：:]/.test(o)
+  return /^(WEAK|MISSING|SYNTAX|VACUOUS)(\s|$)/.test(o) || /^缺少[：:]/.test(o)
 }
 
 function triagePrompt(m) {
   const lint = m.failures.some(isLintFailure)
-    ? `其中「WEAK <断言号> 缺少：…」「MISSING <断言号>」来自脚本体检（spec.mjs lint-scripts），「SYNTAX <断言号> <错误>」来自登记时的语法检查，一律判 script：SYNTAX 就修好语法；MISSING 就按断言原文新写脚本；WEAK 就把缺少的每个记号（testid、「」文案、错误码、状态码）补成真实校验——真的去点、去读、去比对，用 expect 判定。⛔ 为了过体检往注释、无用字符串或不参与判定的变量里塞记号，这样的脚本照样算错。\n`
+    ? `其中「WEAK <断言号> 缺少：…」「MISSING <断言号>」来自脚本体检（spec.mjs lint-scripts），「SYNTAX <断言号> <错误>」来自登记时的语法检查，「VACUOUS <断言号>」来自空环境反证（应用没启动也通过 = 永远通过），一律判 script：SYNTAX 就修好语法；VACUOUS 就让脚本真的请求被测应用、按返回结果用 expect 判定，不能吞掉请求失败；MISSING 就按断言原文新写脚本；WEAK 就把缺少的每个记号（testid、「」文案、错误码、状态码）补成真实校验——真的去点、去读、去比对，用 expect 判定。⛔ 为了过体检往注释、无用字符串或不参与判定的变量里塞记号，这样的脚本照样算错。\n`
     : ''
   return `模式：判定失败原因。项目根：${ROOT}。第 ${ROUND} 轮。
 模块：${m.code}。需求文件：${ROOT}/${m.file.replace(/^\.\//, '')}。检测脚本目录：${ROOT}/.cc-code/test/check/${m.code}/。

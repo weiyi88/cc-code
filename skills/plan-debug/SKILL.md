@@ -1,6 +1,6 @@
 ---
 name: plan-debug
-description: 修错误入口：在规划模式里定位问题、算影响范围、写回归断言与修复方案，交给开发者确认；批准后自动复现、修复、回归，在 pr 前停下交报告
+description: 修错误入口：在规划模式里定位问题、算影响范围、写回归断言与修复方案，交给开发者确认；批准后自动修复、回归，并在旧版本上用先红后绿证明复现与修好，在 pr 前停下交报告
 allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, ExitPlanMode, Skill, Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/check-scope.sh *), mcp__codegraph__codegraph_explore
 disable-model-invocation: true
 ---
@@ -8,7 +8,7 @@ disable-model-invocation: true
 # /cc-code:plan-debug — 修错误
 
 > 共用规则唯一出处：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`（先读它）。本文件只写 plan-debug 独有的步骤。
-> 运行本命令即同意：批准后 check-fix 会自动运行，并使用 Workflow 与多个子 agent 复现、修复与回归。
+> 运行本命令即同意：批准后 check-fix 会自动运行，并使用 Workflow 与多个子 agent 修复与回归。
 > **开发者报的就是事实**：⛔ 质疑报案；诊断阶段只读，不启动应用、不改代码。
 
 ## 步骤
@@ -16,27 +16,33 @@ disable-model-invocation: true
 ```
  ① 前置：有 .cc-code/ 且有 prd/_index.md 吗？没有 → 告诉开发者先 init，并用 plan-feature 建需求，结束
  ② node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs start plan-debug
- ③ 进入规划模式（还没在就调用 EnterPlanMode）
+ ③ 进入规划模式（还没在就调用 EnterPlanMode；没有这个工具 → 见下文「没有规划模式时」）
  ④ 访谈：三要素能从原话推断的不问；缺的一次问全，答不上标「未知」，不卡住
        问题在哪（页面 / 接口 / 命令）· 怎么出现（操作步骤与条件）· 想要什么效果
- ⑤ 定位（只读）：模块表缩到模块 → 读该模块需求 → codegraph / 搜索找候选代码
-       → 并发读候选与直接调用方 → 定案「文件:行，期望 X，实际 Y」
+ ⑤ 资料（一次拿全）：node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs context <相关模块码...> --diff
+       → 模块表、项目命令、所列模块的断言原文 / 页面元素 / 接口 / 规则、脚本覆盖情况、
+         最近一次提交的改动文件与归属模块（常常就是出错的地方）；末尾一行是确认包模板路径，以它为准
+       从原话判断不出模块码 → 先跑不带模块码的 context --diff 看概览，再带模块码跑一次
+       ⛔ 逐个读需求文件（只有要整份改写、context 输出不全的那个模块文件才读）；⛔ 读插件源码（hooks/、scripts/）
+ ⑥ 定位（只读）：codegraph / 搜索找候选代码 → 并发读候选与直接调用方
+       → 定案「文件:行，期望 X，实际 Y」
        锁不定 → 写「未锁定」+ 最可能的方向，照样往下
- ⑥ 影响范围：codegraph 查调用方与受影响文件；没有索引就按搜索结果写，标「估算」
+ ⑦ 影响范围：codegraph 查调用方与受影响文件；没有索引就按搜索结果写，标「估算」
        node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs owners <受影响文件...> → 要回归的模块
- ⑦ 修复断言：默认在该模块需求里新增一条或改写已有一条（场景按实际选），该模块状态改为「待开发」
+ ⑧ 修复断言：在该模块需求里新增一条或改写已有一条（场景按实际选），该模块状态改为「待开发」
         必须写到能在修复前的旧版本上复现问题（见下文「先红后绿」）
-        只有已有断言原文已精确覆盖这个错误才沿用；沿用的不进先红后绿，只靠修前复现
+        只有新增 / 改写的断言进先红后绿；沿用已有断言就没有复现证明，所以默认新增，
+        确需沿用时在修复方案里写明「沿用，复现未验证」
         修复改动了模块间约定（共享函数、路由、数据格式）→ 同步写进被依赖模块的需求
- ⑧ 写确认包：先写需求明细 → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件>，输出原样贴入
-        → 能运行就先 spec.mjs check-plan 自查 → 提交（ExitPlanMode）
- ⑨ 批准后钩子写入需求、阶段变为检测中
-       → 立即调用 Skill：cc-code:check-fix（它会先跑回归断言确认能复现，再修、再回归）
+ ⑨ 写确认包：先写需求明细 → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件>，输出原样贴入
+        → 能运行就先 spec.mjs check-plan 自查 → 提交（ExitPlanMode；没有规划模式时改用 state.mjs submit，见下文）
+ ⑩ 批准后钩子写入需求、阶段变为检测中
+       → 立即调用 Skill：cc-code:check-fix（它补脚本、按修复方案修，再用 gate 一次完成回归与先红后绿）
 ```
 
 ## 先红后绿
 
-批准时脚本记下批准前的版本与本次新增 / 改动的断言。check-fix 修完、检测全过后，会在旧版本上跑修复断言的当前脚本：
+批准时脚本记下批准前的版本与本次新增 / 改动的断言。check-fix 修完后跑 gate，检测全过就在旧版本上跑修复断言的当前脚本。修复前不再单独跑一遍复现：旧版本 RED + 新版本通过，就同时证明了「复现了问题」与「修好了」。
 
 | 旧版本上 | 含义 | 结果 |
 | --- | --- | --- |
@@ -56,7 +62,28 @@ disable-model-invocation: true
 
 按 `templates/plan.md`：头部 `链路：plan-debug`、`执行：check-fix`；逻辑图（修前 / 修后两段）；原型图（有界面改动时，修后原型写在模块文件 P 编号下，这一节只放修前对照示意）；修改对比表与执行预估（`spec.mjs summary` 生成后原样贴入，⛔ 手写数字）；**修复方案**（问题在哪、原因、改法、影响范围、回归断言——要能在旧版本上复现）；需求明细（`prd/_index.md` + 改动的模块文件）。
 
+## 没有规划模式时
+
+无交互模式（如 `claude -p`）等场景没有 EnterPlanMode / ExitPlanMode，也就没有批准界面和批准钩子。改为：
+
+```
+ 确认包写进一个临时文件（如 /tmp/cc-plan-debug.md；⛔ 写进 .cc-code/）
+   │  同样先跑 spec.mjs summary 贴入、spec.mjs check-plan 自查
+   ▼
+ 在对话里把要点交给开发者：修前 / 修后逻辑图、修复方案、修改对比表与执行预估、待确认
+   │  提问工具不可用时，访谈也在对话里一次问全
+   ▼
+ 开发者明确批准（如「批准」「可以，开始」）
+   │  ⛔ 没有明确批准就提交；⛔ 去读钩子源码找别的办法
+   ▼
+ node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs submit <文件>
+   │  与批准钩子做的事完全相同：检查 → 写入需求与存档 → 记下批准前版本 → 推进阶段 → 输出下一步
+   ├─ 退出 1：输出不通过的原因，什么都没改 → 按原因改确认包，再 submit
+   └─ 通过：按输出的下一步，立即调用 Skill：cc-code:check-fix
+```
+
 ## ⛔
 
 - 规划模式里⛔ 改代码、⛔ 启动应用、⛔ 直接写 `.cc-code/` 下的需求文件。
 - ⛔ 把「现在能跑」当期望；期望只来自开发者原话与已有断言。
+- ⛔ 读插件源码（hooks、scripts）；⛔ 逐个读需求文件——资料一律从 `spec.mjs context` 取。

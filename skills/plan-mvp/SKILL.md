@@ -17,16 +17,19 @@ disable-model-invocation: true
          已有模块表且模块都已完成 → 建议改用 /cc-code:plan-feature，结束
  ② node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs start plan-mvp
          被拒绝（上一条链路未结束）→ 原话告诉开发者，结束
- ③ 进入规划模式（还没在规划模式就调用 EnterPlanMode）
- ④ 读：chain.md、references/frontend.md、references/assertions.md、
-       templates/plan.md、prd-index.md、prd-module.md、design.md（都在插件根目录下）
+ ③ 进入规划模式（还没在规划模式就调用 EnterPlanMode；没有这个工具 → 见下文「没有规划模式时」）
+ ④ 资料：先跑一次 node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs context
+        → 概览（已有模块表、项目命令）与确认包模板路径（末尾一行），模板路径以它为准
+        再读写作要用的：chain.md、references/frontend.md、references/assertions.md、
+        templates/prd-index.md、prd-module.md、design.md（都在插件根目录下）
+        ⛔ 读插件源码（hooks/、scripts/）：要用的命令与输出本文件都写了
  ⑤ 推断：端与形态、技术栈、组件库、三旋钮（frontend.md），写进「待确认」
  ⑥ 访谈：只问推断不了、只有开发者知道的；一次问全（最多 4 题，附推荐答案）
  ⑦ 切分（见下表）
  ⑧ 写确认包到规划模式指定的计划文件：先写需求明细
         → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件>，输出（修改对比表 + 执行预估）原样贴入
         → 能运行就先 spec.mjs check-plan 自查
- ⑨ 提交（ExitPlanMode）
+ ⑨ 提交（ExitPlanMode；没有规划模式时改用 state.mjs submit，见下文）
        钩子打回 → 按原因补齐再提交
        开发者要修改 → 改完只说明改了哪里，再提交
  ⑩ 批准后钩子写入需求、阶段变为执行中，并提示下一步
@@ -52,7 +55,28 @@ disable-model-invocation: true
 
 按 `templates/plan.md`：头部 `链路：plan-mvp`、`执行：agent-mvp`、`前端改动：有/无`；逻辑图（产品主流程 + 模块依赖图）、原型图（页面原型只写在模块文件的 P 编号下，这一节省略或只放流程级示意）、修改对比表与执行预估（`spec.mjs summary` 生成后原样贴入，⛔ 手写数字）、待确认、需求明细（`prd/_index.md`、每个模块文件、有前端时的 `design.md`）。
 
+## 没有规划模式时
+
+无交互模式（如 `claude -p`）等场景没有 EnterPlanMode / ExitPlanMode，也就没有批准界面和批准钩子。改为：
+
+```
+ 确认包写进一个临时文件（如 /tmp/cc-plan-mvp.md；⛔ 写进 .cc-code/）
+   │  同样先跑 spec.mjs summary 贴入、spec.mjs check-plan 自查
+   ▼
+ 在对话里把要点交给开发者：逻辑图、修改对比表与执行预估、待确认
+   │  提问工具不可用时，访谈也在对话里一次问全
+   ▼
+ 开发者明确批准（如「批准」「可以，开始」）
+   │  ⛔ 没有明确批准就提交；⛔ 去读钩子源码找别的办法
+   ▼
+ node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs submit <文件>
+   │  与批准钩子做的事完全相同：检查 → 写入需求与存档 → 记下批准前版本 → 推进阶段 → 输出下一步
+   ├─ 退出 1：输出不通过的原因，什么都没改 → 按原因改确认包，再 submit
+   └─ 通过：按输出的下一步，立即调用 Skill：cc-code:agent-mvp
+```
+
 ## ⛔
 
 - 规划模式里⛔ 写业务代码、⛔ 直接写 `.cc-code/` 下的需求文件（只写计划文件，批准后由脚本写入）。
 - ⛔ 发问卷式提问；⛔ 问能推断的事。
+- ⛔ 读插件源码（hooks、scripts）；⛔ 逐个读需求文件——资料一律从 `spec.mjs context` 取。

@@ -149,3 +149,62 @@ test('apply-plan 写 base.json：非 git 仓库与无提交时 commit 为 null�
   assert.equal(r.code, 0, r.out);
   assert.equal(base(e).commit, null);
 });
+
+test('context：不指定模块只给摘要、模块表（断言数、检测脚本）、项目命令与模板路径，不展开断言', () => {
+  const d = tempProject();
+  seedTd(d);
+  script(d, 'A-TD-1', 'x\n');
+  const r = node('spec.mjs', ['context'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^需求摘要：登录。$/m);
+  assert.match(r.out, /^需求体检：LINT=ok$/m);
+  assert.match(r.out, /^\| TD \| 待办 \| - \| src\/ \| 待开发 \| 4 \| 已有 1 \/ 缺 3 \|$/m);
+  assert.match(r.out, /^\| 地址 \| http:\/\/localhost:3000 \|$/m);
+  assert.match(r.out, /确认包模板：.*templates\/plan\.md\n$/);
+  assert.doesNotMatch(r.out, /A-TD-1|todo-input|\/api\/todos/);
+  assert.doesNotMatch(r.out, /最近提交/);
+});
+
+test('context <模块码>：展开断言五列原文、页面元素表、接口、规则与边界、缺哪些检测脚本；未知模块退出码 1', () => {
+  const d = tempProject();
+  seedPrd(d, { '_index.md': INDEX([['TD', '待办', '-', 'src/', '待开发']]), 'TD-待办.md': `${TD}\n## 五、规则与边界\n\n- 标题最长 200 字\n` });
+  script(d, 'A-TD-1', 'x\n');
+  const r = node('spec.mjs', ['context', 'TD'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^## TD 待办（\.cc-code\/prd\/TD-待办\.md）$/m);
+  assert.match(r.out, /^### F-TD-1 新增$/m);
+  assert.match(r.out, /^\| A-TD-2 \| 出错 \| 无 \| 标题为空点 todo-add，再点 save 按钮 \| 返回 400 或 422 与错误码 TITLE_REQUIRED，todo-error 显示「标题不能为空」 \|$/m);
+  assert.match(r.out, /^\| P-TD-1 列表页 \| \/todos \| 错误提示 \| todo-error \| 默认隐藏 \|$/m);
+  assert.match(r.out, /^\| POST \| \/api\/todos \| 新增 \| title \| todo \|$/m);
+  assert.match(r.out, /^- 标题最长 200 字$/m);
+  assert.match(r.out, /^检测脚本：已有 1 \/ 缺 3（缺 A-TD-2、A-TD-3、A-TD-4）$/m);
+  const z = node('spec.mjs', ['context', 'ZZ'], d);
+  assert.equal(z.code, 1);
+  assert.match(z.out, /模块表里没有：ZZ/);
+});
+
+test('context --diff：列出最近一次提交的文件与归属模块；非 git 时省略；没有模块表也能用', () => {
+  const d = tempProject();
+  seedPrd(d);
+  write(d, 'src/login/a.ts', 'a\n');
+  write(d, 'src/styles/t.css', 'b\n');
+  write(d, 'lib/x.ts', 'c\n');
+  execFileSync('git', ['add', '-A'], { cwd: d });
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', '加登录'], { cwd: d });
+  const r = node('spec.mjs', ['context', '--diff'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^## 最近提交 [0-9a-f]+ 加登录$/m);
+  assert.match(r.out, /^\| src\/login\/a\.ts \| 1 \| 0 \| LG \|$/m);
+  assert.match(r.out, /^\| src\/styles\/t\.css \| 1 \| 0 \| COM（公共） \|$/m);
+  assert.match(r.out, /^\| lib\/x\.ts \| 1 \| 0 \| 无主 \|$/m);
+  assert.match(r.out, /^\| \.cc-code\/prd\/LG-登录\.md \| \d+ \| 0 \| 需求 \/ 文档 \|$/m);
+  assert.match(r.out, /^回归范围：MODULES=COM,LG ESCALATE=yes$/m);
+  assert.doesNotMatch(r.out, /A-LG-1 \|/);
+
+  const n = tempProject({ git: false });
+  const nr = node('spec.mjs', ['context', '--diff'], n);
+  assert.equal(nr.code, 0, nr.out);
+  assert.match(nr.out, /还没有 prd\/_index\.md/);
+  assert.doesNotMatch(nr.out, /最近提交/);
+  assert.match(nr.out, /确认包模板：/);
+});

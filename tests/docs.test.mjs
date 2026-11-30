@@ -131,16 +131,41 @@ test('不允许裸的 playwright install：出现处必须带 ⛔、PLAYWRIGHT_S
   assert.deepEqual(bare, []);
 });
 
-test('check-fix 的检测顺序：register → lint-scripts → rerun → redgreen', () => {
+test('check-fix 以 gate 为核心：四种 GATE 结果都有处理说明，不再逐条调用检测步骤', () => {
   const t = fs.readFileSync(path.join(PLUGIN, 'skills/check-fix/SKILL.md'), 'utf8');
   const flow = t.slice(t.indexOf('## 流程'));
-  const pos = ['check-scope.sh register', 'spec.mjs lint-scripts', 'check-scope.sh rerun', 'check-scope.sh redgreen'].map(k => {
-    const i = flow.indexOf(k);
-    assert.ok(i >= 0, `check-fix 缺「${k}」`);
-    return i;
-  });
-  assert.deepEqual([...pos].sort((a, b) => a - b), pos, 'check-fix 的顺序不对');
+  assert.ok(flow.includes('check-scope.sh gate'), 'check-fix 缺 check-scope.sh gate');
+  for (const k of ['GATE=scripts', 'GATE=fail', 'GATE=green', 'GATE=pass']) assert.ok(flow.includes(k), `check-fix 缺「${k}」的处理`);
+  for (const k of ['check-scope.sh register', 'spec.mjs lint-scripts', 'check-scope.sh rerun', 'check-scope.sh redgreen']) {
+    assert.ok(!flow.includes(k), `check-fix 不应再单独调用「${k}」`);
+  }
+  assert.ok(t.includes('VACUOUS'), 'check-fix 缺 VACUOUS 说明');
+  assert.ok(t.includes('gate.json'), 'check-fix 报告应引用 gate.json');
+  assert.match(t, /一次 Bash/, 'check-fix 缺合并命令的要求');
   assert.match(t, /先红后绿：RED n \/ GREEN n \/ 跳过/, 'check-fix 报告缺先红后绿一行');
+});
+
+test('plan-debug 批准后不再修前复现，先红后绿即复现证明', () => {
+  const cf = fs.readFileSync(path.join(PLUGIN, 'skills/check-fix/SKILL.md'), 'utf8');
+  const pd = fs.readFileSync(path.join(PLUGIN, 'skills/plan-debug/SKILL.md'), 'utf8');
+  assert.ok(!/先跑本次回归断言所在模块|修前未复现|先跑回归断言确认能复现/.test(cf + pd), '仍有修复前复现步骤');
+  assert.ok(!/批准后自动复现/.test(pd), 'plan-debug 描述仍写批准后复现');
+});
+
+test('三个 plan-* 用 spec.mjs context 收集资料，并有无规划模式时的 state.mjs submit', () => {
+  for (const s of ['plan-mvp', 'plan-feature', 'plan-debug']) {
+    const t = front(s).text;
+    assert.ok(t.includes('spec.mjs context'), `${s} 缺 spec.mjs context`);
+    assert.ok(t.includes('state.mjs submit'), `${s} 缺 state.mjs submit`);
+    assert.ok(t.includes('没有规划模式时'), `${s} 缺「没有规划模式时」`);
+  }
+  for (const s of ['plan-feature', 'plan-debug']) assert.match(front(s).text, /spec\.mjs context[^\n]*--diff/, `${s} 的 context 缺 --diff`);
+});
+
+test('checker 与 assertions 说明 VACUOUS', () => {
+  for (const f of ['agents/checker.md', 'references/assertions.md']) {
+    assert.ok(fs.readFileSync(path.join(PLUGIN, f), 'utf8').includes('VACUOUS'), `${f} 缺 VACUOUS`);
+  }
 });
 
 test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运行脚本', () => {
@@ -150,7 +175,7 @@ test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运�
   assert.deepEqual(asks, [], 'checker 仍有要求 covers-write 或 node --check 的行');
 });
 
-test('插件版本为 2.1.0', () => {
+test('插件版本为 2.2.0', () => {
   const p = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.equal(p.version, '2.1.0');
+  assert.equal(p.version, '2.2.0');
 });

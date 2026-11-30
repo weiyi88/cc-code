@@ -1,12 +1,10 @@
 #!/usr/bin/env node
 // cc-code 链路钩子（零 LLM）。用法: node chain.mjs <session|prompt|plan-check|plan-approved|stop>
-// 只在项目含 .cc-code/ 时生效；状态由 scripts/state.mjs 维护，确认包由 scripts/spec.mjs 检查与写入。
+// 只在项目含 .cc-code/ 时生效；状态由 scripts/state.mjs 维护；确认包的检查与批准走 scripts/lib/plan-gate.mjs（与 state.mjs submit 共用）。
 // 铁律：永远 exit 0；不认识的情况一律放行；stdout 只输出一个 JSON 或什么都不输出。
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -14,6 +12,7 @@ const SCRIPTS = path.join(HERE, '..', 'scripts');
 const EVENT = process.argv[2] || '';
 const ACTIVE = ['planning', 'executing', 'checking'];
 const WAITING_TYPES = ['workflow', 'subagent'];
+let gate = null;
 
 function emit(obj) {
   if (obj) process.stdout.write(JSON.stringify(obj));
@@ -30,11 +29,7 @@ function rootOf(input) {
 }
 
 function run(script, args, cwd) {
-  try {
-    return { ok: true, out: execFileSync('node', [path.join(SCRIPTS, script), ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
-  } catch (e) {
-    return { ok: false, out: `${e.stdout || ''}${e.stderr || ''}` };
-  }
+  return gate.runScript(script, args, cwd);
 }
 
 function state(root) {
@@ -60,19 +55,8 @@ function planText(input) {
   try { return file ? fs.readFileSync(file, 'utf8') : ''; } catch { return ''; }
 }
 
-function withPlanFile(text, fn) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-code-hook-'));
-  const file = path.join(dir, 'plan.md');
-  fs.writeFileSync(file, text);
-  try { return fn(file); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-}
-
-function kv(out, key) {
-  const m = out.match(new RegExp(`^${key}=(.*)$`, 'm'));
-  return m ? m[1].trim() : '';
-}
-
 try {
+  gate = await import(new URL('../scripts/lib/plan-gate.mjs', import.meta.url).href);
   const input = readInput();
   const root = rootOf(input);
   if (!root) emit(null);
@@ -94,18 +78,13 @@ try {
       if (s.stage !== 'planning') emit(null);
       const text = planText(input);
       if (!text) emit(null);
-      const r = withPlanFile(text, f => run('spec.mjs', ['check-plan', f], root));
-      const chain = (text.match(/^链路[：:]\s*(\S+)/m) || [])[1] || '';
-      const reasons = [];
-      if (!r.ok) reasons.push(...r.out.split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2)));
-      if (chain && s.chain && chain !== s.chain) reasons.push(`确认包写的链路是 ${chain}，当前进行中的是 ${s.chain}`);
-      if (!reasons.length && r.ok) emit(null);
-      if (!reasons.length) reasons.push(r.out.trim() || '确认包检查脚本运行失败');
+      const g = gate.checkGate(root, text, s);
+      if (g.ok) emit(null);
       emit({
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
-          permissionDecisionReason: `cc-code 确认包没通过检查，补齐后再提交（格式见插件 templates/plan.md）：\n${reasons.map(x => `- ${x}`).join('\n')}`,
+          permissionDecisionReason: gate.denyText(g.reasons),
         },
       });
       break;
@@ -114,15 +93,12 @@ try {
       if (s.stage !== 'planning') emit(null);
       const text = planText(input);
       if (!text) emit(context('PostToolUse', 'cc-code：没有拿到批准的计划内容，需求文件未写入。请重新进入规划模式提交确认包。'));
-      const r = withPlanFile(text, f => run('spec.mjs', ['apply-plan', f], root));
-      if (!r.ok) {
-        emit(context('PostToolUse', `cc-code：确认包写入失败，阶段仍是「规划中」。原因：\n${r.out.trim()}\n请按 Shift+Tab 回到规划模式修正后重新提交。`));
+      const r = gate.applyGate(root, text);
+      if (!r.ok && r.step === 'apply') {
+        emit(context('PostToolUse', `cc-code：确认包写入失败，阶段仍是「规划中」。原因：\n${r.out}\n请按 Shift+Tab 回到规划模式修正后重新提交。`));
       }
-      const exec = kv(r.out, 'EXEC');
-      const archive = kv(r.out, 'ARCHIVE');
-      const a = run('state.mjs', ['approve', exec, archive], root);
-      if (!a.ok) emit(context('PostToolUse', `cc-code：需求已写入，但状态推进失败：${a.out.trim()}`));
-      emit(context('PostToolUse', `cc-code：确认包已批准，需求文件已写入（存档 ${archive}）。下一步：立即调用 /cc-code:${exec}，不要等开发者再输入；它会自动接着做检测与修复，最后在 pr 前停下交报告。`));
+      if (!r.ok) emit(context('PostToolUse', `cc-code：需求已写入，但状态推进失败：${r.out}`));
+      emit(context('PostToolUse', gate.nextText(r.exec, r.archive)));
       break;
     }
     case 'stop': {

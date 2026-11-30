@@ -21,6 +21,15 @@
 #   rerun [模块码...]  重跑检测脚本（不给模块码 = 全部模块）；任一失败退出码 1。
 #                      每个脚本硬超时 CC_CHECK_TIMEOUT 秒（缺省 60），超时连同子进程一起杀掉，串行执行。
 #                      运行前复制 check-lib.mjs，并导出 CC_START_CMD（prd/_index.md「七、项目命令」的「启动」行）
+#   gate [--chain 链路] [模块码...]
+#                      检测闸门：一条命令串起 停旧应用 → 安装 → 登记 → 核对 → 空环境反证 → 构建 → 浏览器 → 启动 → 重跑 → 先红后绿。
+#                      链路缺省取 .runtime/state.json，模块缺省取 spec.mjs regress。stderr 是进度，stdout 只有结果行：
+#                      SYNTAX / WEAK / MISSING / VACUOUS（应用不在时也通过的脚本）/ FAIL / FLAKY / RED / GREEN，
+#                      最后一行 GATE=pass n/n | fail 失败数/总数（前一行 CC_BASE_URL=，应用保持运行）| scripts | green n |
+#                      install-failed | build-failed（后附日志末 20 行）| port-busy 端口 | app-down（后附日志末 20 行）| lint-failed。
+#                      项目命令取 prd/_index.md「七、项目命令」的安装 / 构建 / 启动 / 地址（- / 无 / 空 = 没有）。
+#                      每次写 .runtime/gate.json 并 state.mjs note 一行摘要；pass 退出 0，其余退出 1
+#   stop               停掉 gate 留下的应用（.runtime/app.pid 的进程组），没有就静默退出 0
 #   pass [范围说明]    检测符合：基线前移，写入状态
 #   fail <n> [说明]    检测不符合（n 项）：写入状态
 #   verify             退出码 0 符合且指纹一致 / 1 未检测 / 2 不符合 / 3 过期 / 4 非 cc-code 项目
@@ -236,21 +245,28 @@ ensure_check_lib() {
   return 0
 }
 
+proj_cmd() {
+  local v=""
+  if [ -f "$CC/prd/_index.md" ]; then
+    v="$(awk -F'|' -v key="$1" '
+      /^## / { sec = ($0 ~ /^## 七/) }
+      sec && NF >= 4 {
+        k = $2; gsub(/^[ \t]+|[ \t]+$/, "", k)
+        if (k == key) { v = $3; gsub(/`/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v); print v; exit }
+      }' "$CC/prd/_index.md")"
+  fi
+  case "$v" in -|无) v="" ;; esac
+  printf '%s' "$v"
+}
+
 start_cmd() {
   local c=""
   if [ -n "${CC_START_CMD:-}" ]; then
     printf '%s' "$CC_START_CMD"
     return 0
   fi
-  if [ -f "$CC/prd/_index.md" ]; then
-    c="$(awk -F'|' '
-      /^## / { sec = ($0 ~ /^## 七/) }
-      sec && NF >= 4 {
-        k = $2; gsub(/^[ \t]+|[ \t]+$/, "", k)
-        if (k == "启动") { v = $3; gsub(/`/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v); print v; exit }
-      }' "$CC/prd/_index.md")"
-  fi
-  case "$c" in ''|-|无) c="npm start" ;; esac
+  c="$(proj_cmd 启动)"
+  if [ -z "$c" ]; then c="npm start"; fi
   printf '%s' "$c"
 }
 
@@ -266,6 +282,67 @@ run_script() {
     *.sh) bash "$1" ;;
     *) echo "不认识的脚本类型：$1"; return 2 ;;
   esac
+}
+
+# 硬超时跑一个脚本（需 set -m：脚本自成进程组，超时连同子进程一起杀）。
+# 用法：run_limited <脚本> <秒> <工作目录> [变量=值...]；输出写 <工作目录>/out，超时返回 124
+run_limited() {
+  local script="$1" limit="$2" w="$3" pid wd rc=0
+  shift 3
+  rm -f "$w/timeout"
+  (cd "$ROOT" && for kv in "$@"; do export "$kv"; done && run_script "$script") < /dev/null > "$w/out" 2>&1 &
+  pid=$!
+  ( sleep "$limit"; : > "$w/timeout"; kill -TERM -"$pid"; sleep 2; kill -KILL -"$pid" ) > /dev/null 2>&1 &
+  wd=$!
+  wait "$pid" 2>/dev/null || rc=$?
+  kill -TERM -"$wd" 2>/dev/null || true
+  wait "$wd" 2>/dev/null || true
+  kill -KILL -"$pid" 2>/dev/null || true
+  if [ -f "$w/timeout" ]; then return 124; fi
+  return "$rc"
+}
+
+group_stop() {
+  local p="${1:-}" i=0
+  if [ -z "$p" ]; then return 0; fi
+  kill -TERM -"$p" 2>/dev/null || kill -TERM "$p" 2>/dev/null || true
+  while [ "$i" -lt 30 ] && { kill -0 -"$p" 2>/dev/null || kill -0 "$p" 2>/dev/null; }; do sleep 0.1; i=$((i + 1)); done
+  kill -KILL -"$p" 2>/dev/null || true
+  kill -KILL "$p" 2>/dev/null || true
+  return 0
+}
+
+APP_PID_FILE="$CC/.runtime/app.pid"
+app_stop() {
+  local p=""
+  if [ -f "$APP_PID_FILE" ]; then p="$(tr -cd '0-9' < "$APP_PID_FILE")"; fi
+  if [ -n "$p" ]; then group_stop "$p"; fi
+  rm -f "$APP_PID_FILE"
+  return 0
+}
+
+url_up() {
+  node -e 'fetch(process.argv[1],{redirect:"manual",signal:AbortSignal.timeout(1000)}).then(()=>process.exit(0),()=>process.exit(1))' "$1" 2>/dev/null
+}
+
+url_part() {
+  node -e '
+    try {
+      const u = new URL(process.argv[1]);
+      const k = process.argv[2];
+      if (k === "explicit") console.log(u.port);
+      else if (k === "port") console.log(u.port || (u.protocol === "https:" ? "443" : "80"));
+      else console.log(u.hostname.replace(/^\[|\]$/g, ""));
+    } catch { console.log("") }' "$1" "$2"
+}
+
+port_taken() {
+  node -e '
+    const s = require("net").connect({ host: process.argv[1], port: Number(process.argv[2]) });
+    s.setTimeout(1000);
+    s.on("connect", () => { s.destroy(); process.exit(0) });
+    s.on("timeout", () => { s.destroy(); process.exit(1) });
+    s.on("error", () => process.exit(1));' "$1" "$2" 2>/dev/null
 }
 
 script_of() {
@@ -324,6 +401,265 @@ covers_write_one() {
   mv "$CV.tmp.$$" "$CV"
   covers_unlock
   COVERS_FP="$fp"
+}
+
+G_APP=""
+G_KEEP=0
+G_DONE=0
+G_W=""
+G_T0=0
+G_TOTAL=0
+G_PASSED=0
+G_RG="skip"
+G_EXTRA=""
+G_STEP=0
+
+gate_say() {
+  G_STEP=$((G_STEP + 1))
+  printf '[gate %s] %s\n' "$G_STEP" "$*" >&2
+}
+
+gate_ids() {
+  printf '%s\n' "$1" | { grep -E "^$2 " || true; } | while IFS= read -r line; do
+    printf '%s\n' "$line"
+    printf '%s\n' "$line" | awk '{ print $2 }' >> "$G_W/$3"
+  done
+  return 0
+}
+
+gate_count() {
+  if [ -f "$G_W/$1" ]; then wc -l < "$G_W/$1" | tr -d ' '; else echo 0; fi
+}
+
+gate_write() {
+  local note
+  G_DONE=1
+  note="$(node -e '
+    const fs = require("fs");
+    const [w, result, total, passed, rg, secs, out, extra] = process.argv.slice(1);
+    const ids = n => { try { return fs.readFileSync(`${w}/${n}`, "utf8").split("\n").map(s => s.trim()).filter(Boolean) } catch { return [] } };
+    const j = {
+      result, total: Number(total), passed: Number(passed),
+      failed: ids("failed"), flaky: ids("flaky"), syntax: ids("syntax"), weak: ids("weak"),
+      missing: ids("missing"), vacuous: ids("vacuous"),
+      redgreen: { status: rg, red: ids("red"), green: ids("green") },
+      seconds: Number(secs),
+    };
+    fs.writeFileSync(out + ".tmp", JSON.stringify(j, null, 2) + "\n");
+    fs.renameSync(out + ".tmp", out);
+    const rgText = rg === "skip" ? "跳过" : rg === "old-app-down" ? `旧版起不来（RED ${j.redgreen.red.length}）` : `RED ${j.redgreen.red.length} / GREEN ${j.redgreen.green.length}`;
+    const head = `检测 ${j.passed}/${j.total}`;
+    const lines = {
+      pass: `${head}｜先红后绿 ${rgText}｜反证 ${j.vacuous.length}`,
+      fail: `${head}（失败 ${j.failed.length}：${j.failed.slice(0, 5).join("、")}${j.failed.length > 5 ? "…" : ""}）｜应用保持运行`,
+      green: `${head}｜先红后绿 ${rgText}（GREEN 可疑）`,
+      scripts: `检测脚本不合格：语法 ${j.syntax.length} / 薄弱 ${j.weak.length} / 缺失 ${j.missing.length} / 反证 ${j.vacuous.length}`,
+      "install-failed": "安装依赖失败",
+      "build-failed": "构建失败",
+      "port-busy": `端口 ${extra} 已被占用，应用没启动`,
+      "app-down": "应用起不来",
+      "lint-failed": "需求体检不过，没跑检测",
+      interrupted: "检测中断",
+    };
+    console.log(`检测闸门：${lines[result] || result}`);' \
+    "$G_W" "$1" "$G_TOTAL" "$G_PASSED" "$G_RG" "$(( $(date +%s) - G_T0 ))" "$CC/.runtime/gate.json" "$G_EXTRA" 2>/dev/null)" || note=""
+  if [ -n "$note" ]; then node "$HERE/state.mjs" note "$note" > /dev/null 2>&1 || true; fi
+  return 0
+}
+
+gate_app_stop() {
+  if [ -n "$G_APP" ]; then
+    group_stop "$G_APP"
+    rm -f "$APP_PID_FILE"
+    G_APP=""
+  fi
+  return 0
+}
+
+gate_cleanup() {
+  if [ "$G_KEEP" != 1 ]; then gate_app_stop; fi
+  if [ -n "$G_W" ] && [ "$G_DONE" != 1 ]; then gate_write interrupted; fi
+  if [ -n "$G_W" ]; then rm -rf "$G_W"; fi
+  G_W=""
+  return 0
+}
+
+gate_end() {
+  local result="$1" line="$2" log="${3:-}"
+  printf '%s\n' "$line"
+  if [ -n "$log" ] && [ -f "$log" ]; then tail -n 20 "$log"; fi
+  gate_write "$result"
+  if [ "$result" = pass ]; then exit 0; fi
+  exit 1
+}
+
+gate_main() {
+  local chain="" mods="" x out rc install build addr start host port eport limit dead id fp script end
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --chain) chain="${2:-}"; shift; if [ $# -gt 0 ]; then shift; fi ;;
+      --chain=*) chain="${1#--chain=}"; shift ;;
+      *) mods="$mods ${1//,/ }"; shift ;;
+    esac
+  done
+  G_T0="$(date +%s)"
+  G_W="$(mktemp -d "${TMPDIR:-/tmp}/cc-gate.XXXXXX")"
+  trap 'G_RC=$?; gate_cleanup; exit "$G_RC"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  set -m
+  export PLAYWRIGHT_SKIP_BROWSER_GC=1
+
+  if [ -z "$chain" ] && [ -f "$CC/.runtime/state.json" ]; then
+    chain="$(node -e 'try { const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(s.chain || "") } catch { console.log("") }' "$CC/.runtime/state.json")"
+  fi
+  if [ -z "$(printf '%s' "$mods" | tr -d ' ')" ]; then
+    rc=0
+    out="$(node "$HERE/spec.mjs" regress 2>&1)" || rc=$?
+    if [ "$rc" -ne 0 ]; then gate_end lint-failed "$(printf '%s\nGATE=lint-failed' "$out")"; fi
+    mods="$(printf '%s\n' "$out" | sed -n 's/^MODULES=//p' | tr ',' ' ')"
+  fi
+  mods="$(for x in $mods; do printf '%s\n' "$x"; done | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ *$//')"
+  gate_say "链路 ${chain:--}，模块 ${mods:-（无）}"
+  if [ -z "$mods" ]; then gate_end pass "GATE=pass 0/0"; fi
+
+  if [ -f "$APP_PID_FILE" ]; then
+    gate_say "停掉上次留下的应用（pid $(tr -cd '0-9' < "$APP_PID_FILE")）"
+    app_stop
+  fi
+
+  install="$(proj_cmd 安装)"
+  if [ -n "$install" ]; then
+    gate_say "安装依赖：$install"
+    if ! (cd "$ROOT" && bash -c "$install") < /dev/null > "$CC/.runtime/install.log" 2>&1; then
+      gate_end install-failed "GATE=install-failed" "$CC/.runtime/install.log"
+    fi
+  else
+    gate_say "没有安装命令，跳过安装"
+  fi
+
+  gate_say "登记检测脚本"
+  out="$(bash "$HERE/check-scope.sh" register $mods 2>&1)" || true
+  gate_ids "$out" SYNTAX syntax
+
+  gate_say "核对检测脚本"
+  rc=0
+  out="$(node "$HERE/spec.mjs" lint-scripts $mods 2>&1)" || rc=$?
+  gate_ids "$out" WEAK weak
+  gate_ids "$out" MISSING missing
+  if [ "$rc" -ne 0 ] && [ "$(gate_count weak)" = 0 ] && [ "$(gate_count missing)" = 0 ]; then
+    gate_end lint-failed "$(printf '%s\nGATE=lint-failed' "$out")"
+  fi
+
+  : > "$G_W/covers"
+  for x in $mods; do
+    if [ -f "$CC/test/check/$x/covers.list" ]; then { grep -v '^[[:space:]]*$' "$CC/test/check/$x/covers.list" || true; } >> "$G_W/covers"; fi
+  done
+  G_TOTAL="$(wc -l < "$G_W/covers" | tr -d ' ')"
+
+  gate_say "空环境反证（${G_TOTAL} 个脚本，应用不在、新实例起不来时脚本必须失败）"
+  dead="$(free_port)"
+  while IFS="$TAB" read -r id fp script; do
+    if [ -z "$id" ] || [ ! -f "$ROOT/$script" ]; then continue; fi
+    if run_limited "$script" 15 "$G_W" "CC_BASE_URL=http://127.0.0.1:$dead" "CC_START_CMD=exit 1" "CC_CHECK_TIMEOUT=15"; then
+      echo "VACUOUS $id"
+      printf '%s\n' "$id" >> "$G_W/vacuous"
+    fi
+  done < "$G_W/covers"
+
+  if [ "$(gate_count syntax)" != 0 ] || [ "$(gate_count weak)" != 0 ] || [ "$(gate_count missing)" != 0 ] || [ "$(gate_count vacuous)" != 0 ]; then
+    gate_end scripts "GATE=scripts"
+  fi
+
+  build="$(proj_cmd 构建)"
+  if [ -n "$build" ]; then
+    gate_say "构建：$build"
+    if ! (cd "$ROOT" && bash -c "$build") < /dev/null > "$CC/.runtime/build.log" 2>&1; then
+      gate_end build-failed "GATE=build-failed" "$CC/.runtime/build.log"
+    fi
+  else
+    gate_say "没有构建命令，跳过构建"
+  fi
+
+  eval "$(bash "$HERE/check-scope.sh" browser)"
+  if [ -z "${CC_BROWSER_CHANNEL:-}" ]; then
+    gate_say "没有系统 Chrome，用项目里的 playwright 安装 chromium"
+    bash "$HERE/check-scope.sh" install-browser >&2 || gate_say "浏览器没装上，用到浏览器的脚本会失败"
+  else
+    gate_say "浏览器：系统 Chrome"
+  fi
+
+  addr="$(proj_cmd 地址)"
+  if [ -z "$addr" ]; then addr="http://localhost:3000"; fi
+  start="${CC_START_CMD:-}"
+  if [ -z "$start" ]; then start="$(proj_cmd 启动)"; fi
+  if [ -n "$start" ]; then
+    host="$(url_part "$addr" host)"
+    port="$(url_part "$addr" port)"
+    eport="$(url_part "$addr" explicit)"
+    if [ -n "$port" ] && port_taken "${host:-localhost}" "$port"; then
+      G_EXTRA="$port"
+      gate_end port-busy "GATE=port-busy $port"
+    fi
+    gate_say "启动应用：${start}（${addr}）"
+    if [ -n "$eport" ]; then
+      (cd "$ROOT" && PORT="$eport" exec bash -c "$start") < /dev/null > "$CC/.runtime/app.log" 2>&1 &
+    else
+      (cd "$ROOT" && exec bash -c "$start") < /dev/null > "$CC/.runtime/app.log" 2>&1 &
+    fi
+    G_APP=$!
+    disown "$G_APP" 2>/dev/null || true
+    printf '%s\n' "$G_APP" > "$APP_PID_FILE"
+    limit="${CC_START_TIMEOUT:-120}"
+    case "$limit" in ''|*[!0-9]*|0) limit=120 ;; esac
+    end=$(( $(date +%s) + limit ))
+    rc=1
+    while [ "$(date +%s)" -lt "$end" ]; do
+      if ! kill -0 -"$G_APP" 2>/dev/null && ! kill -0 "$G_APP" 2>/dev/null; then break; fi
+      if url_up "$addr"; then rc=0; break; fi
+      sleep 0.5
+    done
+    if [ "$rc" -ne 0 ]; then gate_end app-down "GATE=app-down" "$CC/.runtime/app.log"; fi
+  else
+    gate_say "没有启动命令，不启动应用"
+  fi
+
+  gate_say "跑检测脚本（${addr}）"
+  rc=0
+  out="$(CC_BASE_URL="$addr" bash "$HERE/check-scope.sh" rerun $mods 2>&1)" || rc=$?
+  gate_ids "$out" FAIL failed
+  gate_ids "$out" FLAKY flaky
+  G_PASSED=$(( G_TOTAL - $(gate_count failed) ))
+  if [ "$rc" -ne 0 ]; then
+    if [ -n "$G_APP" ]; then G_KEEP=1; fi
+    printf 'CC_BASE_URL=%s\n' "$addr"
+    gate_end fail "GATE=fail $(gate_count failed)/$G_TOTAL"
+  fi
+
+  case "$chain" in
+    plan-feature|plan-debug)
+      gate_app_stop
+      gate_say "先红后绿：在旧版本上跑本次新增 / 改动断言"
+      out="$(bash "$HERE/check-scope.sh" redgreen 2>&1)" || true
+      gate_ids "$out" RED red
+      gate_ids "$out" GREEN green
+      gate_ids "$out" MISSING missing
+      if printf '%s\n' "$out" | grep -q '^REDGREEN=skip'; then G_RG=skip
+      elif printf '%s\n' "$out" | grep -q '^REDGREEN=old-app-down'; then G_RG=old-app-down
+      elif [ "$(gate_count green)" != 0 ]; then G_RG=green
+      else G_RG=ok
+      fi
+      if [ "$(gate_count green)" != 0 ]; then gate_end green "GATE=green $(gate_count green)"; fi
+      if [ "$(gate_count missing)" != 0 ]; then gate_end scripts "GATE=scripts"; fi
+      ;;
+    *)
+      G_RG=skip
+      ;;
+  esac
+
+  gate_app_stop
+  gate_end pass "GATE=pass $G_TOTAL/$G_TOTAL"
 }
 
 case "$SUB" in
@@ -595,10 +931,7 @@ case "$SUB" in
       exec 2>/dev/null
       if [ -n "$APPWD" ]; then kill -TERM -"$APPWD" 2>/dev/null || true; fi
       if [ -n "$APP" ]; then
-        kill -TERM -"$APP" 2>/dev/null || true
-        local i=0
-        while [ "$i" -lt 30 ] && kill -0 -"$APP" 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
-        kill -KILL -"$APP" 2>/dev/null || true
+        group_stop "$APP"
         APP=""
       fi
       if [ -L "$WT/node_modules" ]; then rm -f "$WT/node_modules"; fi
@@ -631,7 +964,7 @@ case "$SUB" in
       END=$(( $(date +%s) + LIMIT ))
       while [ "$(date +%s)" -lt "$END" ]; do
         if ! kill -0 "$APP" 2>/dev/null; then break; fi
-        if node -e 'fetch(process.argv[1],{redirect:"manual",signal:AbortSignal.timeout(1000)}).then(()=>process.exit(0),()=>process.exit(1))' "$OLD" 2>/dev/null; then
+        if url_up "$OLD"; then
           UP=1
           break
         fi
@@ -647,17 +980,7 @@ case "$SUB" in
           echo "MISSING $ID"
           continue
         fi
-        rm -f "$RGW/timeout"
-        (cd "$ROOT" && export CC_BASE_URL="$OLD" CC_APP_DIR="$WT" && run_script "$SCRIPT") < /dev/null > "$RGW/out" 2>&1 &
-        PID=$!
-        ( sleep "$LIMIT"; : > "$RGW/timeout"; kill -TERM -"$PID"; sleep 2; kill -KILL -"$PID" ) > /dev/null 2>&1 &
-        WD=$!
-        RC=0
-        wait "$PID" 2>/dev/null || RC=$?
-        kill -TERM -"$WD" 2>/dev/null || true
-        wait "$WD" 2>/dev/null || true
-        kill -KILL -"$PID" 2>/dev/null || true
-        if [ -f "$RGW/timeout" ] || [ "$RC" -ne 0 ]; then
+        if ! run_limited "$SCRIPT" "$LIMIT" "$RGW" "CC_BASE_URL=$OLD" "CC_APP_DIR=$WT"; then
           echo "RED $ID"
         else
           N_GREEN=$((N_GREEN + 1))
@@ -715,8 +1038,17 @@ case "$SUB" in
     esac
     ;;
 
+  gate)
+    gate_main "$@"
+    ;;
+
+  stop)
+    app_stop
+    exit 0
+    ;;
+
   *)
-    echo "用法: bash check-scope.sh scope | assertions | covers [清单] | covers-write <模块码> <断言号> <脚本> | register [模块码...] | redgreen | browser | install-browser | deps [深度] | rerun [模块码...] | pass [范围] | fail <n> [说明] | verify"
+    echo "用法: bash check-scope.sh scope | assertions | covers [清单] | covers-write <模块码> <断言号> <脚本> | register [模块码...] | redgreen | browser | install-browser | deps [深度] | rerun [模块码...] | gate [--chain 链路] [模块码...] | stop | pass [范围] | fail <n> [说明] | verify"
     exit 64
     ;;
 esac

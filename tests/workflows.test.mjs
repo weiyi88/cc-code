@@ -269,6 +269,7 @@ test('fix round：lint-scripts 的 WEAK / MISSING 按脚本问题处理，补真
   await run({ mode: 'round', modules: [{ code: 'B', file: 'b.md', failures: [{ id: 'A-B-1', output: 'SYNTAX A-B-1 Unexpected token' }] }] }, h2.agent, h2.parallel, h2.pipeline, () => {}, () => {});
   const t2 = h2.calls.find(c => c.label === '判定:B').prompt;
   assert.match(t2, /SYNTAX 就修好语法/);
+  assert.match(t2, /VACUOUS 就让脚本真的请求被测应用/);
 });
 
 test('fix diagnose：只派检测员诊断，不派 dev', async () => {
