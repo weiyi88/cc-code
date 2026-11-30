@@ -113,21 +113,22 @@ test('build：每份 scriptWork 一个检测员，label 带份号，写脚本调
   assert.doesNotMatch(h.calls.find(c => c.label === '检测脚本:TD#2').prompt, /A-TD-1/);
 });
 
-test('build：有疑问、未完成或返回 null 的模块挂起，不级联，依赖它的模块照常', async () => {
+test('build：有未实现的疑问、未完成或返回 null 的模块挂起；已按推荐实现的疑问不挂起；不级联', async () => {
   const run = load('build.workflow.js');
   const h = harness(label => {
     const code = label.slice(3);
     if (code === 'A') return { module: 'A', files: [], complete: true, questions: [{ question: '锁定多久？', recommend: '15 分钟' }] };
     if (code === 'C') return null;
     if (code === 'D') return { module: 'D', files: [], complete: false, questions: [] };
+    if (code === 'F') return { module: 'F', files: [], complete: true, questions: [{ question: '空筛选显示什么？', recommend: '还没有待办', implemented: true }] };
     return { module: code, files: [], complete: true, questions: [] };
   });
-  const res = await run({ modules: [mod('A', ['DONE']), mod('B', ['A']), mod('C'), mod('D'), mod('E', ['C', 'D'])], scriptWork: [] }, h.agent, h.parallel, h.pipeline, noop, noop);
-  assert.deepEqual(res.done, ['B', 'E']);
+  const res = await run({ modules: [mod('A', ['DONE']), mod('B', ['A']), mod('C'), mod('D'), mod('E', ['C', 'D']), mod('F')], scriptWork: [] }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.deepEqual(res.done, ['B', 'E', 'F']);
   assert.deepEqual(res.suspended, ['A', 'C', 'D']);
   assert.equal(h.byLabel['开发:B'], 1);
   assert.equal(h.byLabel['开发:E'], 1);
-  assert.equal(res.devReports.length, 5);
+  assert.equal(res.devReports.length, 6);
   assert.equal(res.devReports[2].complete, false);
 });
 

@@ -36,7 +36,7 @@ const DEV_SCHEMA = {
     files: { type: 'array', items: { type: 'string' } },
     complete: { type: 'boolean' },
     outOfScope: { type: 'array', items: { type: 'object', properties: { file: { type: 'string' }, reason: { type: 'string' } }, required: ['file', 'reason'] } },
-    questions: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, recommend: { type: 'string' } }, required: ['question', 'recommend'] } },
+    questions: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, recommend: { type: 'string' }, implemented: { type: 'boolean' } }, required: ['question', 'recommend', 'implemented'] } },
     note: { type: 'string' },
   },
   required: ['module', 'files', 'complete'],
@@ -75,7 +75,7 @@ ${contractsText(m)}要实现的断言：${(m.asserts || []).join('、') || '（�
 只准写：${(m.write || []).join('、')}。范围外的文件哪怕一行也不动，写进 outOfScope（文件 + 原因）。
 ${commonPart}工作区里已有本模块的实现（上次中断留下的）就先核对、只补缺的。
 需求文件里的页面元素 testid、路由、接口方法与路径必须照写，检测员按它们写脚本。
-需求没写清、且会改变用户看得到的结果的，不发明：这部分不做，写进 questions（一句业务语言问题 + 推荐答案），其余照做；内部实现细节自己定。
+需求没写清、且会改变用户看得到的结果的，写进 questions（一句业务语言问题 + 推荐答案 + implemented）：推荐答案是常见做法、改起来代价小 → 按推荐实现并标 implemented: true；会影响业务规则或别的模块 → 这部分不做，标 implemented: false。其余照做；内部实现细节自己定。
 ${ANSWERS ? `主会话对上一轮疑问的回答（按此执行）：\n${ANSWERS}\n` : ''}纪律：⛔ 运行任何安装命令（npm / pnpm / yarn install、playwright install 等）、⛔ 启动服务、⛔ 跑任何检查或测试、⛔ 写测试；依赖只写进依赖声明文件，安装由检测阶段统一做。
 完成后按结构化格式交回：module、files（列全改动文件）、complete（本模块断言涉及的功能是否全部实现）、outOfScope、questions、note。`
 }
@@ -110,7 +110,7 @@ async function runDev(m, i) {
     return
   }
   devReports[i] = res
-  const blocked = !res.complete || (Array.isArray(res.questions) && res.questions.length > 0)
+  const blocked = !res.complete || (Array.isArray(res.questions) && res.questions.some(q => !q || q.implemented !== true))
   state.set(m.code, blocked ? '挂起' : '完成')
 }
 

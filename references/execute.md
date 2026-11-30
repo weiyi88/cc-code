@@ -27,7 +27,8 @@
 
 | 返回 | 主会话做什么 |
 | --- | --- |
-| `questions`（dev 的疑问） | 先用自己的规划上下文与需求文件回答：能答的写进一个 JSON 文件，运行 `node $P/scripts/spec.mjs build-args --codes <码,码> --answers <文件> > .cc-code/.runtime/build-args.json`，再调一次 build.workflow.js（只补一轮）；答不了的（需要开发者定业务规则）→ `spec.mjs set-status <码> 挂起`，记进最终报告 |
+| `questions` 里 implemented 为 true 的 | dev 已按推荐实现：主会话同意就不补跑，只把这些「替你定了」的项列进最终报告；不同意才按下一行补跑 |
+| `questions`（implemented 为 false，或主会话不同意推荐） | 先用自己的规划上下文与需求文件回答：能答的写进一个 JSON 文件，运行 `node $P/scripts/spec.mjs build-args --codes <码,码> --answers <文件> > .cc-code/.runtime/build-args.json`，再调一次 build.workflow.js（只补一轮）；答不了的（需要开发者定业务规则）→ `spec.mjs set-status <码> 挂起`，记进最终报告 |
 | `outOfScope`（越界） | 判断该文件归谁：归正在开发的模块 → 小改动主会话自己补上；需要调整模块写入路径 → 记进最终报告，⛔ 改需求文件 |
 | `scriptReports.blocked`（断言写不成脚本） | 记进最终报告「需求要补」，该断言本次算未验证 |
 | 子 agent 没有返回 | 用 `build-args --codes <码>` 对该模块再调一次；仍失败 → set-status 挂起，记进报告 |
