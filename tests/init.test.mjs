@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { PLUGIN, tempProject, bash } from './helpers.mjs';
 
 test('新项目：目录、入口、宪法、.gitignore、权限白名单、版本戳、status.md', () => {
@@ -59,6 +60,15 @@ test('只升不降：项目版本比插件新时拒绝且不改文件；旧版�
   assert.match(fs.readFileSync(path.join(d, '.cc-code/CLAUDE.md'), 'utf8'), /改过$/);
   fs.writeFileSync(path.join(d, '.cc-code/.cc-code_version'), '1.0.0\n');
   assert.match(bash('init.sh', [d], d).out, /MODE=upgrade/);
+});
+
+test('空 git 仓库也能完整初始化（统计代码文件为空时不能中途退出）', () => {
+  const d = tempProject({ git: false, init: false });
+  execFileSync('git', ['init', '-q'], { cwd: d });
+  const r = bash('init.sh', [d], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /INIT=ok/);
+  assert.match(r.out, /CODE=empty/);
 });
 
 test('init.sh 零删除', () => {

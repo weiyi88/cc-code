@@ -81,7 +81,7 @@ printf '%s\n' "$PV" > "$STAMP"
 
 CODE="empty"
 if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  N="$(git -C "$ROOT" ls-files | grep -v -e '^\.cc-code/' -e '^\.claude/' -e '^CLAUDE\.md$' -e '^\.gitignore$' | wc -l | tr -d ' ')"
+  N="$(git -C "$ROOT" ls-files | { grep -v -e '^\.cc-code/' -e '^\.claude/' -e '^CLAUDE\.md$' -e '^\.gitignore$' || true; } | wc -l | tr -d ' ')"
   [ "$N" -gt 0 ] && CODE="existing"
 else
   N="$(find "$ROOT" -mindepth 1 -maxdepth 1 ! -name '.*' ! -name 'CLAUDE.md' | wc -l | tr -d ' ')"

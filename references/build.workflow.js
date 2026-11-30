@@ -59,7 +59,7 @@ function devPrompt(m) {
   return `模式：模块开发。项目根：${ROOT}。
 模块：${m.code} ${m.name}。需求文件：${ROOT}/${m.file.replace(/^\.\//, '')}（读全文）；总览：${INDEX}（只读需求摘要、端与形态、全局规则、项目命令）${DESIGN ? `；视觉数值：${DESIGN}（只读）` : ''}。
 要实现的断言：${(m.asserts || []).join('、') || '（见需求文件）'}。
-只准写：${(m.write || []).join('、')}。范围外的文件哪怕一行也不动，写进 outOfScope（文件 + 原因）。
+只准写：${(m.write || []).join('、')}。范围外的文件哪怕一行也不动，写进 outOfScope（文件 + 原因）；依赖安装产生的锁文件与依赖目录不算越界。
 ${commonPart}
 工作区里已有本模块的实现（上次中断留下的）就先核对、只补缺的。
 需求文件里的页面元素 testid、路由、接口方法与路径必须照写，检测员按它们写脚本。
@@ -73,7 +73,8 @@ function scriptPrompt(w) {
 模块：${w.code}。需求文件：${ROOT}/${w.file.replace(/^\.\//, '')}；总览：${INDEX}（只读「项目命令」与「端与形态」）。
 要写的断言：${list}。
 此时业务代码可能还在写，⛔ 读业务代码、⛔ 运行脚本去打应用；脚本只依据需求原文（断言、页面 testid 与路由、接口方法与路径）。
-每条断言一个脚本：${ROOT}/.cc-code/test/check/${w.code}/<断言号>.mjs（Node 18+，接口用 fetch，页面用 playwright 的 chromium）；地址取环境变量 CC_BASE_URL，缺省用「项目命令」里的地址；通过退出码 0，不通过退出码 1，并在最后一行打印「期望 X，实际 Y」。脚本零注释。
+每条断言一个脚本：${ROOT}/.cc-code/test/check/${w.code}/<断言号>.mjs（Node 18+，接口用 fetch，页面用 import { chromium } from 'playwright'，playwright 由「公共」模块装在项目开发依赖里）；地址取环境变量 CC_BASE_URL，缺省用「项目命令」里的地址；页面元素按 data-testid 属性定位；通过退出码 0，不通过退出码 1，并在最后一行打印「期望 X，实际 Y」。脚本零注释。
+脚本运行时当前目录是项目根；多个脚本会并发跑在同一个服务上，每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据；断言要求全新或空的环境时，用「项目命令」里的启动命令另起一个实例（PORT 换成空闲端口），测完关掉。
 写完一个就登记：bash ${P}/scripts/check-scope.sh covers-write ${w.code} <断言号> .cc-code/test/check/${w.code}/<断言号>.mjs（在项目根运行）。
 只检查断言原文写了的内容，⛔ 加严或放宽。断言含糊到无法写成脚本的，不写，写进 blocked（断言号 + 一句原因）。
 可以用 node --check 检查语法。完成后按结构化格式交回：module、written、blocked、note。`
