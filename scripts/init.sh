@@ -7,6 +7,11 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN="$(cd "$HERE/.." && pwd)"
+case "${1:-}" in
+  -h|--help) echo "用法: bash init.sh [项目根，缺省当前目录]"; exit 0 ;;
+  -*) echo "ERROR=未知参数 $1（用法: bash init.sh [项目根]）"; exit 2 ;;
+esac
+if [ -n "${1:-}" ] && [ ! -d "$1" ]; then echo "ERROR=目录不存在：$1"; exit 2; fi
 ROOT="$(cd "${1:-$(pwd)}" && pwd)"
 CC="$ROOT/.cc-code"
 STAMP="$CC/.cc-code_version"

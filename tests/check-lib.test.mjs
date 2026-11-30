@@ -40,7 +40,7 @@ function script(d, name, body) {
 
 function exec(d, file, env = {}) {
   const start = Date.now();
-  const r = spawnSync('node', [file], { cwd: d, encoding: 'utf8', env: { ...process.env, ...env }, timeout: 60000 });
+  const r = spawnSync('node', [file], { cwd: d, encoding: 'utf8', env: { ...process.env, CC_CHECK_TIMEOUT: '110', ...env }, timeout: 120000 });
   const lines = (r.stdout || '').trim().split('\n');
   return { code: r.status, last: lines[lines.length - 1], out: `${r.stdout}${r.stderr}`, ms: Date.now() - start };
 }

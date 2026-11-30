@@ -26,14 +26,14 @@
    │  选「批准，并切换到自动模式」（无交互模式：对话里明确批准后由 state.mjs submit 提交）
    │  钩子 / submit：脚本把需求写入 .cc-code/，阶段 → 执行中
    ▼
- agent-mvp / agent-feature / agent-uiux（自动）
-   │  Workflow：所有模块按约定同时开发，检测员同时按断言写脚本（每人 ≤4 条）
-   │            共用槽位池 = profile 并发上限（auto = min(16, CPU − 2)），dev 优先
-   ▼
- check-fix（自动）
-   │  gate 一条命令：安装 → 登记并核对脚本 → 空环境反证 → 构建启动 → 跑检测脚本
-   │                → 先红后绿（plan-feature / plan-debug：新断言在旧版本上必须失败）
-   │  没过：判定（代码错 / 脚本错 / 需求矛盾）→ 修复，轮数上限取 profile，再跑 gate
+ agent-mvp / agent-feature / agent-uiux（plan-debug 为 check-fix，自动）
+   │  主会话只调一次执行工作流，循环由脚本控制：
+   │  开发：所有模块按约定同时开发，检测员同时按断言写脚本（每份条数取 build-args）
+   │        共用槽位池 = profile 并发上限（auto = min(16, CPU − 2)），dev 优先
+   │  检测：gate 分两段：安装 → 登记并核对脚本 → 空环境反证 → 零注释 → 构建；启动 → 跑检测脚本
+   │        → 先红后绿（plan-feature / plan-debug：新断言在旧版本上必须失败）
+   │  没过：按 gate 给出的下一步判定（代码错 / 脚本错 / 需求矛盾）→ 修复，轮数上限取 profile，再跑 gate
+   │  收尾：一条命令改状态、记指纹、写 report.json
    ▼
  最终报告，在 pr 前停下
    │
@@ -115,7 +115,7 @@
 
 唯一源在仓库根 `CLAUDE.md`，init 时注入生成项目：① 能用脚本就不用 LLM ② 只看结果是否符合需求 ③ 开发者只操心业务逻辑与前端原型 ④ 生成项目零注释。
 
-当前版本 2.3.0。设计说明见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。旧版（多角色架构）保留在标签 `v1.27.8-final`。
+当前版本 2.4.0。设计说明见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。旧版（多角色架构）保留在标签 `v1.27.8-final`。
 
 ## License
 

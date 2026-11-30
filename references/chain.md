@@ -18,19 +18,19 @@
    │        钩子 / submit：脚本把需求明细写入 .cc-code/，记下批准前的版本与本次新增 / 改动的断言，
    │              阶段 → 执行中（plan-debug → 检测中）
    ▼
- agent-*  ── 工作流并发：模块按契约全部同时开发，检测员同时按断言写检测脚本（只写不跑）
-   │        阶段 → 检测中
-   ▼
- check-fix ── 补脚本（plan-debug 同时按修复方案修）
-   │          → gate：一条命令完成 安装 → 登记 → 核对脚本 → 空环境反证 → 构建启动
-   │                  → 重跑检测 → 先红后绿（仅 plan-feature / plan-debug）→ 停应用
-   │          → 没过：按 gate 输出的 NEXT 重写脚本或修复（上限取 profile），再跑 gate
+ agent-*（plan-debug 为 check-fix）── 主会话只调一次执行工作流 chain.workflow.js，循环全由脚本控制：
+   │   开发：模块按契约全部同时开发，检测员同时按断言写检测脚本（只写不跑；各自用命令领任务单）
+   │         plan-debug：补脚本 + 按修复方案修；阶段 → 检测中
+   │   检测：runner 分两段跑 gate（准备：安装 → 登记 → 核对 → 空环境反证 → 零注释 → 构建；
+   │         检测：启动 → 重跑 → 先红后绿（仅 plan-feature / plan-debug）→ 停应用）
+   │   没过：按 gate 输出的 NEXT 修复 / 诊断 / 重写脚本 / 删注释 / 停止（上限取 profile），再跑 gate
+   │   收尾：finish 一条命令改模块状态、记指纹、推进阶段、写 report.json
    │        阶段 → 待 pr 或 待处理
    ▼
  最终报告，在 pr 前停下
 ```
 
-**主会话轮数是 token 的主要来源**（实测主会话占 99%，每轮约 17 万上下文）：能合并的命令合并（`&&` 串在一次 Bash 里，或用 gate / context / submit 这类一条做完的命令），⛔ 把一条命令能做完的事拆成多轮逐条运行。
+**主会话轮数是 token 的主要来源**（实测主会话占 99%，执行阶段曾占其中 79%，所以执行阶段整体交给工作流）：能合并的命令合并（`&&` 串在一次 Bash 里，或用 gate / context / submit 这类一条做完的命令），⛔ 把一条命令能做完的事拆成多轮逐条运行。
 
 ## 二、阶段与谁推进
 
@@ -39,7 +39,7 @@
 | 空闲 / 待 pr / 待处理 | — | plan-* | plan-* 第一步 `node $P/scripts/state.mjs start <链路>` |
 | 规划中 | plan-* | 只读探查、写计划文件、提问 | 开发者批准，钩子自动推进；没有规划模式时开发者明确批准后 `state.mjs submit <文件>` |
 | 执行中 | 钩子 | agent-*（入口 `state.mjs require executing --exec <名称>`） | agent-* 结束时 `state.mjs advance checking` |
-| 检测中 | agent-* 或钩子 / submit（plan-debug） | check-fix（入口 `state.mjs require checking`） | check-fix 结束时 `state.mjs advance done` 或 `advance blocked --note <原因>` |
+| 检测中 | 执行工作流开发完成后，或钩子 / submit（plan-debug） | check-fix（入口 `state.mjs require checking`；中断后续跑也用它） | 执行工作流收尾时 `check-scope.sh finish pass|fail`（内部推进到 done 或 blocked） |
 
 - 阶段只经 `state.mjs` 改，⛔ 手改 `.runtime/state.json` 或 `status.md`。
 - 执行中 / 检测中时，钩子会拦住中途停下；有后台工作流在跑时放行，等完成通知后继续。
@@ -53,7 +53,7 @@
 | --- | --- |
 | `.cc-code/prd/_index.md`、`.cc-code/prd/<码>-<名>.md`、`.cc-code/design.md` | 只经确认包（批准后钩子调 `spec.mjs apply-plan` 写入）；⛔ 在链路里用 Write / Edit 直接改 |
 | 模块表「状态」列 | `node $P/scripts/spec.mjs set-status <码> <待开发|已完成|挂起>` |
-| `.cc-code/test/check/<码>/` | 检测员只写脚本（基于 `.cc-code/test/check/check-lib.mjs`）；语法检查与 `covers.list` 登记只由 check-fix 的 `bash $P/scripts/check-scope.sh gate`（内部做 register）统一做 |
+| `.cc-code/test/check/<码>/` | 检测员只写脚本（基于 `.cc-code/test/check/check-lib.mjs`）；语法检查与 `covers.list` 登记只由执行工作流里的 `bash $P/scripts/check-scope.sh gate`（内部做 register）统一做 |
 | `.cc-code/status.md`、`.cc-code/.runtime/` | 只由脚本写 |
 | 业务代码 | 执行中 / 检测中由 dev（或主会话的小修复）写；规划中⛔ 改任何文件 |
 
@@ -99,7 +99,7 @@
 | 修改对比表、执行预估 | 写完需求明细后运行 `node $P/scripts/spec.mjs summary <计划文件>`，把输出原样贴进这两节；⛔ 手写或改数字 |
 | 待确认 | 「我替你定了」的项，附依据 |
 | 需求明细 | 有变化的文件，每个文件给完整新内容，用 `<!-- cc-code:file 路径 -->` 与 `<!-- cc-code:end -->` 包起来；路径只能是 `prd/<文件>.md` 或 `design.md` |
-| 待开发标记 | 改了哪个模块的需求，就同时放 `prd/_index.md` 并把该模块状态改为「待开发」；改了 design.md，「公共」模块也改为「待开发」。agent-* 只开发「待开发」的模块，check-fix 全过后由脚本改为「已完成」 |
+| 待开发标记 | 改了哪个模块的需求，就同时放 `prd/_index.md` 并把该模块状态改为「待开发」；改了 design.md，「公共」模块也改为「待开发」。agent-* 只开发「待开发」的模块，检测全过后由 finish 改为「已完成」 |
 | 修复方案 | 仅 plan-debug：问题在哪（文件:行，期望 X，实际 Y）、原因、改法、影响范围、回归断言 |
 | 结尾提示 | 请开发者选「批准，并切换到自动模式」 |
 
@@ -127,11 +127,11 @@
 | 安装、构建、启动、跑检测脚本、先红后绿 | 主会话运行一条 `check-scope.sh gate`（工作流脚本不能运行命令） |
 | Workflow 不可用或报错 | 退回为一条消息同时派多个 Agent，任务单与工作流里的提示词相同 |
 
-- 开发者运行 plan-* 即同意本链路使用 Workflow 与多个子 agent 并发（agent-* 与 check-fix 会用到）。
+- 开发者运行 plan-* 即同意本链路使用 Workflow 与多个子 agent 并发（执行工作流会用到）。
 - 并发：一个共用槽位池，上限 = profile 的 workflow.concurrency（auto = min(16, CPU 核数 − 2)），dev 优先占槽；模块契约先行，全部模块同时开工（不等依赖模块完成）；检测员每份任务 ≤4 条断言。数值由 `spec.mjs build-args` 算好，⛔ 手填。
 - 模块多时一次工作流的 agent 数会超过会话默认规模指引；按本条执行，⛔ 为了压规模而减少并发。会话设置不允许时，工作流内部按上限排队，不丢任务。
 - 子 agent 类型：dev = `cc-code:dev`，检测员 = `cc-code:checker`；⛔ 用 general-purpose（实测它首轮装入全部 MCP 工具说明，约 15.8 万 token）。
-- 检测员只写脚本，⛔ 查语法、登记、运行、安装；这些由 check-fix 的 gate 统一做。工作流结果的 note 一律中文、120 字以内。
+- 检测员只写脚本，⛔ 查语法、登记、运行、安装；这些由执行工作流里的 gate 统一做。工作流结果的 note 一律中文、120 字以内。
 
 ## 八、对开发者说话
 

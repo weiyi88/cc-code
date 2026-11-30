@@ -19,9 +19,9 @@
 | background | #FFFFFF | #0B0B0C | 页面底色 |
 | foreground | #0B0B0C | #EDEDED | 正文 |
 | muted | #F4F4F5 | #18181B | 次级底色 |
-| muted-foreground | #71717A | #A1A1AA | 次级文字 |
+| muted-foreground | #63636B | #A1A1AA | 次级文字 |
 | border | #E4E4E7 | #27272A | 分隔线、输入框边 |
-| primary | #2563EB | #3B82F6 | 主按钮、链接、焦点 |
+| primary | #2563EB | #2563EB | 主按钮、链接、焦点 |
 | primary-foreground | #FFFFFF | #FFFFFF | 主色上的文字 |
 | success | #16A34A | #22C55E | 成功 |
 | warning | #D97706 | #F59E0B | 警告 |

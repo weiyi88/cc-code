@@ -16,6 +16,7 @@ export const meta = {
 //            failures 也可以来自 check-scope.sh register / spec.mjs lint-scripts：output 为「SYNTAX …」「WEAK … 缺少：…」「MISSING …」，以及 check-scope.sh gate 的「VACUOUS …」，按脚本问题处理；
 //            gate 的「COMMENT <文件>:<行> <原文>」（零注释检查，id = 文件:行）：.cc-code/test/ 下的按脚本问题，其余按代码问题
 //   concurrency, devAgentType, checkerAgentType
+//   baseUrl: gate 留着运行的应用地址（CC_BASE_URL），可空
 //   waitMs: 检测脚本每次等待的上限（毫秒，与 build-args.json 同源），缺省 10000
 
 const cfg = args || {}
@@ -26,6 +27,7 @@ const ROUND = cfg.round || 1
 const MODULES = (Array.isArray(cfg.modules) ? cfg.modules : []).filter(m => Array.isArray(m.failures) && m.failures.length)
 const LIMIT = cfg.concurrency || 3
 const WAIT_SEC = Number((Math.max(1000, Number(cfg.waitMs) || 10000) / 1000).toFixed(1))
+const BASE = cfg.baseUrl || ''
 const DEV_TYPE = cfg.devAgentType || 'cc-code:dev'
 const CHECK_TYPE = cfg.checkerAgentType || 'cc-code:checker'
 
@@ -106,10 +108,10 @@ function triagePrompt(m) {
     : ''
   return `模式：判定失败原因。项目根：${ROOT}。第 ${ROUND} 轮。
 模块：${m.code}。需求文件：${ROOT}/${m.file.replace(/^\.\//, '')}。检测脚本目录：${ROOT}/.cc-code/test/check/${m.code}/。
-应用已由主会话启动，地址在环境变量 CC_BASE_URL（没有就用 _index.md「项目命令」里的地址）。
+${BASE ? `应用已由检测阶段启动并保持运行，地址：${BASE}。` : '应用没有在运行（这类问题通常不用启动应用就能判定）；需要时地址见 _index.md「项目命令」，⛔ 自己启动服务。'}
 失败的断言与脚本输出：
 ${failureText(m)}
-${lint}${comment}逐条判定，可以单独运行该断言的脚本（在项目根运行，带上环境变量：CC_BASE_URL=<应用地址> CC_BROWSER_CHANNEL="$CC_BROWSER_CHANNEL" node <脚本路径>），也可以读业务代码定位；⛔ 运行 playwright install 或任何安装命令：
+${lint}${comment}逐条判定，可以单独运行该断言的脚本（在项目根运行，带上环境变量：CC_BASE_URL=${BASE || '<应用地址>'} CC_BROWSER_CHANNEL="$CC_BROWSER_CHANNEL" node <脚本路径>），也可以读业务代码定位；⛔ 运行 playwright install 或任何安装命令：
 - code：代码没满足断言原文 → 写清期望、实际、证据（脚本输出或请求结果）、涉及文件
 - script：脚本本身写错或不够严（选择器、地址、等待时机、与断言原文不符、缺记号）→ 直接重写好脚本：一个脚本只判一条断言，基于公共库（${LIB}），用 run 包住、expect 判定、按 data-testid 定位、每次等待最多 ${WAIT_SEC} 秒（WAIT）、⛔ 断言依赖全局状态、零注释；⛔ 放宽断言原文要求的任何东西；⛔ 登记（断言原文没变，登记不用动）
 - spec：断言原文自相矛盾或无法判定 → 写清哪里矛盾
@@ -124,7 +126,7 @@ function fixPrompt(m, items) {
 不符合清单：
 ${items.map(i => `- ${i.id}：期望 ${i.expected || '见断言'}；实际 ${i.actual || '见证据'}；证据 ${i.evidence || '-'}；疑似位置 ${(i.files || []).join('、') || '-'}`).join('\n')}${plan}
 只改代码，⛔ 改需求文件与检测脚本，⛔ 写测试。
-纪律：⛔ 运行任何安装命令（npm / pnpm / yarn install、playwright install 等）、⛔ 启动服务、⛔ 跑任何检查或测试；新增依赖只写进依赖声明文件，安装与重跑检测由主会话统一做。
+纪律：⛔ 运行任何安装命令（npm / pnpm / yarn install、playwright install 等）、⛔ 启动服务、⛔ 跑任何检查或测试；新增依赖只写进依赖声明文件，安装与重跑检测由检测阶段统一做。
 需要人决定的写进 questions。按结构化格式交回 module、files、fixed、outOfScope、questions、note（中文、120 字以内）。`
 }
 

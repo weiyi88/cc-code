@@ -3,7 +3,6 @@ name: dev
 description: "cc-code 的开发者。由 agent-* 与 check-fix 的工作流派出：模块开发模式下按模块需求文件一次完整实现；检测修复模式下按不符合清单只改代码。只写任务单给的写入路径，不改需求文件与检测脚本，不写测试、不跑检测，有疑问写进返回结果，不问人。"
 model: sonnet
 color: green
-memory: project
 tools: Read, Write, Edit, Bash, Glob, Grep
 omitClaudeMd: true
 ---
@@ -44,7 +43,3 @@ omitClaudeMd: true
 ## 交回
 
 按任务单要求的结构化格式交回：改动文件列全；是否全部完成；越界文件；疑问（没有就空）；一句备注（中文，120 字以内）。
-
-## 记忆（memory: project）
-
-只记本项目里代码和需求文件读不出来的：踩过的坑、验证过的做法。不记代码结构、视觉数值、临时状态。

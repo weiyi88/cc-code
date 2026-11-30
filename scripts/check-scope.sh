@@ -32,7 +32,26 @@
 #                      最后一行 GATE=pass n/n | fail 失败数/总数（前一行 CC_BASE_URL=，应用保持运行）| scripts | comments n | green n |
 #                      install-failed | build-failed（后附日志末 20 行）| port-busy 端口 | app-down（后附日志末 20 行）| lint-failed | profile-bad。
 #                      项目命令取 prd/_index.md「七、项目命令」的安装 / 构建 / 启动 / 地址（- / 无 / 空 = 没有）。
-#                      每次写 .runtime/gate.json 并 state.mjs note 一行摘要；pass 退出 0，其余退出 1
+#                      每次写 .runtime/gate.json 并 state.mjs note 一行摘要；pass 退出 0，其余退出 1。
+#                      gate.json 的 commentModules 与 comments 等长：每处注释所在文件的模块码（owners 计算，
+#                      .cc-code/test/check/<码>/ 下取 <码>，归不到模块写 -）
+#   gate --stage prepare|run [--chain 链路] [模块码...]
+#                      分两段跑（每段都在 10 分钟内）：不给 --stage = 整段。
+#                      prepare 跑到构建为止（读配置 → 停旧应用 → 安装 → 登记 → 核对 → 空环境反证 → 零注释 → 构建），
+#                      顺利时最后一行 GATE=prepared <脚本总数>、退出 0，gate.json 的 result = prepared（轮数不变）；
+#                      中途失败的输出与计数和整段相同。
+#                      run 从浏览器开始（浏览器 → 启动 → 重跑 → 先红后绿 → 停应用），链路与模块缺省取 prepare 记下的；
+#                      gate.json 不是 prepared、plan 与 state.json 不同、或给的链路 / 模块与 prepare 不同时
+#                      只输出 GATE=not-prepared、退出 1，不写 gate.json、不计轮数；其余结果与整段相同，seconds 两段累计
+#   finish pass|fail [--scope 范围说明] [--note 一句结果] [--modules "A B"]
+#                      一条命令收尾。pass：模块（缺省 = 全部「待开发」）逐个 set-status 已完成 → pass → state advance done；
+#                      fail：stop → fail <n>（n = gate.json 的 failed + syntax + weak + missing + vacuous，至少 1）→ state advance blocked。
+#                      阶段不对（pass 要检测中，fail 要检测中或执行中）不做任何改动。两者都原子写 .runtime/report.json：
+#                      result / chain / plan / scope / note / total / passed / failed / flaky / redgreen{status,red,green} /
+#                      fixRound / scriptRound / comments / commentModules / commentStatus / modulesDone / changedFiles / seconds；
+#                      changedFiles = 相对 base.json 的 commit（没有就 HEAD）的改动 + 未跟踪非忽略文件，
+#                      去掉 .cc-code/.runtime/ 与 .cc-code/status.md，最多 200 个。
+#                      stdout 只有一行 FINISH=pass|fail report=.cc-code/.runtime/report.json；任一步失败 FINISH=error <步骤>、退出 1
 #   stop               停掉 gate 留下的应用（.runtime/app.pid 的进程组），没有就静默退出 0
 #   pass [范围说明]    检测符合：基线前移，写入状态
 #   fail <n> [说明]    检测不符合（n 项）：写入状态
@@ -432,6 +451,8 @@ G_PASSED=0
 G_RG="skip"
 G_EXTRA=""
 G_STEP=0
+G_CHAIN=""
+G_MODS=""
 
 gate_say() {
   G_STEP=$((G_STEP + 1))
@@ -455,14 +476,15 @@ gate_write() {
   G_DONE=1
   note="$(node -e '
     const fs = require("fs");
-    const [w, result, total, passed, rg, secs, out, extra, plan, fix, script, comment, cstat] = process.argv.slice(1);
+    const [w, result, total, passed, rg, secs, out, extra, plan, fix, script, comment, cstat, chain, mods] = process.argv.slice(1);
     const ids = n => { try { return fs.readFileSync(`${w}/${n}`, "utf8").split("\n").map(s => s.trim()).filter(Boolean) } catch { return [] } };
     const j = {
       result, total: Number(total), passed: Number(passed),
       failed: ids("failed"), flaky: ids("flaky"), syntax: ids("syntax"), weak: ids("weak"),
       missing: ids("missing"), vacuous: ids("vacuous"),
-      comments: ids("comments"), commentStatus: cstat,
+      comments: ids("comments"), commentModules: ids("commentmods"), commentStatus: cstat,
       redgreen: { status: rg, red: ids("red"), green: ids("green") },
+      chain, modules: mods.split(" ").filter(Boolean),
       plan, fixRound: Number(fix), scriptRound: Number(script), commentTries: Number(comment),
       lastFailed: result === "fail" ? ids("failed") : ids("lastfailed"),
       seconds: Number(secs),
@@ -483,11 +505,12 @@ gate_write() {
       "port-busy": `端口 ${extra} 已被占用，应用没启动`,
       "app-down": "应用起不来",
       "lint-failed": "需求体检不过，没跑检测",
+      prepared: `检测准备完成（脚本 ${j.total} 个），待运行${cstat === "warn" ? `｜注释警告 ${j.comments.length}` : ""}`,
       interrupted: "检测中断",
     };
     console.log(`检测闸门：${lines[result] || result}`);' \
     "$G_W" "$1" "$G_TOTAL" "$G_PASSED" "$G_RG" "$(( $(date +%s) - G_T0 ))" "$CC/.runtime/gate.json" "$G_EXTRA" \
-    "$G_PLAN" "$G_FIX" "$G_SCRIPT" "$G_COMMENT" "$G_CSTAT" 2>/dev/null)" || note=""
+    "$G_PLAN" "$G_FIX" "$G_SCRIPT" "$G_COMMENT" "$G_CSTAT" "$G_CHAIN" "$G_MODS" 2>/dev/null)" || note=""
   if [ -n "$note" ]; then node "$HERE/state.mjs" note "$note" > /dev/null 2>&1 || true; fi
   return 0
 }
@@ -551,20 +574,104 @@ gate_end() {
   printf '%s\n' "$line"
   if [ -n "$log" ] && [ -f "$log" ]; then tail -n 20 "$log"; fi
   gate_write "$result"
-  if [ "$result" = pass ]; then exit 0; fi
+  if [ "$result" = pass ] || [ "$result" = prepared ]; then exit 0; fi
   exit 1
 }
 
+gate_covers() {
+  local x
+  : > "$G_W/covers"
+  for x in $1; do
+    if [ -f "$CC/test/check/$x/covers.list" ]; then { grep -v '^[[:space:]]*$' "$CC/test/check/$x/covers.list" || true; } >> "$G_W/covers"; fi
+  done
+  G_TOTAL="$(wc -l < "$G_W/covers" | tr -d ' ')"
+  return 0
+}
+
+gate_comment_modules() {
+  node -e '
+    const fs = require("fs");
+    const { spawnSync } = require("child_process");
+    const [spec, inF, outF] = process.argv.slice(1);
+    const refs = fs.readFileSync(inF, "utf8").split("\n").map(s => s.trim()).filter(Boolean);
+    let common = null;
+    const commonCodes = () => {
+      if (common) return common;
+      common = [];
+      const r = spawnSync("node", [spec, "modules"], { encoding: "utf8" });
+      try { common = JSON.parse(r.stdout).filter(m => m.common).map(m => m.code) } catch {}
+      return common;
+    };
+    const owner = f => {
+      const m = f.match(/^\.cc-code\/test\/check\/([^/]+)\/./);
+      if (m) return m[1];
+      const r = spawnSync("node", [spec, "owners", f], { encoding: "utf8" });
+      const out = r.status === 0 ? r.stdout : "";
+      if (!out || /^UNOWNED=/m.test(out)) return "-";
+      const mods = ((out.match(/^MODULES=(.*)$/m) || [])[1] || "").split(",").map(s => s.trim()).filter(Boolean);
+      if (!mods.length) return "-";
+      if (/^ESCALATE=yes/m.test(out)) {
+        const c = commonCodes().filter(x => mods.includes(x));
+        return c.length ? c.join(",") : "-";
+      }
+      return mods.join(",");
+    };
+    const cache = new Map();
+    const res = refs.map(r => {
+      const f = r.replace(/:\d+$/, "");
+      if (!cache.has(f)) cache.set(f, owner(f));
+      return cache.get(f);
+    });
+    fs.writeFileSync(outF, res.join("\n") + "\n");' "$HERE/spec.mjs" "$G_W/comments" "$G_W/commentmods" 2>/dev/null \
+    || awk '{ print "-" }' "$G_W/comments" > "$G_W/commentmods"
+  return 0
+}
+
 gate_main() {
-  local chain="" mods="" x base out rc install build addr start host port eport limit dead id fp script end
+  local chain="" mods="" stage="" prep="" pchain="" pmods="" psecs=0 x base out rc install build addr start host port eport limit dead id fp script end
   while [ $# -gt 0 ]; do
     case "$1" in
       --chain) chain="${2:-}"; shift; if [ $# -gt 0 ]; then shift; fi ;;
       --chain=*) chain="${1#--chain=}"; shift ;;
+      --stage) stage="${2:-}"; shift; if [ $# -gt 0 ]; then shift; fi ;;
+      --stage=*) stage="${1#--stage=}"; shift ;;
       *) mods="$mods ${1//,/ }"; shift ;;
     esac
   done
-  G_T0="$(date +%s)"
+  case "$stage" in
+    ''|prepare|run) ;;
+    *) echo "用法: check-scope.sh gate [--stage prepare|run] [--chain 链路] [模块码...]"; exit 64 ;;
+  esac
+  mods="$(for x in $mods; do printf '%s\n' "$x"; done | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ *$//')"
+
+  if [ "$stage" = run ]; then
+    prep="$(node -e '
+      const fs = require("fs");
+      const [sf, gf, chain, mods] = process.argv.slice(1);
+      let s = {}, g = null;
+      try { s = JSON.parse(fs.readFileSync(sf, "utf8")) } catch {}
+      try { g = JSON.parse(fs.readFileSync(gf, "utf8")) } catch {}
+      const norm = a => [...new Set(a)].sort().join(" ");
+      const gm = g && Array.isArray(g.modules) ? norm(g.modules) : "";
+      const ok = g && g.result === "prepared" && (g.plan || "") === (s.plan || "")
+        && (!chain || chain === (g.chain || "")) && (!mods || norm(mods.split(" ").filter(Boolean)) === gm);
+      if (!ok) { console.log("no"); process.exit(0) }
+      console.log(["ok", g.chain || "-", Number.isInteger(g.seconds) ? g.seconds : 0, gm.replace(/ /g, ",") || "-"].join(" "));' \
+      "$CC/.runtime/state.json" "$CC/.runtime/gate.json" "$chain" "$mods" 2>/dev/null || echo no)"
+    read -r x pchain psecs pmods <<EOF2
+$prep
+EOF2
+    if [ "$x" != ok ]; then
+      echo "GATE=not-prepared"
+      exit 1
+    fi
+    if [ "$pchain" = "-" ]; then pchain=""; fi
+    if [ "$pmods" = "-" ]; then pmods=""; fi
+    chain="$pchain"
+    mods="${pmods//,/ }"
+  fi
+
+  G_T0="$(( $(date +%s) - psecs ))"
   G_W="$(mktemp -d "${TMPDIR:-/tmp}/cc-gate.XXXXXX")"
   trap 'G_RC=$?; gate_cleanup; exit "$G_RC"' EXIT
   trap 'exit 130' INT
@@ -578,10 +685,10 @@ gate_main() {
     gate_end profile-bad "$( { CC_ROOT="$ROOT" node "$HERE/profile.mjs" show 2>/dev/null || true; } | { grep '^BAD ' || true; }; echo GATE=profile-bad)"
   fi
 
-  read -r x G_PLAN G_FIX G_SCRIPT G_COMMENT <<EOF
+  read -r x G_PLAN G_FIX G_SCRIPT G_COMMENT <<EOF2
 $(node -e '
   const fs = require("fs");
-  const [sf, gf, lf] = process.argv.slice(1);
+  const [sf, gf, lf, w, carry] = process.argv.slice(1);
   let s = {}, g = {};
   try { s = JSON.parse(fs.readFileSync(sf, "utf8")) } catch {}
   try { g = JSON.parse(fs.readFileSync(gf, "utf8")) } catch {}
@@ -589,98 +696,119 @@ $(node -e '
   const same = (g.plan || "") === plan;
   const n = k => same && Number.isInteger(g[k]) ? g[k] : 0;
   fs.writeFileSync(lf, (same && Array.isArray(g.lastFailed) ? g.lastFailed : []).join("\n"));
+  if (carry === "1") {
+    const arr = k => Array.isArray(g[k]) ? g[k].map(String) : [];
+    const c = arr("comments");
+    if (c.length) {
+      const m = arr("commentModules");
+      fs.writeFileSync(`${w}/comments`, c.join("\n") + "\n");
+      fs.writeFileSync(`${w}/commentmods`, c.map((_, i) => m[i] || "-").join("\n") + "\n");
+    }
+    fs.writeFileSync(`${w}/cstat`, typeof g.commentStatus === "string" && g.commentStatus ? g.commentStatus : "ok");
+  }
   console.log([s.chain || "-", plan || "-", n("fixRound"), n("scriptRound"), n("commentTries")].join(" "));' \
-  "$CC/.runtime/state.json" "$CC/.runtime/gate.json" "$G_W/lastfailed" 2>/dev/null || echo "- - 0 0 0")
-EOF
+  "$CC/.runtime/state.json" "$CC/.runtime/gate.json" "$G_W/lastfailed" "$G_W" "$([ "$stage" = run ] && echo 1 || echo 0)" 2>/dev/null || echo "- - 0 0 0")
+EOF2
   if [ "$G_PLAN" = "-" ]; then G_PLAN=""; fi
-  if [ -z "$chain" ] && [ "$x" != "-" ]; then chain="$x"; fi
-  if [ -z "$(printf '%s' "$mods" | tr -d ' ')" ]; then
-    rc=0
-    out="$(node "$HERE/spec.mjs" regress 2>&1)" || rc=$?
-    if [ "$rc" -ne 0 ]; then gate_end lint-failed "$(printf '%s\nGATE=lint-failed' "$out")"; fi
-    mods="$(printf '%s\n' "$out" | sed -n 's/^MODULES=//p' | tr ',' ' ')"
+  if [ "$stage" = run ] && [ -f "$G_W/cstat" ]; then G_CSTAT="$(cat "$G_W/cstat")"; fi
+  if [ "$stage" != run ]; then
+    if [ -z "$chain" ] && [ "$x" != "-" ]; then chain="$x"; fi
+    if [ -z "$mods" ]; then
+      rc=0
+      out="$(node "$HERE/spec.mjs" regress 2>&1)" || rc=$?
+      if [ "$rc" -ne 0 ]; then gate_end lint-failed "$(printf '%s\nGATE=lint-failed' "$out")"; fi
+      mods="$(printf '%s\n' "$out" | sed -n 's/^MODULES=//p' | tr ',' ' ')"
+      mods="$(for x in $mods; do printf '%s\n' "$x"; done | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ *$//')"
+    fi
   fi
-  mods="$(for x in $mods; do printf '%s\n' "$x"; done | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ *$//')"
-  gate_say "链路 ${chain:--}，模块 ${mods:-（无）}"
-  if [ -z "$mods" ]; then gate_end pass "GATE=pass 0/0"; fi
+  G_CHAIN="$chain"
+  G_MODS="$mods"
+  gate_say "链路 ${chain:--}，模块 ${mods:-（无）}${stage:+，阶段 $stage}"
+  if [ -z "$mods" ]; then
+    if [ "$stage" = prepare ]; then gate_end prepared "GATE=prepared 0"; fi
+    gate_end pass "GATE=pass 0/0"
+  fi
 
   if [ -f "$APP_PID_FILE" ]; then
     gate_say "停掉上次留下的应用（pid $(tr -cd '0-9' < "$APP_PID_FILE")）"
     app_stop
   fi
 
-  install="$(proj_cmd 安装)"
-  if [ -n "$install" ]; then
-    gate_say "安装依赖：$install"
-    if ! (cd "$ROOT" && bash -c "$install") < /dev/null > "$CC/.runtime/install.log" 2>&1; then
-      gate_end install-failed "GATE=install-failed" "$CC/.runtime/install.log"
-    fi
+  if [ "$stage" = run ]; then
+    gate_covers "$mods"
   else
-    gate_say "没有安装命令，跳过安装"
-  fi
-
-  gate_say "登记检测脚本"
-  out="$(bash "$HERE/check-scope.sh" register $mods 2>&1)" || true
-  gate_ids "$out" SYNTAX syntax
-
-  gate_say "核对检测脚本"
-  rc=0
-  out="$(node "$HERE/spec.mjs" lint-scripts $mods 2>&1)" || rc=$?
-  gate_ids "$out" WEAK weak
-  gate_ids "$out" MISSING missing
-  if [ "$rc" -ne 0 ] && [ "$(gate_count weak)" = 0 ] && [ "$(gate_count missing)" = 0 ]; then
-    gate_end lint-failed "$(printf '%s\nGATE=lint-failed' "$out")"
-  fi
-
-  : > "$G_W/covers"
-  for x in $mods; do
-    if [ -f "$CC/test/check/$x/covers.list" ]; then { grep -v '^[[:space:]]*$' "$CC/test/check/$x/covers.list" || true; } >> "$G_W/covers"; fi
-  done
-  G_TOTAL="$(wc -l < "$G_W/covers" | tr -d ' ')"
-
-  gate_say "空环境反证（${G_TOTAL} 个脚本，应用不在、新实例起不来时脚本必须失败）"
-  dead="$(free_port)"
-  while IFS="$TAB" read -r id fp script; do
-    if [ -z "$id" ] || [ ! -f "$ROOT/$script" ]; then continue; fi
-    if run_limited "$script" 15 "$G_W" "CC_BASE_URL=http://127.0.0.1:$dead" "CC_START_CMD=exit 1" "CC_CHECK_TIMEOUT=15"; then
-      echo "VACUOUS $id"
-      printf '%s\n' "$id" >> "$G_W/vacuous"
+    install="$(proj_cmd 安装)"
+    if [ -n "$install" ]; then
+      gate_say "安装依赖：$install"
+      if ! (cd "$ROOT" && bash -c "$install") < /dev/null > "$CC/.runtime/install.log" 2>&1; then
+        gate_end install-failed "GATE=install-failed" "$CC/.runtime/install.log"
+      fi
+    else
+      gate_say "没有安装命令，跳过安装"
     fi
-  done < "$G_W/covers"
 
-  if [ "$(gate_count syntax)" != 0 ] || [ "$(gate_count weak)" != 0 ] || [ "$(gate_count missing)" != 0 ] || [ "$(gate_count vacuous)" != 0 ]; then
-    gate_end scripts "GATE=scripts"
-  fi
+    gate_say "登记检测脚本"
+    out="$(bash "$HERE/check-scope.sh" register $mods 2>&1)" || true
+    gate_ids "$out" SYNTAX syntax
 
-  base=""
-  case "$chain" in
-    plan-feature|plan-debug)
-      base="$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).commit || "") } catch { console.log("") }' "$CC/.runtime/base.json" 2>/dev/null || true)"
-      ;;
-  esac
-  if [ -n "$base" ]; then gate_say "零注释检查（${base:0:7} 之后的新增行）"; else gate_say "零注释检查（全部源文件）"; fi
-  out="$(node "$HERE/comments.mjs" --root "$ROOT" ${base:+--base "$base"} 2>/dev/null)" || true
-  out="$(printf '%s\n' "$out" | { grep '^COMMENT ' || true; })"
-  if [ -n "$out" ]; then
-    printf '%s\n' "$out" | awk '{ print $2 }' > "$G_W/comments"
-    if [ "$G_COMMENT" -lt 1 ]; then
-      G_CSTAT="blocked"
-      printf '%s\n' "$out"
-      gate_end comments "GATE=comments $(gate_count comments)"
+    gate_say "核对检测脚本"
+    rc=0
+    out="$(node "$HERE/spec.mjs" lint-scripts $mods 2>&1)" || rc=$?
+    gate_ids "$out" WEAK weak
+    gate_ids "$out" MISSING missing
+    if [ "$rc" -ne 0 ] && [ "$(gate_count weak)" = 0 ] && [ "$(gate_count missing)" = 0 ]; then
+      gate_end lint-failed "$(printf '%s\nGATE=lint-failed' "$out")"
     fi
-    G_CSTAT="warn"
-    gate_say "仍有 $(gate_count comments) 处注释，修复机会已用完，记为警告继续"
-    printf '%s\n' "$out" | sed 's/^/WARN /'
-  fi
 
-  build="$(proj_cmd 构建)"
-  if [ -n "$build" ]; then
-    gate_say "构建：$build"
-    if ! (cd "$ROOT" && bash -c "$build") < /dev/null > "$CC/.runtime/build.log" 2>&1; then
-      gate_end build-failed "GATE=build-failed" "$CC/.runtime/build.log"
+    gate_covers "$mods"
+
+    gate_say "空环境反证（${G_TOTAL} 个脚本，应用不在、新实例起不来时脚本必须失败）"
+    dead="$(free_port)"
+    while IFS="$TAB" read -r id fp script; do
+      if [ -z "$id" ] || [ ! -f "$ROOT/$script" ]; then continue; fi
+      if run_limited "$script" 15 "$G_W" "CC_BASE_URL=http://127.0.0.1:$dead" "CC_START_CMD=exit 1" "CC_CHECK_TIMEOUT=15"; then
+        echo "VACUOUS $id"
+        printf '%s\n' "$id" >> "$G_W/vacuous"
+      fi
+    done < "$G_W/covers"
+
+    if [ "$(gate_count syntax)" != 0 ] || [ "$(gate_count weak)" != 0 ] || [ "$(gate_count missing)" != 0 ] || [ "$(gate_count vacuous)" != 0 ]; then
+      gate_end scripts "GATE=scripts"
     fi
-  else
-    gate_say "没有构建命令，跳过构建"
+
+    base=""
+    case "$chain" in
+      plan-feature|plan-debug)
+        base="$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).commit || "") } catch { console.log("") }' "$CC/.runtime/base.json" 2>/dev/null || true)"
+        ;;
+    esac
+    if [ -n "$base" ]; then gate_say "零注释检查（${base:0:7} 之后的新增行）"; else gate_say "零注释检查（全部源文件）"; fi
+    out="$(node "$HERE/comments.mjs" --root "$ROOT" ${base:+--base "$base"} 2>/dev/null)" || true
+    out="$(printf '%s\n' "$out" | { grep '^COMMENT ' || true; })"
+    if [ -n "$out" ]; then
+      printf '%s\n' "$out" | awk '{ print $2 }' > "$G_W/comments"
+      gate_comment_modules
+      if [ "$G_COMMENT" -lt 1 ]; then
+        G_CSTAT="blocked"
+        printf '%s\n' "$out"
+        gate_end comments "GATE=comments $(gate_count comments)"
+      fi
+      G_CSTAT="warn"
+      gate_say "仍有 $(gate_count comments) 处注释，修复机会已用完，记为警告继续"
+      printf '%s\n' "$out" | sed 's/^/WARN /'
+    fi
+
+    build="$(proj_cmd 构建)"
+    if [ -n "$build" ]; then
+      gate_say "构建：$build"
+      if ! (cd "$ROOT" && bash -c "$build") < /dev/null > "$CC/.runtime/build.log" 2>&1; then
+        gate_end build-failed "GATE=build-failed" "$CC/.runtime/build.log"
+      fi
+    else
+      gate_say "没有构建命令，跳过构建"
+    fi
+
+    if [ "$stage" = prepare ]; then gate_end prepared "GATE=prepared $G_TOTAL"; fi
   fi
 
   if [ -z "${CC_BROWSER_CHANNEL+x}" ]; then eval "$(bash "$HERE/check-scope.sh" browser)"; fi
@@ -765,6 +893,112 @@ EOF
 
   gate_app_stop
   gate_end pass "GATE=pass $G_TOTAL/$G_TOTAL"
+}
+
+REPORT_FILE="$CC/.runtime/report.json"
+
+finish_err() {
+  echo "FINISH=error $*"
+  exit 1
+}
+
+finish_main() {
+  local mode="${1:-}" scope="" note="" hasnote=0 mods="" hasmods=0 out codes="" c n st
+  local -a adv
+  if [ $# -gt 0 ]; then shift; fi
+  case "$mode" in
+    pass|fail) ;;
+    *) echo "用法: check-scope.sh finish pass|fail [--scope 范围说明] [--note 一句结果] [--modules \"A B\"]"; exit 64 ;;
+  esac
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --scope) scope="${2:-}"; shift; if [ $# -gt 0 ]; then shift; fi ;;
+      --scope=*) scope="${1#--scope=}"; shift ;;
+      --note) note="${2:-}"; hasnote=1; shift; if [ $# -gt 0 ]; then shift; fi ;;
+      --note=*) note="${1#--note=}"; hasnote=1; shift ;;
+      --modules) mods="${2:-}"; hasmods=1; shift; if [ $# -gt 0 ]; then shift; fi ;;
+      --modules=*) mods="${1#--modules=}"; hasmods=1; shift ;;
+      *) echo "用法: check-scope.sh finish pass|fail [--scope 范围说明] [--note 一句结果] [--modules \"A B\"]"; exit 64 ;;
+    esac
+  done
+  rm -f "$REPORT_FILE"
+
+  st="$(node -e 'try { console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).stage || "") } catch { console.log("") }' "$CC/.runtime/state.json" 2>/dev/null || true)"
+  case "$mode:$st" in
+    pass:checking|fail:checking|fail:executing) ;;
+    *) finish_err "state ${st:-none}" ;;
+  esac
+
+  if [ "$mode" = pass ]; then
+    if [ "$hasmods" = 1 ]; then
+      codes="$(for c in ${mods//,/ }; do printf '%s\n' "$c"; done | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ *$//')"
+    else
+      out="$(node "$HERE/spec.mjs" modules --status 待开发 2>/dev/null)" || finish_err modules
+      codes="$(printf '%s' "$out" | node -e 'let t = ""; process.stdin.on("data", d => t += d).on("end", () => console.log(JSON.parse(t).map(m => m.code).join(" ")))' 2>/dev/null)" || finish_err modules
+    fi
+    for c in $codes; do
+      node "$HERE/spec.mjs" set-status "$c" 已完成 > /dev/null 2>&1 || finish_err "set-status $c"
+    done
+    bash "$HERE/check-scope.sh" pass "$scope" > /dev/null 2>&1 || finish_err pass
+    adv=(advance done)
+  else
+    bash "$HERE/check-scope.sh" stop > /dev/null 2>&1 || finish_err stop
+    n="$(node -e '
+      let g = {};
+      try { g = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")) } catch {}
+      const len = k => Array.isArray(g[k]) ? g[k].length : 0;
+      console.log(Math.max(1, ["failed", "syntax", "weak", "missing", "vacuous"].reduce((a, k) => a + len(k), 0)));' "$CC/.runtime/gate.json" 2>/dev/null)" || n=1
+    case "$n" in ''|*[!0-9]*) n=1 ;; esac
+    bash "$HERE/check-scope.sh" fail "$n" "$scope" > /dev/null 2>&1 || finish_err fail
+    adv=(advance blocked)
+  fi
+  if [ "$hasnote" = 1 ]; then adv+=(--note "$note"); fi
+  node "$HERE/state.mjs" "${adv[@]}" > /dev/null 2>&1 || finish_err advance
+
+  node -e '
+    const fs = require("fs");
+    const { spawnSync } = require("child_process");
+    const [rt, out, result, scope, done] = process.argv.slice(1);
+    const read = f => { try { return JSON.parse(fs.readFileSync(`${rt}/${f}`, "utf8")) } catch { return {} } };
+    const g = read("gate.json"), s = read("state.json"), b = read("base.json");
+    const arr = v => Array.isArray(v) ? v : [];
+    const num = v => Number.isFinite(v) ? v : 0;
+    const git = a => spawnSync("git", a, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    let changed = [];
+    if (git(["rev-parse", "--is-inside-work-tree"]).status === 0) {
+      let base = "";
+      const c = typeof b.commit === "string" ? b.commit.trim() : "";
+      if (c && git(["cat-file", "-e", `${c}^{commit}`]).status === 0) base = c;
+      else if (git(["rev-parse", "--verify", "-q", "HEAD"]).status === 0) base = "HEAD";
+      const z = r => r.status === 0 ? r.stdout.split("\0").filter(Boolean) : [];
+      const files = [
+        ...(base ? z(git(["diff", "--name-only", "--no-renames", "-z", base, "--"])) : []),
+        ...z(git(["ls-files", "-z", "--others", "--exclude-standard"])),
+      ];
+      changed = [...new Set(files)]
+        .filter(f => !f.startsWith(".cc-code/.runtime/") && f !== ".cc-code/status.md")
+        .sort()
+        .slice(0, 200);
+    }
+    const rg = g.redgreen && typeof g.redgreen === "object" ? g.redgreen : {};
+    const comments = arr(g.comments);
+    const cm = arr(g.commentModules);
+    const j = {
+      result, chain: s.chain || g.chain || "", plan: s.plan || g.plan || "", scope, note: s.note || "",
+      total: num(g.total), passed: num(g.passed), failed: arr(g.failed), flaky: arr(g.flaky),
+      redgreen: { status: rg.status || "skip", red: arr(rg.red), green: arr(rg.green) },
+      fixRound: num(g.fixRound), scriptRound: num(g.scriptRound),
+      comments, commentModules: comments.map((_, i) => cm[i] || "-"), commentStatus: g.commentStatus || "ok",
+      modulesDone: done.split(" ").filter(Boolean),
+      changedFiles: changed,
+      seconds: num(g.seconds),
+    };
+    fs.writeFileSync(`${out}.tmp`, JSON.stringify(j, null, 2) + "\n");
+    fs.renameSync(`${out}.tmp`, out);' \
+    "$CC/.runtime" "$REPORT_FILE" "$mode" "$scope" "$codes" > /dev/null 2>&1 || finish_err report
+
+  echo "FINISH=$mode report=.cc-code/.runtime/report.json"
+  exit 0
 }
 
 case "$SUB" in
@@ -1154,8 +1388,12 @@ case "$SUB" in
     exit 0
     ;;
 
+  finish)
+    finish_main "$@"
+    ;;
+
   *)
-    echo "用法: bash check-scope.sh scope | assertions | covers [清单] | covers-write <模块码> <断言号> <脚本> | register [模块码...] | redgreen | browser | install-browser | deps [深度] | rerun [模块码...] | gate [--chain 链路] [模块码...] | stop | pass [范围] | fail <n> [说明] | verify"
+    echo "用法: bash check-scope.sh scope | assertions | covers [清单] | covers-write <模块码> <断言号> <脚本> | register [模块码...] | redgreen | browser | install-browser | deps [深度] | rerun [模块码...] | gate [--stage prepare|run] [--chain 链路] [模块码...] | finish pass|fail [--scope 范围] [--note 结果] [--modules \"A B\"] | stop | pass [范围] | fail <n> [说明] | verify"
     exit 64
     ;;
 esac

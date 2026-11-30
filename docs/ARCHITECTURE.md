@@ -11,6 +11,8 @@
 | 没有规划模式时怎么批准 | `state.mjs submit <确认包>`，开发者在对话里明确批准后由主会话运行 | 无交互模式没有 ExitPlanMode 与批准钩子；实测主会话为此读了 3 轮钩子源码。submit 与钩子同一套逻辑，检查不过退出 1、不改任何东西 |
 | 链路靠什么串起来 | 状态脚本 + 钩子 | 长访谈、上下文压缩、后台工作流完成后，模型都可能忘了下一步；阶段写在文件里，钩子负责注入与拦截 |
 | 执行用 Workflow 还是 Agent Teams | Workflow | 官方文档：Agent Teams 实验性、不适合依赖多的任务、不能续跑；Workflow 流程固定、返回值有格式校验、可在同一会话内续跑 |
+| 执行阶段由谁控制循环 | `chain.workflow.js` 里的 JavaScript：开发 → gate → 按 NEXT 修复 / 诊断 / 重写 / 删注释 / 停止 → 收尾；主会话只取参数、调一次工作流、写报告 | 实测执行阶段占主会话 token 的 79%（20 轮、每轮 11–17 万）；循环交给 LLM 会跳步骤、自己数轮数。Agentless、Anthropic C 编译器、Ralph 原版都把循环写在代码里；superpowers #1120、claude-flow #789 是 LLM 控制循环的反例 |
+| 子 agent 的数据怎么拿 | 主会话只传精简参数（模块码、份号）；dev / 检测员各自运行 `spec.mjs task` 领任务单；命令由 `cc-code:runner` 运行并原样交回输出；收尾数据写进 report.json，只回传路径 | Anthropic 多代理调研系统：子代理写文件、只回传引用；实测主会话抄 9 千 token 参数要 2–3 分钟，且之后每轮都带着 |
 | 参数怎么配置 | 项目 `.cc-code/profile.json`（入 git，团队共享）；个人或本机用环境变量覆盖；没写的键用插件默认值 | 插件自带的 userConfig 官方只从用户级与组织级读取、Bash 里运行的脚本读不到，做不了按项目配置；旧版两层档案 + 合并产物 + 会话开始注入，改了不生效且每次都占上下文 |
 | 配置怎么生效 | 每个用处用到时现读：脚本直接读，工作流由 build-args 带参数，skill 加载时用 `` !`profile.mjs inject` `` 注入一行，钩子每次事件读；运行中以 gate 的输出为准 | 改了 profile 下一步就生效，不用重启会话；skill 注入只是提示，判断只认脚本当时读到的值，避免两套说法 |
 | 零注释靠什么保证 | gate 机器检查（feature / debug 只查新增行），修复机会 1 次，之后记警告继续 | 宪法第一条：能用脚本就不用 LLM；误报只会多一条警告，不会让链路卡死 |
@@ -21,11 +23,13 @@
 ```
  .claude-plugin/        plugin.json · marketplace.json
  CLAUDE.md              宪法唯一源（init 注入生成项目）
- agents/                dev.md · checker.md
+ agents/                dev.md · checker.md · runner.md（只跑命令、原样交回输出）
  hooks/                 hooks.json · chain.mjs（五个事件，零 LLM）
  references/            chain.md（主会话共用规则）· execute.md（agent-* 共用步骤）
                         assertions.md（写断言检查清单）· frontend.md（前端默认值）
+                        chain.workflow.js（执行链路：开发 → 检测 → 修复 → 收尾）
                         build.workflow.js（开发 + 写检测脚本）· fix.workflow.js（判定 + 修复 / 诊断）
+                        （exec-args 每次把三个工作流复制到项目 .cc-code/.runtime/workflows/，普通权限模式下 Workflow 只读得到项目内的脚本）
  scripts/               init.sh · state.mjs · spec.mjs · check-scope.sh · version.sh
                         profile.mjs（配置查看 / 修改 / 注入）· comments.mjs（零注释扫描）
                         inject-constitution.mjs · admin-base.sh · lib/（profile · comments · plan-gate）
@@ -62,8 +66,8 @@
 | 脚本 | 职责 |
 | --- | --- |
 | `state.mjs` | 阶段的唯一写者；入口校验；生成 status.md；`submit`（没有规划模式时提交确认包，与批准钩子逻辑相同） |
-| `spec.mjs` | 确认包检查与写入；需求格式检查（模块表、依赖成环、功能点必有断言、场景合法、页面必有原型、改动模块必须标「待开发」）；模块 JSON；改动文件 → 模块；改状态列；`build-args`（工作流完整参数，任务里直接带断言五列原文与页面元素表）· `regress`（回归模块）· `summary`（确认包的修改对比表与执行预估）· `lint-scripts`（核对脚本是否校验了断言里的 testid、「」文案、错误码、状态码）· `context`（规划时一次拿全资料：模块表、项目命令、指定模块的断言原文 / 页面元素 / 接口 / 规则、脚本覆盖；`--diff` 加最近一次提交的改动文件与归属模块；`--full` 原样输出需求全文；末尾给确认包模板路径） |
-| `check-scope.sh` | `gate`（一条命令完成检测阶段全部机械步骤，含读配置、零注释检查、修复轮数累计与 NEXT 下一步，结果写 `.runtime/gate.json` 与 status.md）· `stop`（停掉 gate 保留的应用）；本次改动范围、断言差异、检测脚本复用判定（按完整断言号算指纹）、`register`（复制 check-lib、统一语法检查、统一登记）、重跑（串行、每脚本硬超时、失败自动重试一次并标 FLAKY）、`redgreen`（在旧版本上验证新断言先红后绿）、检测状态与指纹；`browser` / `install-browser` 准备浏览器 |
+| `spec.mjs` | 确认包检查与写入；需求格式检查（模块表、依赖成环、功能点必有断言、场景合法、页面必有原型、改动模块必须标「待开发」）；模块 JSON；改动文件 → 模块；改状态列；`build-args`（工作流完整参数，任务里直接带断言五列原文与页面元素表）· `regress`（回归模块）· `summary`（确认包的修改对比表与执行预估）· `lint-scripts`（核对脚本是否校验了断言里的 testid、「」文案、错误码、状态码）· `exec-args`（完整参数写 build-args.json、stdout 只给精简 JSON、复制工作流脚本）· `task dev|script`（子 agent 领任务单）· `contrast`（design.md 颜色对比度，低于 4.5:1 提示，summary 末尾附上）· `context`（规划时一次拿全资料：模块表、项目命令、指定模块的断言原文 / 页面元素 / 接口 / 规则、脚本覆盖；`--diff` 加最近一次提交的改动文件与归属模块；`--full` 原样输出需求全文；末尾给确认包模板路径） |
+| `check-scope.sh` | `gate [--stage prepare|run]`（可分两段跑，避开子 agent 单条命令 10 分钟上限；一条命令完成检测阶段全部机械步骤，含读配置、零注释检查、修复轮数累计与 NEXT 下一步，结果写 `.runtime/gate.json` 与 status.md）· `finish pass|fail`（一条命令收尾：改模块状态、记指纹、推进阶段、写 report.json）· `stop`（停掉 gate 保留的应用）；本次改动范围、断言差异、检测脚本复用判定（按完整断言号算指纹）、`register`（复制 check-lib、统一语法检查、统一登记）、重跑（串行、每脚本硬超时、失败自动重试一次并标 FLAKY）、`redgreen`（在旧版本上验证新断言先红后绿）、检测状态与指纹；`browser` / `install-browser` 准备浏览器 |
 | `profile.mjs` | 配置唯一入口：`show`（生效值与来源）· `set <键> <值>`（先校验再写）· `env`（给 gate eval）· `inject <名字>`（skill 加载时注入一行，永远退出 0）· `init`（写空的 profile.json，默认值随插件升级） |
 | `comments.mjs` | 零注释扫描：JS / TS / JSX、CSS、HTML / Vue / Svelte、Shell / Python / YAML；有 TypeScript 用它精确解析；`--base` 只看新增行；工具指令不算注释 |
 | `init.sh` | 建目录、入口、.gitignore、权限白名单、空 profile.json、版本戳（只升不降），零删除 |
@@ -93,16 +97,16 @@
 | 合并命令 | skill 写明每一步尽量合并成一次 Bash（`&&` 串起来） | 主会话轮数是 token 的主要来源 |
 | 脚本取证代替模型 | 工作流参数、回归范围、确认包对比表与预估全由 `spec.mjs` 输出，主会话原样使用 | 宪法第一条；省模型轮次，数字不会写错 |
 
-### 检测阶段顺序
+### 执行工作流（chain.workflow.js）
 
 ```
- agent-*：dev 写代码 ║ 检测员只写脚本（不跑、不登记）
+ 主会话：exec-args（一次 Bash）→ 调一次 Workflow → 等完成 → 读 report.json 写报告
                 │
+ 工作流 ─ 开发：dev 写代码 ║ 检测员只写脚本（各自领任务单；plan-debug 为补脚本 ║ 按修复方案修）
+                │  dev 有没实现的疑问 → 提前返回主会话（questions）
                 ▼
- check-fix：补脚本（plan-debug 同时按修复方案修）
-                │
-                ▼
-          ┌─► gate：安装 → 登记 → 核对脚本 → 空环境反证 → 构建启动 → 重跑 → 先红后绿 → 停应用
+          ┌─► gate 准备段：安装 → 登记 → 核对脚本 → 空环境反证 → 零注释 → 构建
+          │   gate 检测段：启动 → 重跑 → 先红后绿 → 停应用
           │     │
           │     ├─ scripts（SYNTAX / WEAK / MISSING / VACUOUS）→ 检测员重写（按 NEXT）──┐
           │     ├─ fail（应用保持运行）→ 判定 → 修复（按 NEXT）─────────────────────────┤
@@ -110,8 +114,18 @@
           │     │          （plan-debug 的修复断言 GREEN → 挂起交开发者）              │
           └─────┴──────────────────────────────────────────────────────────────────┘
                 │
-                └─ pass → 全部通过才标记完成
+                └─ pass → finish：全部通过才标记完成，写 report.json
 ```
+
+| gate 结果 | 工作流的分支 |
+| --- | --- |
+| pass | finish pass（有被排除的模块则 finish fail） |
+| scripts | NEXT=rewrite → 检测员重写；NEXT=exclude → 排除模块继续 |
+| comments | 按 gate.json 的 commentModules 交 dev / 检测员删注释（1 次机会） |
+| fail | NEXT=fix → 判定 + 修；NEXT=diagnose → 先诊断再修；NEXT=stop → finish fail |
+| green | plan-debug → 模块挂起 + finish fail；否则检测员诊断：太松 → 收紧重写 1 次，旧版本已具备 → 报告列出 |
+| install-failed / build-failed / app-down | dev 按日志修（计入修复轮数）；NEXT=stop → finish fail |
+| port-busy / profile-bad / lint-failed / not-prepared | finish fail，原因进报告 |
 
 | 判定 | 来源 | 处理 |
 | --- | --- | --- |
@@ -143,6 +157,8 @@
 | 压缩上下文时 skill 内容是否保留，官方未写明 | 压缩后的会话开始钩子重新注入阶段 |
 | 检测脚本依赖可运行的应用 | 项目命令写在 `_index.md`，「公共」模块负责让它们跑通；环境缺失时标未验证 |
 | 零注释内置扫描器的边界 | 没有 TypeScript 时，`)` 后面的 `/` 一律当除号，同一行可能漏报；HTML 的 textarea / pre 里出现 `<!--` 可能误报。误报最多变成一条警告 |
+| Workflow 续跑只在同一会话 | 中断后同一会话用 resumeFromRunId（已完成的子 agent 命中缓存）；换会话用 `/cc-code:check-fix` 从检测续跑 |
+| runner 单条命令最长 10 分钟 | gate 分准备 / 检测两段调用；单段仍超时的超大项目需要拆模块 |
 | 没有视觉自动检测 | 视觉靠 design.md 数值、主题生成与去 AI 味清单；功能回归靠检测脚本 |
 
 ## 七、版本
@@ -151,3 +167,4 @@
 2.1.0：检测员只写不跑、`register` 统一登记、`check-lib` 共用库、`lint-scripts` 核对、`redgreen` 先红后绿、模块自带样式文件。
 2.2.0：主会话轮数减半——`check-scope.sh gate` 一条命令完成检测阶段、空环境反证（VACUOUS）、`spec.mjs context` 规划一次拿全资料、`state.mjs submit` 无规划模式时提交确认包、plan-debug 去掉修前复现。
 2.3.0：profile.json 动态配置（环境变量 > 项目 profile > 默认值，脚本 / 工作流 / skill / 钩子用到时现读）、gate 零注释检查、gate 累计修复轮数并给出 NEXT、`context --full`。
+2.4.0：执行阶段整体交给 `chain.workflow.js`（主会话只调一次工作流，循环由脚本控制）、`cc-code:runner`、`spec.mjs exec-args / task / contrast`、`gate --stage prepare|run`、`check-scope.sh finish` 与 report.json、工作流脚本复制进项目（普通权限可用）、skill 加载时注入共用步骤、关掉子 agent 项目级记忆、init 参数校验、设计模板颜色达标。

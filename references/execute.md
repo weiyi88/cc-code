@@ -1,49 +1,50 @@
-# 执行器步骤（agent-mvp / agent-feature / agent-uiux 共用，唯一出处）
+# 执行步骤（agent-mvp / agent-feature / agent-uiux / check-fix 共用，唯一出处）
 
-> 由 plan-* 批准后自动调用；开发者也可以手动运行（只在阶段是「执行中」时生效）。运行中零提问，只报一行进度。
+> 由 plan-* 批准后自动调用；开发者也可以手动运行（只在对应阶段生效）。运行中零提问，只报一行进度，结尾一次交报告。
 > 下文 `$P` = 插件根目录（本文件所在 `references/` 目录的上一级，用绝对路径），命令在项目根运行；`<名称>` = 当前执行命令名。
+> **执行阶段整体交给工作流**：开发 → 检测（gate）→ 按 gate 给出的下一步修复 / 诊断 / 重写脚本 / 删注释 / 停止 → 收尾，全部由 `chain.workflow.js` 里的脚本控制。主会话只做三件事：取参数、调一次工作流、写报告。⛔ 主会话自己跑 gate、读检测脚本、读需求原文、数轮数。
 
 ```
- ① 入口校验
-      node $P/scripts/state.mjs require executing --exec <名称>
-      不通过 → 原话告诉开发者，结束（⛔ 改状态绕过）
- ② 取工作流参数（一条脚本，⛔ 手拼）
-      node $P/scripts/spec.mjs build-args > .cc-code/.runtime/build-args.json
-      → 完整 args：模块（含契约）、按 4 条切分的 scriptWork、concurrency 等
-        任务里已带断言五列原文与页面元素表，dev 与检测员不必再从需求文件里找
- ③ 预热依赖（可选，与 ④ 同时）
-      项目根已有依赖声明文件（package.json 等）→ 后台运行「项目命令」里的安装命令
-      没有 → 跳过（「公共」模块写完依赖声明后，check-fix 会安装）
- ④ 调 Workflow（后台运行）
-      scriptPath: $P/references/build.workflow.js
-      args: .cc-code/.runtime/build-args.json 的内容，原样传入
-      → 本轮回复到此结束，等完成通知（钩子允许在工作流运行时停下）
-      → Workflow 不可用：一条消息同时派多个 Agent，提示词与 build.workflow.js 里的相同
- ⑤ 处理结果（见下表）
- ⑥ ⑦ 一次完成：node $P/scripts/state.mjs advance checking，然后立即调用 Skill：cc-code:check-fix
-      （check-fix 用一条 gate 命令完成安装、登记、核对、构建启动、检测、先红后绿）
+ ① 入口校验 + 取精简参数（一次 Bash）
+      agent-*：  node $P/scripts/state.mjs require executing --exec <名称> && node $P/scripts/spec.mjs exec-args
+      agent-uiux 另加 --answers <文件>（文件写一句「本次只改视觉，功能与 testid 不变」）
+      check-fix：node $P/scripts/state.mjs require checking && node $P/scripts/spec.mjs exec-args --scripts-only
+      require 不通过 → 原话告诉开发者，结束（⛔ 改状态绕过）
+      exec-args 的 stdout 是一行精简 JSON；完整任务数据已写进 .cc-code/.runtime/build-args.json（dev 与检测员自己领取），
+      三个工作流脚本已复制到 .cc-code/.runtime/workflows/
+ ② 调 Workflow（后台运行）
+      scriptPath: .cc-code/.runtime/workflows/chain.workflow.js
+      args: ① 的 JSON 原样，再加 mode 与 scope（一句本次范围，如「加按标题搜索」）
+      mode：agent-mvp → mvp；agent-feature → feature；agent-uiux → uiux；
+            check-fix → 链路是 plan-debug 时 debug，否则 check
+      调用后直接结束本轮回复；完成通知会自动到来，⛔ 用 Bash / Monitor 轮询进度
+ ③ 按返回的 status 处理（见下表）
+ ④ 最终报告：Read 一次 .cc-code/.runtime/report.json，按下文四段写
 ```
 
-## 检测员在这一步只写不跑
+## ③ 按 status 处理
 
-| 检测员做 | 检测员⛔ | 由谁统一做 |
+| status | 含义 | 主会话做什么 |
 | --- | --- | --- |
-| 每条断言一个脚本，基于 check-lib（接口 `api`、页面 `page`、隔离状态 `freshApp`） | 运行 `node --check`、登记（covers-write）、运行脚本、安装任何东西 | check-fix 的 gate：一条命令完成安装 → 登记（含语法检查）→ 核对脚本 → 空环境反证 → 构建启动 → 重跑 → 先红后绿 → 停应用 |
+| `pass` / `fail` | 已收尾：模块状态、检测指纹、阶段都已写好 | 直接写最终报告 |
+| `questions` | dev 有没实现的疑问（questions），还没进检测 | 先用自己的规划上下文回答：能答的写进一个 JSON 文件，`spec.mjs exec-args --codes <码,码> --answers <文件>`，再调一次 ②（同一 mode）；答不了的（要开发者定业务规则）→ `spec.mjs set-status <码> 挂起`；没有要补跑的模块 → 用 `exec-args --scripts-only` 的 JSON 加 `skipBuild: true` 调 ②，直接进检测 |
+| `error` | 工作流异常或收尾失败（reason 写了原因） | 原因进报告；建议开发者运行 `/cc-code:check-fix` 重跑（阶段是「检测中」时有效） |
 
-原因：多个检测员各自查语法、登记、跑脚本，会抢同一份登记文件、在应用没写完时打空服务；集中到 check-fix 一次做完更快、结果唯一。
+返回里还有：`decided`（dev 按推荐替你定了的，进报告「替你定了」）、`outOfScope`（越界文件）、`blockedScripts`（断言写不成脚本）、`existed`（旧版本已具备）、`excluded`（脚本不合格被排除的模块）、`suspended`（挂起的模块）。这些都进报告，⛔ 整段转贴。
 
-## ⑤ 处理结果
+- Workflow 不可用：Read `$P/references/chain.workflow.js`，按它的流程手动执行（同样的命令与子 agent 提示词）。
+- 工作流中途断了：同一会话内用 `resumeFromRunId` 续跑（已完成的子 agent 直接命中缓存）；换了会话 → 运行 `/cc-code:check-fix`。
+- 工作流内部怎么处理每种 gate 结果，见 `docs/ARCHITECTURE.md`「执行工作流」；主会话不需要知道细节。
 
-| 返回 | 主会话做什么 |
+## ④ 最终报告（四段，说人话）
+
+数字与改动文件一律取 report.json，启动命令与地址取 `.cc-code/prd/_index.md`「项目命令」；⛔ 自己数，⛔ 为写报告再去读工作流日志、检测脚本、业务代码或 git diff。
+
+| 段 | 内容 |
 | --- | --- |
-| `questions` 里 implemented 为 true 的 | dev 已按推荐实现：主会话同意就不补跑，只把这些「替你定了」的项列进最终报告；不同意才按下一行补跑 |
-| `questions`（implemented 为 false，或主会话不同意推荐） | 先用自己的规划上下文与需求文件回答：能答的写进一个 JSON 文件，运行 `node $P/scripts/spec.mjs build-args --codes <码,码> --answers <文件> > .cc-code/.runtime/build-args.json`，再调一次 build.workflow.js（只补一轮）；答不了的（需要开发者定业务规则）→ `spec.mjs set-status <码> 挂起`，记进最终报告 |
-| `outOfScope`（越界） | 判断该文件归谁：归正在开发的模块 → 小改动主会话自己补上；需要调整模块写入路径 → 记进最终报告，⛔ 改需求文件 |
-| `scriptReports.blocked`（断言写不成脚本） | 记进最终报告「需求要补」，该断言本次算未验证 |
-| 工作流里各 agent 的 note | 中文、120 字以内；主会话只取需要进报告的，⛔ 整段转贴 |
-| 子 agent 没有返回 | 用 `build-args --codes <码>` 对该模块再调一次；仍失败 → set-status 挂起，记进报告 |
+| 结果 | 做了什么；断言通过几条 / 共几条（total、passed）；修了几轮（fixRound）；有重试才通过的不稳定检测（flaky）也列出；单独一行「先红后绿：RED n / GREEN n / 跳过」（跳过时写原因：plan-mvp、检测未全过、无新增断言）；「旧版本已具备」的断言（existed）；注释警告（commentStatus 为 warn 时列 comments）；本次改动的文件（changedFiles，多于 10 个只写数量与目录） |
+| 没通过或需要你定的 | 每条一句业务语言 + 推荐做法：修不好的（failed）、需求矛盾的、写不成脚本的（blockedScripts）、脚本不合格被排除的（excluded）、修复断言没复现问题的、端口被占的、挂起的（suspended）、替你定了的（decided）、越界文件（outOfScope） |
+| 怎么看效果 | 启动命令、地址、测试账号、操作路径；有页面改动就画改动后的 ASCII 示意 |
+| 下一步 | 全部通过：由你决定是否运行 `/cc-code:pr`；有未通过：用 `/cc-code:plan-feature`（改需求）或 `/cc-code:plan-debug`（继续修）并附建议的话术 |
 
-- 模块之间不级联挂起：一个模块有疑问或失败，只影响它自己，依赖它的模块照常按约定开发、照常进检测。
-- 运行中只报一行进度，⛔ 贴工作流中间输出。
-- ⛔ 主会话不在这一步跑检测、构建、启动，不评判代码好坏；结果只由 check-fix 的 gate 判定。
-- 主会话轮数是 token 的主要来源（实测 99%）：能合并的命令用 `&&` 串在一次 Bash 里（如 ① 与 ②）。
+⛔ 自动运行 pr、推送、合并或部署。

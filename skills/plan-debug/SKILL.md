@@ -8,7 +8,7 @@ disable-model-invocation: true
 # /cc-code:plan-debug — 修错误
 
 > 共用规则唯一出处：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`（先读它）。本文件只写 plan-debug 独有的步骤。
-> 运行本命令即同意：批准后 check-fix 会自动运行，并使用 Workflow 与多个子 agent 修复与回归。
+> 运行本命令即同意：批准后 check-fix 会自动运行（调一次执行工作流，由它用多个子 agent 修复与回归）。
 > **开发者报的就是事实**：⛔ 质疑报案；诊断阶段只读，不启动应用、不改代码。
 
 ## 步骤
@@ -37,7 +37,7 @@ disable-model-invocation: true
  ⑨ 写确认包：先写需求明细 → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件>，输出原样贴入
         → 能运行就先 spec.mjs check-plan 自查 → 提交（ExitPlanMode；没有规划模式时改用 state.mjs submit，见下文）
  ⑩ 批准后钩子写入需求、阶段变为检测中
-       → 立即调用 Skill：cc-code:check-fix（它补脚本、按修复方案修，再用 gate 一次完成回归与先红后绿）
+       → 立即调用 Skill：cc-code:check-fix（它调一次执行工作流：补脚本、按修复方案修，再用 gate 完成回归与先红后绿，收尾交报告）
 ```
 
 ## 先红后绿

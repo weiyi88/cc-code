@@ -13,7 +13,19 @@
 //                                输出 build.workflow.js 的完整 args（JSON）：待开发模块 + 契约文件 + 页面元素表 + 接口表、
 //                                按模块每 4 条切分的 NEW / STALE 断言脚本任务（带断言五列原文、页面、接口）、链路与确认包存档、
 //                                并发数（profile 的 workflow.concurrency）、每次等待上限 waitMs（check.waitMs）、每份断言数 assertsPerTask；
-//                                需求体检不过输出 LINT=fail，退出码 1
+//                                需求体检不过输出 LINT=fail，退出码 1；断言已有检测脚本 = covers.list 已登记，或 test/check/<模块码>/<断言号>.mjs
+//                                存在且非空（未登记的不再派活，登记由 gate 统一做）；STALE 只看已登记且指纹不符
+//   exec-args [--codes A,B] [--scripts-only] [--answers <文件>]
+//                                与 build-args 同参：完整对象原子写入 .cc-code/.runtime/build-args.json，stdout 只给一行精简 JSON
+//                                （链路、并发、agent 类型、answers、modules: 码 / 名称 / 依赖 / 公共 / 写入路径 / 文件，
+//                                scriptWork: 码 / 份 / 断言号），主会话原样交给工作流；同时把 chain / build / fix 三个工作流脚本复制到 .cc-code/.runtime/workflows/
+//                                （项目内路径，普通权限模式下 Workflow 才读得到）
+//   task dev <模块码>            从 build-args.json 输出 dev 任务单（Markdown）：需求文件、总览、视觉数值、约定、只准写、公共模块说明、
+//                                断言五列、页面元素 testid、接口、主会话的回答；缺文件或模块输出 TASK=missing …，退出码 1
+//   task script <模块码> <part>  输出检测员任务单：脚本目录、断言六列（含写法 NEW / STALE）、页面元素 testid、接口；缺则 TASK=missing，退出码 1
+//   contrast [design.md]         按 WCAG 2.x 检查 design.md「色彩」表的前景 / 背景配对（亮色、暗色列）：不足 4.5:1 输出
+//                                LOW <前景>/<背景> <比值>:1 <亮色|暗色>，结尾 CONTRAST=ok | low <n> | skip；永远退出码 0
+//                                （summary 在有 design.md 时也追加「### 对比度」一段）
 //   lint-scripts [模块码...]     核对检测脚本 test/check/<模块码>/<断言号>.mjs 是否包含断言「操作」「期望」里的记号：
 //                                页面元素表声明过的 testid、「」文案、错误码（带下划线，或 ≥4 位全大写）、HTTP 状态码（前面有返回 / 状态 / 响应等字样）；
 //                                缺记号 WEAK <断言号> 缺少：x、y，缺脚本 MISSING <断言号>，全部通过 LINT=ok；有问题退出码 1
@@ -473,7 +485,8 @@ function comparePlan(plan) {
 function summarize(file) {
   const text = read(file);
   if (text === null) return { ok: false, errors: [`读不到计划文件：${file}`] };
-  const cmp = comparePlan(parsePlan(text));
+  const plan = parsePlan(text);
+  const cmp = comparePlan(plan);
   if (!cmp.ok) return cmp;
   const { before, after, diffs } = cmp;
   const rows = [];
@@ -530,6 +543,10 @@ function summarize(file) {
     `| 最长依赖链 | ${chain.join(' → ') || '—'} |`,
     '',
   ];
+  const designBlock = plan.files.find(f => f.path === 'design.md');
+  const designText = designBlock ? designBlock.content : read(path.join(CC, 'design.md'));
+  const low = designText === null ? null : contrastLow(designText);
+  if (low) md.push('### 对比度', '', ...(low.length ? low.map(l => `- ${l}`) : ['全部达标（≥4.5:1）']), '');
   return { ok: true, md: md.join('\n') };
 }
 
@@ -643,6 +660,12 @@ function pagesOf(m) {
   return m.pages.map(p => ({ code: p.id, name: p.name, route: p.route, elements: p.elements }));
 }
 
+function hasScriptFile(id) {
+  const code = id.split('-')[1];
+  const text = read(path.join(CC, 'test', 'check', code, `${id}.mjs`));
+  return text !== null && text.trim() !== '';
+}
+
 function buildArgs(args) {
   const r = lintDir(PRD);
   if (r.errors.length) { printErrors('LINT=fail', r.errors); process.exit(1); }
@@ -674,13 +697,16 @@ function buildArgs(args) {
     contracts: m.deps.filter(d => byCode.has(d)).map(d => prdPath(byCode.get(d))),
     pages: pagesOf(m),
     apis: m.apis,
-    assertRows: m.rows.map(rowOf),
+    assertRows: m.rows.map(a => rowOf(a)),
   }));
   checkScope('assertions');
   const kinds = new Map();
   for (const l of checkScope('covers').split(/\r?\n/)) {
     const mm = l.match(/^(NEW|STALE)\s+(A-[A-Za-z0-9]+-\d+)/);
     if (mm) kinds.set(mm[2], mm[1]);
+  }
+  for (const [id, kind] of kinds) {
+    if (kind === 'NEW' && hasScriptFile(id)) kinds.delete(id);
   }
   const scriptWork = [];
   for (const m of all) {
@@ -709,6 +735,203 @@ function buildArgs(args) {
     devAgentType: 'cc-code:dev',
     checkerAgentType: 'cc-code:checker',
   };
+}
+
+const BUILD_ARGS = path.join(RUNTIME, 'build-args.json');
+
+function execArgs(args) {
+  const full = buildArgs(args);
+  writeAtomic(BUILD_ARGS, `${JSON.stringify(full, null, 2)}\n`);
+  const wfDir = path.join(RUNTIME, 'workflows');
+  fs.mkdirSync(wfDir, { recursive: true });
+  for (const n of ['chain', 'build', 'fix']) fs.copyFileSync(path.join(PLUGIN, 'references', `${n}.workflow.js`), path.join(wfDir, `${n}.workflow.js`));
+  return {
+    projectRoot: full.projectRoot,
+    pluginRoot: full.pluginRoot,
+    chain: full.chain,
+    planArchive: full.planArchive,
+    designFile: full.designFile,
+    concurrency: full.concurrency,
+    waitMs: full.waitMs,
+    assertsPerTask: full.assertsPerTask,
+    devAgentType: full.devAgentType,
+    checkerAgentType: full.checkerAgentType,
+    runnerAgentType: 'cc-code:runner',
+    answers: full.answers || '',
+    modules: full.modules.map(m => ({ code: m.code, name: m.name, deps: m.deps, common: m.common, write: m.write, file: m.file })),
+    scriptWork: full.scriptWork.map(w => ({ code: w.code, part: w.part, ids: w.asserts.map(a => a.id) })),
+  };
+}
+
+const cell = v => String(v === undefined || v === null ? '' : v).replace(/\|/g, '／').replace(/\s*\n\s*/g, ' ');
+
+function assertTable(rows, withKind) {
+  if (!rows.length) return '';
+  const head = withKind ? '| 断言 | 写法 | 场景 | 前置 | 操作 | 期望 |\n| --- | --- | --- | --- | --- | --- |' : '| 断言 | 场景 | 前置 | 操作 | 期望 |\n| --- | --- | --- | --- | --- |';
+  const line = a => `| ${[a.id, ...(withKind ? [a.kind === 'STALE' ? '原文改了，重写已有脚本' : '新写'] : []), a.scene, a.pre, a.op, a.expect].map(cell).join(' | ')} |`;
+  return `${head}\n${rows.map(line).join('\n')}`;
+}
+
+function pagesText(pages) {
+  if (!Array.isArray(pages) || !pages.length) return '（本模块没有页面）';
+  return pages.map(p => {
+    const els = Array.isArray(p.elements) ? p.elements : [];
+    const table = els.length ? `\n| 元素 | testid | 说明 |\n| --- | --- | --- |\n${els.map(e => `| ${cell(e.name)} | ${cell(e.testid)} | ${cell(e.desc)} |`).join('\n')}` : '\n（没有元素表）';
+    return `${p.code} ${p.name}${p.route ? `　路由：${p.route}` : ''}${table}`;
+  }).join('\n\n');
+}
+
+function apisText(apis) {
+  if (!Array.isArray(apis) || !apis.length) return '（本模块没有接口表）';
+  return `| 方法 | 路径 | 用途 | 关键入参 | 关键出参 |\n| --- | --- | --- | --- | --- |\n${apis.map(a => `| ${[a.method, a.path, a.desc, a.input, a.output].map(cell).join(' | ')} |`).join('\n')}`;
+}
+
+function taskMissing(what) {
+  console.log(`TASK=missing ${what}`);
+  process.exit(1);
+}
+
+function loadBuildArgs() {
+  const text = read(BUILD_ARGS);
+  let a = null;
+  if (text !== null) {
+    try { a = JSON.parse(text); } catch { a = null; }
+  }
+  if (!a || typeof a !== 'object') taskMissing('先运行 spec.mjs exec-args');
+  return a;
+}
+
+function devTask(a, m) {
+  const root = a.projectRoot || ROOT;
+  const P = a.pluginRoot || PLUGIN;
+  const design = a.designFile || '';
+  const rel = f => `${root}/${String(f || '').replace(/^\.\//, '')}`;
+  const out = [`# 任务单：${m.code} ${m.name}`, '', `需求文件：${rel(m.file)}（规则与边界、原型图在里面）`, `总览：${root}/.cc-code/prd/${INDEX}`];
+  if (design) out.push(`视觉数值：${design}`);
+  const contracts = (Array.isArray(m.contracts) ? m.contracts : []).map(c => {
+    if (typeof c === 'string') return rel(c);
+    if (c && c.file) return `${c.code ? `${c.code} ` : ''}${rel(c.file)}`;
+    return '';
+  }).filter(Boolean);
+  if (contracts.length) out.push(`依赖模块的需求文件（约定）：${contracts.join('、')}。它们是约定，按约定写（路由、接口方法与路径、数据字段照约定用）；对方可能正在同时开发，⛔ 等待对方完成、⛔ 改它的文件。`);
+  out.push(`只准写：${(m.write || []).join('、')}`);
+  if (m.common) {
+    out.push('公共模块：是');
+    out.push(`本模块是「公共」模块：负责脚手架、依赖声明、全局布局、路由注册${design ? `、按 ${design} 第九章生成各端主题文件（只放令牌，页面只引用它）` : ''}，以及检测依赖（有前端时把 npm 包 playwright 写进开发依赖）；写对依赖声明与 _index.md「项目命令」里安装 / 构建 / 启动 / 检测依赖命令需要的脚本配置。有中后台端时，用 bash ${P}/scripts/admin-base.sh <后台目录> 取 shadcn-admin 基座，规则见 ${P}/references/frontend.md 第三节。`);
+  }
+  const rows = Array.isArray(m.assertRows) ? m.assertRows : [];
+  const ids = Array.isArray(m.asserts) ? m.asserts : [];
+  if (rows.length) out.push('', '## 要实现的断言', '', assertTable(rows, false));
+  else if (ids.length) out.push('', '## 要实现的断言', '', ids.join('、'));
+  if (Array.isArray(m.pages) && m.pages.length) out.push('', '## 页面与元素 testid', '', pagesText(m.pages));
+  if (Array.isArray(m.apis) && m.apis.length) out.push('', '## 接口', '', apisText(m.apis));
+  if (a.answers) out.push('', '## 主会话的回答', '', String(a.answers).trimEnd());
+  return `${out.join('\n')}\n`;
+}
+
+function scriptTask(a, w) {
+  const root = a.projectRoot || ROOT;
+  const per = a.assertsPerTask || PART_SIZE;
+  const rows = Array.isArray(w.asserts) ? w.asserts : [];
+  return [
+    `# 检测脚本任务：${w.code}#${w.part}（本份 ${rows.length} 条，每份最多 ${per} 条）`,
+    '',
+    `脚本目录：${root}/.cc-code/test/check/${w.code}/`,
+    '',
+    '## 要写的断言',
+    '',
+    assertTable(rows, true),
+    '',
+    '## 页面与元素 testid',
+    '',
+    pagesText(w.pages),
+    '',
+    '## 接口',
+    '',
+    apisText(w.apis),
+    '',
+  ].join('\n');
+}
+
+function taskCmd(args) {
+  const [kind, code, part] = args;
+  if (!['dev', 'script'].includes(kind) || !code || (kind === 'script' && !part)) fail('用法: spec.mjs task dev <模块码> | task script <模块码> <part>');
+  const a = loadBuildArgs();
+  if (kind === 'dev') {
+    const m = (Array.isArray(a.modules) ? a.modules : []).find(x => x.code === code);
+    if (!m) taskMissing(code);
+    return devTask(a, m);
+  }
+  const w = (Array.isArray(a.scriptWork) ? a.scriptWork : []).find(x => x.code === code && String(x.part) === String(part));
+  if (!w) taskMissing(`${code} ${part}`);
+  return scriptTask(a, w);
+}
+
+const CONTRAST_PAIRS = [
+  ['foreground', 'background'],
+  ['primary-foreground', 'primary'],
+  ['muted-foreground', 'background'],
+  ['muted-foreground', 'muted'],
+  ['danger', 'background'],
+  ['secondary-foreground', 'secondary'],
+  ['accent-foreground', 'accent'],
+  ['destructive-foreground', 'destructive'],
+];
+const CONTRAST_MIN = 4.5;
+
+function hexColor(v) {
+  const m = String(v || '').match(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])/);
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1];
+  return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+}
+
+function luminance(rgb) {
+  const [r, g, b] = rgb.map(c => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function colorThemes(text) {
+  const lines = text.split(/\r?\n/);
+  const at = lines.findIndex(l => /^#{2,3}\s/.test(l) && l.includes('色彩'));
+  if (at < 0) return null;
+  const t = tableAfter(lines, at + 1);
+  if (!t) return null;
+  const tokenCol = Math.max(0, t.header.findIndex(h => h.includes('令牌')));
+  const dark = t.header.findIndex(h => h.includes('暗色'));
+  let light = t.header.findIndex(h => h.includes('亮色'));
+  if (light < 0) light = t.header.findIndex((h, i) => i !== tokenCol && i !== dark);
+  return [['亮色', light], ['暗色', dark]].filter(([, col]) => col >= 0).map(([label, col]) => {
+    const colors = new Map();
+    for (const r of t.rows) {
+      const token = (r.cells[tokenCol] || '').replace(/`/g, '').trim().replace(/^-+/, '').toLowerCase();
+      const rgb = hexColor(r.cells[col]);
+      if (token && rgb) colors.set(token, rgb);
+    }
+    return { label, colors };
+  });
+}
+
+function contrastLow(text) {
+  const themes = colorThemes(text);
+  if (!themes) return null;
+  const low = [];
+  for (const { label, colors } of themes) {
+    for (const [fg, bg] of CONTRAST_PAIRS) {
+      if (!colors.has(fg) || !colors.has(bg)) continue;
+      const ratio = contrastRatio(colors.get(fg), colors.get(bg));
+      if (ratio < CONTRAST_MIN) low.push(`LOW ${fg}/${bg} ${ratio.toFixed(1)}:1 ${label}`);
+    }
+  }
+  return low;
 }
 
 const CAPS_STOP = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'HTTP', 'HTTPS', 'JSON', 'HTML', 'CSS', 'URL', 'URI', 'API', 'UUID', 'ASCII', 'UTF8', 'TRUE', 'FALSE', 'NULL', 'TODO']);
@@ -1012,6 +1235,23 @@ switch (cmd) {
     console.log(JSON.stringify(buildArgs(rest), null, 2));
     process.exit(0);
   }
+  case 'exec-args': {
+    console.log(JSON.stringify(execArgs(rest)));
+    process.exit(0);
+  }
+  case 'task': {
+    process.stdout.write(taskCmd(rest));
+    process.exit(0);
+  }
+  case 'contrast': {
+    const file = rest[0] ? path.resolve(ROOT, rest[0]) : path.join(CC, 'design.md');
+    const text = read(file);
+    const low = text === null ? null : contrastLow(text);
+    if (!low) { console.log('CONTRAST=skip'); process.exit(0); }
+    for (const l of low) console.log(l);
+    console.log(low.length ? `CONTRAST=low ${low.length}` : 'CONTRAST=ok');
+    process.exit(0);
+  }
   case 'lint-scripts': {
     const problems = lintScripts(rest);
     if (!problems.length) { console.log('LINT=ok'); process.exit(0); }
@@ -1058,5 +1298,5 @@ switch (cmd) {
     process.exit(0);
   }
   default:
-    fail('用法: spec.mjs context [模块码...] [--diff] [--full] | check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
+    fail('用法: spec.mjs context [模块码...] [--diff] [--full] | check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | exec-args [--codes A,B] [--scripts-only] [--answers <文件>] | task dev <模块码> | task script <模块码> <part> | contrast [design.md] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
 }

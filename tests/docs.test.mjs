@@ -72,8 +72,18 @@ test('不再引用已删除的文件与角色', () => {
   assert.deepEqual(hits, []);
 });
 
-test('只保留 dev 与 checker 两个 agent', () => {
-  assert.deepEqual(fs.readdirSync(path.join(PLUGIN, 'agents')).sort(), ['checker.md', 'dev.md']);
+test('只有 dev、checker、runner 三个 agent；runner 只能跑命令，三者都不写项目级记忆', () => {
+  assert.deepEqual(fs.readdirSync(path.join(PLUGIN, 'agents')).sort(), ['checker.md', 'dev.md', 'runner.md']);
+  const r = fs.readFileSync(path.join(PLUGIN, 'agents/runner.md'), 'utf8');
+  assert.match(r, /^tools: Bash$/m);
+  for (const f of ['dev.md', 'checker.md', 'runner.md']) assert.doesNotMatch(fs.readFileSync(path.join(PLUGIN, 'agents', f), 'utf8'), /^memory:/m, f);
+});
+
+test('执行阶段交给 chain.workflow.js：agent-* 与 check-fix 在加载时注入共用步骤，只调一次工作流、报告取 report.json', () => {
+  for (const s of AUTO) assert.match(front(s).body, /^!`cat "\$\{CLAUDE_PLUGIN_ROOT\}\/references\/execute\.md"`$/m, s);
+  const e = fs.readFileSync(path.join(PLUGIN, 'references/execute.md'), 'utf8');
+  for (const k of ['spec.mjs exec-args', '.cc-code/.runtime/workflows/chain.workflow.js', 'report.json', 'skipBuild', 'resumeFromRunId']) assert.ok(e.includes(k), `execute.md 缺 ${k}`);
+  assert.ok(!/build\.workflow\.js|check-scope\.sh gate/.test(e), 'execute.md 不应让主会话直接调 build 工作流或 gate');
 });
 
 test('插件清单版本一致', () => {
@@ -175,9 +185,9 @@ test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运�
   assert.deepEqual(asks, [], 'checker 仍有要求 covers-write 或 node --check 的行');
 });
 
-test('插件版本为 2.3.0', () => {
+test('插件版本为 2.4.0', () => {
   const p = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.equal(p.version, '2.3.0');
+  assert.equal(p.version, '2.4.0');
 });
 
 test('profile 管的数值不写死：skill / 参考文档 / 工作流 / 角色卡 / 状态提示里没有固定轮数、次数、等待秒数', () => {
