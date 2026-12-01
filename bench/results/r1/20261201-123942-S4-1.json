@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S4",
+    "name": "修 bug（plan-debug）",
+    "run": 1,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S4.json",
+    "limits": {
+      "tokens": 1200000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done",
+      "redgreen": "ok"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 600,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-01T04:39:42.321Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S4-1",
+  "sessions": [
+    {
+      "id": "026b2bce-a96e-41aa-8219-7181dfe3eaa6",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S4-1/026b2bce-a96e-41aa-8219-7181dfe3eaa6.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 11,
+    "tokens": 1424542,
+    "firstTurnContext": 109577,
+    "plan": {
+      "turns": 6,
+      "tokens": 743106
+    },
+    "exec": {
+      "turns": 5,
+      "tokens": 681436
+    },
+    "splitAtTurn": 7
+  },
+  "time": {
+    "totalSeconds": 278,
+    "execSeconds": 156
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 76,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 7,
+    "firstTurn": {
+      "count": 7,
+      "max": 8834,
+      "median": 3850
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 1,
+        "max": 8834,
+        "median": 8834
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 6548,
+        "median": 6548
+      },
+      "cc-code:runner": {
+        "count": 5,
+        "max": 3889,
+        "median": 3832
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": "dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-debug",
+      "plan": ".cc-code/plans/20261201-123654-plan-debug.md",
+      "scope": "修复取消完成不生效：已完成待办取消勾选后刷新又变回已完成",
+      "note": "检测全部通过",
+      "total": 44,
+      "passed": 44,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "ok",
+        "red": [
+          "A-TD-36",
+          "A-TD-37"
+        ],
+        "green": []
+      },
+      "fixRound": 0,
+      "scriptRound": 0,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261201-123654-plan-debug.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/prd/_index.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/A-TD-37.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "src/todos/store.js"
+      ],
+      "seconds": 37
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 1125,
+    "cjkRatio": 0.736,
+    "lang": "zh",
+    "text": "主人，修好了：44 条断言全部通过，「取消完成不生效」这个错误已经修复，也证明了修复有效喵～ o(*￣︶￣*)o\n\n## 一、结果\n\n| 项 | 内容 |\n| --- | --- |\n| 做了什么 | 服务端保存完成状态时，改回「传什么就存什么」。之前只要原来是已完成，就永远存成已完成 |\n| 断言 | 44 / 44 通过（公共模块 7 条 + 待办模块 37 条，含新增的 2 条） |\n| 修复轮数 | 0 轮：第一次改完就全部通过 |\n| 不稳定的检测 | 无 |\n| 先红后绿 | RED 2 / GREEN 0。新增的 A-TD-36、A-TD-37 在修复前的旧版本上都失败，新版本都通过，说明既复现了问题，也修好了 |\n| 零注释检查 | 通过 |\n| 模块状态 | 待办（TD）已改回「已完成」 |\n\n本次改动的文件：\n\n| 文件 | 内容 |\n| --- | --- |\n| `src/todos/store.js` | 业务代码，改了出错的那一行 |\n| `.cc-code/prd/_index.md`、`.cc-code/prd/TD-待办.md` | 需求：新增 2 条断言、1 条规则、1 条关键决策 |\n| `.cc-code/test/check/TD/A-TD-36.mjs`、`A-TD-37.mjs`、`covers.list` | 新增的检测脚本，以及它们的登记 |\n| `.cc-code/plans/20261201-123654-plan-debug.md` | 确认包存档 |\n\n## 二、没通过或需要你定的\n\n没有。没有失败的、挂起的、越界的，也没有替你另定的事。\n\n## 三、怎么看效果\n\n```\n npm start → 打开 http://localhost:3301（不需要账号）\n\n 1. 新增一条待办，勾选它          → 变成已完成（变淡、加删除线）\n 2. 刷新页面                      → 仍然是勾选\n 3. 取消勾选，再刷新页面          → 保持未勾选    ← 这次修的就是这一步\n 4. 点「已完成」筛选              → 列表里没有这一条\n```\n\n页面没有改动，所以没有新的页面示意图。\n\n## 四、下一步\n\n- 改动都还在工作区，**没有提交，也没有推送**。要不要运行 `/cc-code:pr` 由主人决定。\n- 原来的 A-TD-26 和 A-TD-29 本来就能抓到这个错，只是 `setup` 那次提交改完后没有重跑检测。建议以后每次改完代码，都在提 pr 前把检测跑一遍。这次已经重跑过，两条都通过了。"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      },
+      {
+        "key": "redgreen",
+        "expected": "ok",
+        "actual": "ok",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "1330c8097d7423cdf937472e469dc7aa5d2c5bd5"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 109577,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 8834,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "fail",
+      "actual": 1424542,
+      "limit": 1200000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 76,
+      "limit": 600
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 1125,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 6,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": [
+    "并发：dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  ]
+}

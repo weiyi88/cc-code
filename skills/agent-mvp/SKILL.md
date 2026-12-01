@@ -18,3 +18,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, Workflow, Skill, mcp_
 | mode | `mvp` |
 | 检测脚本 | 全部断言都是 NEW，和开发同时写；plan-mvp 没有旧版本，不做先红后绿 |
 | 并发 | 依赖链越短并发越高；开工前用一行告诉开发者：模块数、最长依赖链、预计并发 |
+
+## 入口结果（加载时运行）
+
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs exec-entry agent-mvp`

@@ -168,3 +168,4 @@
 2.2.0：主会话轮数减半——`check-scope.sh gate` 一条命令完成检测阶段、空环境反证（VACUOUS）、`spec.mjs context` 规划一次拿全资料、`state.mjs submit` 无规划模式时提交确认包、plan-debug 去掉修前复现。
 2.3.0：profile.json 动态配置（环境变量 > 项目 profile > 默认值，脚本 / 工作流 / skill / 钩子用到时现读）、gate 零注释检查、gate 累计修复轮数并给出 NEXT、`context --full`。
 2.4.0：执行阶段整体交给 `chain.workflow.js`（主会话只调一次工作流，循环由脚本控制）、`cc-code:runner`、`spec.mjs exec-args / task / contrast`、`gate --stage prepare|run`、`check-scope.sh finish` 与 report.json、工作流脚本复制进项目（普通权限可用）、skill 加载时注入共用步骤、关掉子 agent 项目级记忆、init 参数校验、设计模板颜色达标。
+2.5.0：基准测试 bench/（7 个场景、隐藏验收、环境基线、并发运行）；plan-* 加载时分两段注入规划资料（`spec.mjs plan-pack`）、`spec.mjs draft` 生成确认包草稿、`summary --write` 一条命令写入并自查；agent-* / check-fix 加载时完成入口（`spec.mjs exec-entry`）；工作流返回只带非空字段；模块没做完或被主会话挂起时收尾一律 fail；无规划模式的确认包写在项目 .runtime；freshApp 可指定端口与环境变量；lint-scripts 只核对期望里的文案；构建一栏「无（…）」视为没有构建。

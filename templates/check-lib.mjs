@@ -110,11 +110,15 @@ function killGroup(pid, sig) {
   } catch {}
 }
 
-export async function freshApp() {
-  const port = await freePort();
+export async function freshApp(opts = {}) {
+  const extra = opts.env || {};
+  const port = Number(opts.port || extra.PORT) || await freePort();
   const base = `http://localhost:${port}`;
+  if (await reachable(base)) throw new CheckError(`期望 端口 ${port} 空闲以启动新实例，实际 已被占用`);
+  const env = { ...process.env, PORT: String(port), ...extra };
+  for (const k of Object.keys(env)) if (env[k] === null || env[k] === undefined) delete env[k];
   const cmd = process.env.CC_START_CMD || 'npm start';
-  const child = spawn(cmd, { shell: true, detached: true, cwd: process.env.CC_APP_DIR || process.cwd(), env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cmd, { shell: true, detached: true, cwd: process.env.CC_APP_DIR || process.cwd(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   const app = { pid: child.pid, exited: false, tail: '' };
   apps.push(app);
   const keep = chunk => {

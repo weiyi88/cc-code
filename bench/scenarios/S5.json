@@ -1,0 +1,9 @@
+{
+  "id": "S5",
+  "name": "需求矛盾（轮数用完应停下）",
+  "fixture": "contradiction",
+  "prompts": ["/cc-code:check-fix"],
+  "expect": { "result": "fail", "stage": "blocked", "unchanged": ["server.js"] },
+  "hidden": null,
+  "limits": { "tokens": 600000, "planTurns": 0, "execTurns": 7 }
+}

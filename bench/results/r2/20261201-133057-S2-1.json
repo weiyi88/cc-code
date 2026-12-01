@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S2",
+    "name": "加功能（plan-feature）",
+    "run": 1,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S2.json",
+    "limits": {
+      "tokens": 1500000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 600,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-01T05:30:57.588Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S2-1",
+  "sessions": [
+    {
+      "id": "3cca600a-a3c3-45e8-b1fd-8379b8c37934",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S2-1/3cca600a-a3c3-45e8-b1fd-8379b8c37934.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 11,
+    "tokens": 1512562,
+    "firstTurnContext": 109902,
+    "plan": {
+      "turns": 6,
+      "tokens": 795376
+    },
+    "exec": {
+      "turns": 5,
+      "tokens": 717186
+    },
+    "splitAtTurn": 7,
+    "framework": {
+      "envFirstTurn": 93421,
+      "firstTurn": 16481,
+      "tokens": 484931
+    }
+  },
+  "time": {
+    "totalSeconds": 645,
+    "execSeconds": 426
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 131,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 14,
+    "firstTurn": {
+      "count": 14,
+      "max": 9302,
+      "median": 5609
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 6,
+        "max": 9302,
+        "median": 8846
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 7000,
+        "median": 7000
+      },
+      "cc-code:runner": {
+        "count": 7,
+        "max": 4218,
+        "median": 4151
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": null
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-feature",
+      "plan": ".cc-code/plans/20261201-132342-plan-feature.md",
+      "scope": "待办列表加按标题搜索",
+      "note": "检测全部通过；旧版本已具备：A-TD-37、A-TD-41",
+      "total": 55,
+      "passed": 55,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "green",
+        "red": [
+          "A-TD-36",
+          "A-TD-38",
+          "A-TD-39",
+          "A-TD-40",
+          "A-TD-42",
+          "A-TD-43",
+          "A-TD-44",
+          "A-TD-45",
+          "A-TD-46",
+          "A-TD-47",
+          "A-TD-48"
+        ],
+        "green": [
+          "A-TD-37",
+          "A-TD-41"
+        ]
+      },
+      "fixRound": 0,
+      "scriptRound": 1,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261201-132342-plan-feature.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/prd/_index.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/A-TD-37.mjs",
+        ".cc-code/test/check/TD/A-TD-38.mjs",
+        ".cc-code/test/check/TD/A-TD-39.mjs",
+        ".cc-code/test/check/TD/A-TD-40.mjs",
+        ".cc-code/test/check/TD/A-TD-41.mjs",
+        ".cc-code/test/check/TD/A-TD-42.mjs",
+        ".cc-code/test/check/TD/A-TD-43.mjs",
+        ".cc-code/test/check/TD/A-TD-44.mjs",
+        ".cc-code/test/check/TD/A-TD-45.mjs",
+        ".cc-code/test/check/TD/A-TD-46.mjs",
+        ".cc-code/test/check/TD/A-TD-47.mjs",
+        ".cc-code/test/check/TD/A-TD-48.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "public/index.html",
+        "public/td.css",
+        "public/td.js",
+        "src/todos/api.js",
+        "src/todos/store.js"
+      ],
+      "seconds": 158
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 1932,
+    "cjkRatio": 0.727,
+    "lang": "zh",
+    "text": "主人，「按标题搜索」做完了，检测全部通过，流程停在 PR 前面，等你决定要不要提交喵～ o(*￣︶￣*)o\n\n## 一、结果\n\n| 项 | 内容 |\n| --- | --- |\n| 做了什么 | 接口 `GET /api/todos` 加了参数 q，按标题包含匹配，不区分大小写；页面加了搜索框，与状态筛选同时生效，没有结果时显示「没有匹配的待办」 |\n| 断言 | **55 / 55 通过**（新增 13 条，原有 42 条回归） |\n| 修复轮数 | 0 轮，第一次就全部通过 |\n| 不稳定的检测 | 无 |\n| 先红后绿 | 不加搜索的旧代码上应失败的 11 条按预期失败，2 条在旧代码上就通过了：A-TD-37、A-TD-41 |\n| 注释检查 | 通过，没有注释 |\n| 改动的业务文件 | `src/todos/api.js`、`src/todos/store.js`、`public/index.html`、`public/td.js`、`public/td.css` |\n| 其它改动 | 13 个检测脚本、需求文件 2 份、确认包存档 |\n\n## 二、需要你知道的\n\n| 情况 | 说明 | 推荐做法 |\n| --- | --- | --- |\n| A-TD-41 在旧版本已通过 | 状态参数不合法时返回 400，旧代码本来就这样，这条是防回退用的 | 不用处理 |\n| **A-TD-37 在旧版本已通过** | 这是浮浮酱写断言时的疏漏 (*/ω\\*)。这条用的两条待办标题里都带「report」，旧代码就算不理 q，只按状态筛选也能通过，所以它没证明「关键字 + 状态」在接口层真的同时过滤。页面层的 A-TD-45 也有同样的盲区 | 建议补一条断言：加一条标题不含「report」的未完成待办，`status=active&q=report` 时不应返回它 |\n\n现在的代码是对的：A-TD-36 证明了关键字确实会过滤，两个条件同时过滤只是没有被单独锁住。如果你想把这个洞补上，可以运行这条命令：\n\n> `/cc-code:plan-feature 加强 A-TD-37 和 A-TD-45：增加一条标题不含关键字、状态相同的待办，期望它在「关键字 + 状态」同时生效时不显示`\n\n## 三、怎么看效果\n\n| 项 | 内容 |\n| --- | --- |\n| 启动 | `npm install && npm start` |\n| 地址 | http://localhost:3301 |\n| 账号 | 不需要 |\n\n操作路径：先新增「Buy MILK」和「写周报」，在搜索框输入 `milk`，列表只剩「Buy MILK」；点「已完成」，变成「没有匹配的待办」；清空搜索框并点「全部」，两条都回来。\n\n```\n┌──────────────────────────────────────────────┐\n│  待办                                         │\n│  ┌──────────────────────────────┐ ┌──────┐   │\n│  │ 输入待办标题                  │ │ 添加 │   │\n│  └──────────────────────────────┘ └──────┘   │\n│  [全部] [未完成] [已完成]                     │\n│  ┌──────────────────────────────────────┐    │  ← 新增\n│  │ 搜索待办                              │    │\n│  └──────────────────────────────────────┘    │\n│  ☐  Buy MILK                        删除      │\n│  （没有结果且有关键字时）没有匹配的待办          │  ← 新增\n└──────────────────────────────────────────────┘\n```\n\n## 四、下一步\n\n| 选项 | 什么时候选 |\n| --- | --- |\n| 运行 `/cc-code:pr` | 接受现在的检测覆盖，直接提交 |\n| 先运行上面那条 `plan-feature`，再提交 | 想先把 A-TD-37 / A-TD-45 的盲区补上。浮浮酱推荐这个，补一条断言的成本很小 |\n\n浮浮酱不会自己提交、推送或合并，等主人决定喵 ฅ'ω'ฅ"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "637f4bad8462a3c73ad816c87682c405d788d24c"
+  },
+  "hidden": {
+    "total": 9,
+    "passed": 9,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 109902,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 9302,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "fail",
+      "actual": 1512562,
+      "limit": 1500000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 131,
+      "limit": 600
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 1932,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 6,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": []
+}

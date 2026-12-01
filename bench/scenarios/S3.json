@@ -1,0 +1,12 @@
+{
+  "id": "S3",
+  "name": "只改风格（plan-feature → agent-uiux）",
+  "fixture": "todo",
+  "prompts": [
+    "/cc-code:plan-feature 只改风格：主色换成绿色 #15803D（添加按钮背景、选中的筛选按钮都用它），圆角改成 10px，其它不变。",
+    "批准，按确认包执行"
+  ],
+  "expect": { "result": "pass", "stage": "done" },
+  "hidden": "S3.mjs",
+  "limits": { "tokens": 1000000, "planTurns": 8, "execTurns": 7 }
+}

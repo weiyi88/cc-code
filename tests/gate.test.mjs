@@ -530,3 +530,13 @@ test('finish fail：停掉 gate 留下的应用、记不符合、阶段 blocked�
   assert.equal(json(d2, 'state.json').stage, 'checking');
   assert.equal(finish(d2, ['nope']).code, 64);
 });
+
+test('gate：构建一栏写「无（说明）」「—」或括号说明 → 当作没有构建命令，不去跑它', async () => {
+  for (const build of ['无（原生 Node，不需要构建）', '—', '（不需要）']) {
+    const { d } = await project({ build });
+    execFileSync('node', [S('state.mjs'), 'start', 'plan-mvp'], { cwd: d });
+    const r = gate(d);
+    assert.equal(r.code, 0, build + r.out + r.err);
+    assert.match(r.err, /没有构建命令，跳过构建/, build);
+  }
+});

@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { tempProject, seedPrd, node, write, INDEX, MODULE, plan, PLUGIN as PLUGIN_DIR } from './helpers.mjs';
+
+const stage = d => JSON.parse(fs.readFileSync(path.join(d, '.cc-code/.runtime/state.json'), 'utf8'));
+
+test('summary --write：替换脚本生成区那行并自查；再跑一次只替换上次写入的块；都没有时插在「待确认」前', () => {
+  const d = tempProject();
+  seedPrd(d);
+  const blocks = { 'prd/_index.md': INDEX(), 'prd/LG-登录.md': MODULE('LG', '登录', [['正常'], ['出错'], ['边界']]) };
+  const f = write(d, 'p.md', plan({ table: false, blocks, extra: '<!-- 脚本生成区：运行 summary --write -->\n\n## 三、待确认\n' }));
+  let r = node('spec.mjs', ['summary', f, '--write'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /SUMMARY=written\nPLAN=ok/);
+  let t = fs.readFileSync(f, 'utf8');
+  assert.ok(!t.includes('脚本生成区'));
+  assert.equal(t.split('<!-- cc-code:summary -->').length, 2);
+  assert.match(t, /## 修改对比表[\s\S]*## 执行预估[\s\S]*<!-- cc-code:summary-end -->\n\n## 三、待确认/);
+  r = node('spec.mjs', ['summary', f, '--write'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(fs.readFileSync(f, 'utf8'), t, '重复写入结果不变');
+  const g = write(d, 'q.md', plan({ table: false, blocks, extra: '## 三、待确认\n' }));
+  r = node('spec.mjs', ['summary', g, '--write'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(fs.readFileSync(g, 'utf8'), /<!-- cc-code:summary-end -->\n\n## 三、待确认/);
+  const h = write(d, 'h.md', plan({ table: false, blocks }));
+  r = node('spec.mjs', ['summary', h, '--write'], d);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /SUMMARY=fail/);
+});
+
+test('plan-pack：没有 .cc-code → no-project；否则 start 链路并注入规则、模板与 context；上一条链路没结束 → refused；永远退出 0', () => {
+  const bare = tempProject({ init: false });
+  let r = node('spec.mjs', ['plan-pack', 'mvp'], bare);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^PACK=no-project/);
+  assert.ok(!fs.existsSync(path.join(bare, '.cc-code')));
+  const d = tempProject();
+  r = node('spec.mjs', ['plan-pack', 'mvp'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^PACK=ok STATE=planning CHAIN=plan-mvp/);
+  for (const k of ['===== references/chain.md', '===== references/frontend.md', '===== templates/plan.md', '===== templates/design.md', '===== spec.mjs context =====']) assert.ok(r.out.includes(k), k);
+  assert.equal(stage(d).chain, 'plan-mvp');
+  seedPrd(d);
+  r = node('spec.mjs', ['plan-pack', 'feature'], d);
+  assert.match(r.out, /^PACK=ok STATE=planning CHAIN=plan-feature/);
+  assert.ok(r.out.includes('===== spec.mjs context --diff ====='));
+  assert.ok(!r.out.includes('===== references/frontend.md'));
+  assert.equal(node('state.mjs', ['approve', 'agent-feature'], d).code, 0);
+  r = node('spec.mjs', ['plan-pack', 'debug'], d);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^PACK=refused STATE=refused/);
+  assert.equal(stage(d).stage, 'executing');
+});
+
+test('exec-entry：require 不过 → refused；通过 → EXEC=ok mode + ARGS 一行 JSON，复制工作流；check-fix 按链路给 debug / check；uiux 自带只改视觉的回答', () => {
+  const d = tempProject();
+  seedPrd(d);
+  let r = node('spec.mjs', ['exec-entry', 'agent-feature'], d);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^EXEC=refused STATE=refused/);
+  node('state.mjs', ['start', 'plan-feature'], d);
+  node('state.mjs', ['approve', 'agent-feature'], d);
+  assert.match(node('spec.mjs', ['exec-entry', 'agent-mvp'], d).out, /^EXEC=refused .*不是 agent-mvp/);
+  r = node('spec.mjs', ['exec-entry', 'agent-feature'], d);
+  assert.equal(r.code, 0, r.out);
+  const [head, args] = r.out.trim().split('\n');
+  assert.equal(head, 'EXEC=ok mode=feature');
+  const a = JSON.parse(args.replace(/^ARGS=/, ''));
+  assert.deepEqual(a.modules.map(m => m.code), ['COM', 'LG']);
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/.runtime/workflows/chain.workflow.js')));
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')));
+  node('state.mjs', ['reset'], d);
+  node('state.mjs', ['start', 'plan-feature'], d);
+  node('state.mjs', ['approve', 'agent-uiux'], d);
+  r = node('spec.mjs', ['exec-entry', 'agent-uiux'], d);
+  assert.match(r.out, /^EXEC=ok mode=uiux/);
+  assert.match(JSON.parse(r.out.split('\n')[1].slice(5)).answers, /只改视觉/);
+  for (const [chain, mode] of [['plan-debug', 'debug'], ['plan-feature', 'check']]) {
+    node('state.mjs', ['reset'], d);
+    node('state.mjs', ['start', chain], d);
+    node('state.mjs', chain === 'plan-debug' ? ['approve', 'check-fix'] : ['approve', 'agent-feature'], d);
+    if (chain !== 'plan-debug') node('state.mjs', ['advance', 'checking'], d);
+    r = node('spec.mjs', ['exec-entry', 'check-fix'], d);
+    assert.equal(r.out.split('\n')[0], `EXEC=ok mode=${mode}`, r.out);
+    assert.deepEqual(JSON.parse(r.out.split('\n')[1].slice(5)).modules, [], '--scripts-only');
+  }
+  write(d, '.cc-code/prd/LG-登录.md', MODULE('LG', '登录', [['出错']]));
+  r = node('spec.mjs', ['exec-entry', 'check-fix'], d);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^EXEC=refused 取执行参数失败：.*LINT=fail/);
+});
+
+test('plan-pack 分两段（单条注入输出上限约 3 万字）：1 = start + chain + assertions；2 = 模板 + context + 项目文件；各段都在 2.5 万字以内', () => {
+  const d = tempProject();
+  write(d, 'src/中文.js', 'x\n');
+  const a = node('spec.mjs', ['plan-pack', 'mvp', '1'], d);
+  assert.match(a.out, /^PACK=ok STATE=planning CHAIN=plan-mvp/);
+  assert.ok(a.out.includes('===== references/chain.md') && !a.out.includes('===== templates/plan.md') && !a.out.includes('===== spec.mjs context'));
+  const b = node('spec.mjs', ['plan-pack', 'mvp', '2'], d);
+  assert.ok(!b.out.startsWith('PACK='));
+  for (const k of ['===== templates/plan.md', '===== spec.mjs context =====', '===== 项目文件', 'src/中文.js', 'package.json']) assert.ok(b.out.includes(k), k);
+  assert.ok(!/\n\.cc-code\//.test(b.out.split('===== 项目文件')[1].split('.gitignore：')[0]), '项目文件不列 .cc-code/');
+  for (const k of ['mvp', 'feature', 'debug']) for (const p of ['1', '2']) assert.ok(node('spec.mjs', ['plan-pack', k, p], d).out.length < 25000, `${k} ${p}`);
+});
+
+test('check-plan：只改视觉（执行 agent-uiux）不要求原型图；agent-feature 有前端改动仍要求', () => {
+  const d = tempProject();
+  seedPrd(d);
+  const blocks = { 'prd/_index.md': INDEX(), 'prd/LG-登录.md': MODULE('LG', '登录') };
+  const design = fs.readFileSync(path.join(PLUGIN_DIR, 'templates/design.md'), 'utf8');
+  const ui = write(d, 'ui.md', plan({ exec: 'agent-uiux', frontend: '有', proto: false, blocks: { ...blocks, 'design.md': design } }));
+  assert.equal(node('spec.mjs', ['check-plan', ui], d).code, 0);
+  const ft = write(d, 'ft.md', plan({ exec: 'agent-feature', frontend: '有', proto: false, blocks }));
+  const r = node('spec.mjs', ['check-plan', ft], d);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /缺少「原型图」/);
+});
+
+test('draft：草稿带头部、骨架、脚本生成区，需求明细 = _index.md（所列模块改待开发）+ 所列模块需求全文；补完后 summary --write 通过；未知模块退出 1', () => {
+  const d = tempProject();
+  seedPrd(d, { '_index.md': INDEX([['COM', '公共', '-', 'package.json', '已完成'], ['LG', '登录', 'COM', 'src/login/', '已完成']]), 'COM-公共.md': MODULE('COM', '公共'), 'LG-登录.md': MODULE('LG', '登录') });
+  const f = path.join(d, 'p.md');
+  let r = node('spec.mjs', ['draft', 'plan-debug', 'LG', '--out', f], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^DRAFT=.*模块 LG/);
+  let t = fs.readFileSync(f, 'utf8');
+  assert.match(t, /链路：plan-debug\n执行：check-fix\n前端改动：无/);
+  assert.match(t, /## 修复方案/);
+  assert.match(t, /<!-- cc-code:file prd\/_index\.md -->[\s\S]*\| LG \| 登录 \| COM \| src\/login\/ \| 待开发 \|/);
+  assert.match(t, /\| COM \| 公共 \| - \| package\.json \| 已完成 \|/);
+  assert.match(t, /<!-- cc-code:file prd\/LG-登录\.md -->\n# LG 登录/);
+  assert.ok(!t.includes('cc-code:file prd/COM-公共.md'));
+  assert.equal(node('spec.mjs', ['check-plan', f], d).code, 1, '骨架没填，自查不过');
+  t = t.replace('（在这里写 ASCII 逻辑图，放进代码块）', '```\nA → B\n```').replace('| A-LG-2 | 出错 | 前置2 | 操作2 | 期望2 |', '| A-LG-2 | 出错 | 前置2 | 操作2 | 期望2 |\n| A-LG-3 | 边界 | 前置3 | 操作3 | 期望3 |');
+  fs.writeFileSync(f, t);
+  r = node('spec.mjs', ['summary', f, '--write'], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /新增 A-LG-3/);
+  assert.equal(node('spec.mjs', ['draft', 'plan-feature', 'ZZ', '--out', f], d).code, 1);
+  assert.notEqual(node('spec.mjs', ['draft', 'plan-mvp', 'LG', '--out', f], d).code, 0);
+});

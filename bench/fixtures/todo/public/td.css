@@ -1,0 +1,204 @@
+.td {
+  max-width: var(--content-width, 560px);
+  margin: 0 auto;
+  padding: var(--space-4);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+}
+
+.td [hidden] {
+  display: none !important;
+}
+
+.td-heading {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold, 600);
+  line-height: var(--leading-title);
+}
+
+.td-form {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.td-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height, 40px);
+  padding: 0 var(--space-3);
+  background: var(--background);
+  color: var(--foreground);
+  border: var(--border-width, 1px) solid var(--border);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--text-md);
+  outline: none;
+  transition: border-color var(--duration) var(--ease, ease-out);
+}
+
+.td-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.td-input:focus {
+  border-color: var(--primary);
+}
+
+.td-add {
+  flex: none;
+  height: var(--control-height, 40px);
+  padding: 0 var(--space-4);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: var(--border-width, 1px) solid var(--primary);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease, ease-out), opacity var(--duration) var(--ease, ease-out);
+}
+
+.td-add:disabled {
+  opacity: var(--disabled-opacity, 0.5);
+  cursor: default;
+}
+
+.td-add:focus-visible,
+.td-filter:focus-visible,
+.td-delete:focus-visible,
+.td-toggle:focus-visible {
+  outline: var(--border-width, 1px) solid var(--primary);
+  outline-offset: var(--border-width, 1px);
+}
+
+.td-error {
+  margin: var(--space-2) 0 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.td-filters {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.td-filter {
+  height: var(--filter-height, 32px);
+  padding: 0 var(--space-3);
+  background: transparent;
+  color: var(--foreground);
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular, 400);
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease, ease-out), color var(--duration) var(--ease, ease-out);
+}
+
+.td-filter:hover {
+  background: var(--muted);
+}
+
+.td-filter[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: var(--weight-bold, 600);
+}
+
+.td-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.td-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height, 48px);
+  padding: 0 var(--space-1);
+  border-bottom: var(--border-width, 1px) solid var(--border);
+}
+
+.td-item:first-child {
+  border-top: var(--border-width, 1px) solid var(--border);
+}
+
+.td-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  cursor: pointer;
+}
+
+.td-toggle {
+  flex: none;
+  width: var(--checkbox-size, 18px);
+  height: var(--checkbox-size, 18px);
+  margin: 0;
+  border-radius: var(--radius-sm);
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.td-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.td-item-done .td-title {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+.td-delete {
+  flex: none;
+  height: auto;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  color: var(--muted-foreground);
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+  transition: color var(--duration) var(--ease, ease-out), background-color var(--duration) var(--ease, ease-out);
+}
+
+.td-delete:hover {
+  color: var(--danger);
+}
+
+.td-note {
+  margin: 0;
+  padding: var(--space-5) 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+@media (min-width: 768px) {
+  .td {
+    padding: var(--space-6) var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .td-input,
+  .td-add,
+  .td-filter,
+  .td-delete {
+    transition-duration: 0s;
+  }
+}

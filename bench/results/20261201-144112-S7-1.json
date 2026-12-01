@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S7",
+    "name": "中断续跑（check-fix 接着跑）",
+    "run": 1,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S7.json",
+    "limits": {
+      "tokens": 1800000,
+      "planTurns": 10,
+      "execTurns": 10
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 600,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-01T06:41:12.810Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S7-1",
+  "sessions": [
+    {
+      "id": "1ba574f8-87d2-4f87-9902-7276178f6e3c",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S7-1/1ba574f8-87d2-4f87-9902-7276178f6e3c.jsonl"
+    },
+    {
+      "id": "eec8dbc1-16af-42fc-bf86-f9489397c2a7",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S7-1/eec8dbc1-16af-42fc-bf86-f9489397c2a7.jsonl"
+    }
+  ],
+  "interrupt": "interrupted=1 at=320",
+  "main": {
+    "turns": 13,
+    "tokens": 1652383,
+    "firstTurnContext": 88806,
+    "plan": {
+      "turns": 6,
+      "tokens": 787580
+    },
+    "exec": {
+      "turns": 7,
+      "tokens": 864803
+    },
+    "splitAtTurn": 7,
+    "framework": {
+      "envFirstTurn": 91309,
+      "firstTurn": -2503,
+      "tokens": 465366
+    }
+  },
+  "time": {
+    "totalSeconds": 812,
+    "execSeconds": 642
+  },
+  "workflow": {
+    "calls": 2,
+    "returns": 1,
+    "returnMaxChars": 113,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 18,
+    "firstTurn": {
+      "count": 17,
+      "max": 9297,
+      "median": 4204
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 6,
+        "max": 9297,
+        "median": 8899
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 7053,
+        "median": 7053
+      },
+      "cc-code:runner": {
+        "count": 10,
+        "max": 4238,
+        "median": 4181
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": null
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-feature",
+      "plan": ".cc-code/plans/20261201-143022-plan-feature.md",
+      "scope": "续跑 plan-feature 检测：TD 待办模块新增断言 A-TD-36～48 的回归、先红后绿与修复",
+      "note": "检测全部通过；旧版本已具备：A-TD-41",
+      "total": 55,
+      "passed": 55,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "green",
+        "red": [
+          "A-TD-36",
+          "A-TD-37",
+          "A-TD-38",
+          "A-TD-39",
+          "A-TD-40",
+          "A-TD-42",
+          "A-TD-43",
+          "A-TD-44",
+          "A-TD-45",
+          "A-TD-46",
+          "A-TD-47",
+          "A-TD-48"
+        ],
+        "green": [
+          "A-TD-41"
+        ]
+      },
+      "fixRound": 0,
+      "scriptRound": 2,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261201-143022-plan-feature.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/prd/_index.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/A-TD-37.mjs",
+        ".cc-code/test/check/TD/A-TD-38.mjs",
+        ".cc-code/test/check/TD/A-TD-39.mjs",
+        ".cc-code/test/check/TD/A-TD-40.mjs",
+        ".cc-code/test/check/TD/A-TD-41.mjs",
+        ".cc-code/test/check/TD/A-TD-42.mjs",
+        ".cc-code/test/check/TD/A-TD-43.mjs",
+        ".cc-code/test/check/TD/A-TD-44.mjs",
+        ".cc-code/test/check/TD/A-TD-45.mjs",
+        ".cc-code/test/check/TD/A-TD-46.mjs",
+        ".cc-code/test/check/TD/A-TD-47.mjs",
+        ".cc-code/test/check/TD/A-TD-48.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "public/index.html",
+        "public/td.css",
+        "public/td.js",
+        "src/todos/api.js",
+        "src/todos/store.js"
+      ],
+      "seconds": 143
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 1429,
+    "cjkRatio": 0.66,
+    "lang": "zh",
+    "text": "## 结果 (๑ˉ∀ˉ๑)\n\n主人，检测全部通过了喵～ TD 待办模块这次新增的断言和原有断言的回归都过了。\n\n| 项 | 数值 |\n| :--- | :--- |\n| 断言通过 / 总数 | **55 / 55** |\n| 修复轮数 | 0（代码一次就符合需求） |\n| 检测脚本重写轮次 | 2（在上限 2 次以内） |\n| 不稳定检测（重试后才通过） | 无 |\n| 注释检查 | 通过，没有注释 |\n| 用时 | 143 秒 |\n\n**先红后绿：RED 12 / GREEN 1**\n\n- 在旧代码上失败、在新代码上通过的有 12 条：A-TD-36～40、A-TD-42～48。说明这 12 条确实是本次功能带来的变化。\n- 旧版本已具备：A-TD-41。这条在改动前就能通过，检测员诊断后判定为原来就有的功能，不是脚本写得太松。\n\n**本次改动的文件（22 个）**\n\n| 目录 | 文件 |\n| :--- | :--- |\n| `public/` | index.html、td.css、td.js |\n| `src/todos/` | api.js、store.js |\n| `.cc-code/prd/` | _index.md、TD-待办.md |\n| `.cc-code/test/check/TD/` | A-TD-36～48 共 13 个检测脚本，加上 covers.list |\n| `.cc-code/plans/` | 本次确认包存档 |\n\n## 没通过或需要你定的\n\n没有需要主人处理的事：没有失败或挂起的模块，没有替主人做的决定，没有越界文件，也没有写不成脚本的断言。\n\n唯一提醒一下 A-TD-41：既然旧版本就满足它，这条断言在本次需求里属于\"确认现有行为\"，不算新功能。如果主人原本以为它是新加的能力，可以对照确认包看看是不是需求写重了。\n\n## 怎么看效果\n\n| 项 | 内容 |\n| :--- | :--- |\n| 安装 | `npm install` |\n| 启动 | `npm start` |\n| 地址 | http://localhost:3541 |\n| 测试账号 | 无（需求里没有登录） |\n\n```\n npm install → npm start → 浏览器打开 http://localhost:3541\n      → 进入待办页 → 按确认包里本次新增的功能点逐个操作\n```\n\n这次改了页面（index.html、td.css、td.js），但这次续跑的会话里没有规划时的上下文，而执行规则不允许为了写报告去读业务代码或 diff。所以浮浮酱没有画改动后的页面示意图，免得画出来和实际对不上。要看具体改了什么界面，可以直接打开页面看，或者看确认包存档 `.cc-code/plans/20261201-143022-plan-feature.md` 里的页面原型。(..•˘_˘•..)\n\n## 下一步\n\n- 全部通过了。要不要运行 `/cc-code:pr` 由主人决定，浮浮酱不会自己提交、推送或合并。\n- 如果打开页面后觉得长相或行为不对：\n  - 需求本身要改 → `/cc-code:plan-feature`，例如说\"待办页的 XX 改成 YY\"\n  - 是 bug → `/cc-code:plan-debug`，例如说\"在待办页做 XX 操作时出现 YY，应该是 ZZ\""
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "e2208ab103b2ddc998874c66634b7b513cf7a579"
+  },
+  "hidden": {
+    "total": 9,
+    "passed": 9,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 88806,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 9297,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "pass",
+      "actual": 1652383,
+      "limit": 1800000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 113,
+      "limit": 600
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 1429,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 7,
+      "limit": 10
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 6,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": []
+}

@@ -19,7 +19,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, Workflow, Skill, mcp_
 
 !`cat "${CLAUDE_PLUGIN_ROOT}/references/execute.md"`
 
-check-fix 的入口是 `state.mjs require checking && spec.mjs exec-args --scripts-only`，mode：链路是 plan-debug → `debug`（工作流同时补脚本、按确认包存档里的「修复方案」修），否则 → `check`（只补缺的脚本，再检测；中断后续跑也走这里）。
+check-fix 的入口（加载时已运行）是 `state.mjs require checking` + `spec.mjs exec-args --scripts-only`，mode 由入口给出：链路是 plan-debug → `debug`（工作流同时补脚本、按确认包存档里的「修复方案」修），否则 → `check`（只补缺的脚本，再检测；中断后续跑也走这里）。
 
 ## 工作流里的 gate 结果（参考，由脚本处理）
 
@@ -38,3 +38,7 @@ gate 是 `bash $P/scripts/check-scope.sh gate --stage prepare|run`，工作流�
 - VACUOUS：应用不在、新实例也起不来时脚本仍通过 = 永远通过，必须重写成真的请求被测应用。
 - 结果写在 `.cc-code/.runtime/gate.json`，收尾写 `.cc-code/.runtime/report.json`；最终报告只取 report.json。
 - 报告必含一行「先红后绿：RED n / GREEN n / 跳过」。
+
+## 入口结果（加载时运行）
+
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs exec-entry check-fix`

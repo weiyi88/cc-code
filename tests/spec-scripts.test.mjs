@@ -113,6 +113,24 @@ test('build-args：pages 解析 P- 小节与元素表，scriptWork 带断言五�
   assert.deepEqual(s.scriptWork[0].pages, m.pages, '--scripts-only 时检测员仍拿得到页面元素表');
 });
 
+test('lint-scripts：操作里的「」是要点的按钮或输入，不算必须校验的记号；期望里的才算', () => {
+  const d = tempProject();
+  const td = TD.replace('| A-TD-1 | 正常 | 无 | 在 todo-input 填「写周报」后点 todo-add | 返回 201，列表出现「写周报」 |', '| A-TD-1 | 正常 | 无 | 点 todo-add「添加」 | 返回 201 |');
+  seedPrd(d, { '_index.md': INDEX([['TD', '待办', '-', 'src/', '待开发']]), 'TD-待办.md': td });
+  script(d, 'A-TD-1', `run(async () => {\n  const p = await page('/todos')\n  await p.getByTestId('todo-add').click()\n  expect(201 === 201, 'x', 'y')\n})\n`);
+  const r = node('spec.mjs', ['lint-scripts', 'TD'], d);
+  assert.doesNotMatch(r.out, /WEAK A-TD-1/, r.out);
+});
+
+test('build-args：模块自己没有页面（如公共）时，检测员任务单带上全部模块的页面元素表', () => {
+  const d = tempProject();
+  seedPrd(d, { '_index.md': INDEX([['COM', '公共', '-', 'package.json', '待开发'], ['TD', '待办', 'COM', 'src/', '待开发']]), 'COM-公共.md': MODULE('COM', '公共'), 'TD-待办.md': TD });
+  const a = JSON.parse(node('spec.mjs', ['build-args'], d).out);
+  const td = a.modules.find(m => m.code === 'TD');
+  assert.deepEqual(a.scriptWork.find(w => w.code === 'COM').pages, td.pages);
+  assert.deepEqual(a.scriptWork.find(w => w.code === 'TD').pages, td.pages);
+});
+
 const base = d => JSON.parse(fs.readFileSync(path.join(d, '.cc-code/.runtime/base.json'), 'utf8'));
 
 test('apply-plan 写 base.json：commit 为写入前 HEAD，asserts 为新增与改动的断言；失败不写', () => {

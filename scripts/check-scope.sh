@@ -31,7 +31,7 @@
 #                      零注释：feature / debug 只查 base.json 之后的新增行，修复机会 1 次，用完后记为 WARN COMMENT 继续。
 #                      最后一行 GATE=pass n/n | fail 失败数/总数（前一行 CC_BASE_URL=，应用保持运行）| scripts | comments n | green n |
 #                      install-failed | build-failed（后附日志末 20 行）| port-busy 端口 | app-down（后附日志末 20 行）| lint-failed | profile-bad。
-#                      项目命令取 prd/_index.md「七、项目命令」的安装 / 构建 / 启动 / 地址（- / 无 / 空 = 没有）。
+#                      项目命令取 prd/_index.md「七、项目命令」的安装 / 构建 / 启动 / 地址（- / — / 空 / 以「无」或括号开头 = 没有）。
 #                      每次写 .runtime/gate.json 并 state.mjs note 一行摘要；pass 退出 0，其余退出 1。
 #                      gate.json 的 commentModules 与 comments 等长：每处注释所在文件的模块码（owners 计算，
 #                      .cc-code/test/check/<码>/ 下取 <码>，归不到模块写 -）
@@ -278,7 +278,7 @@ proj_cmd() {
         if (k == key) { v = $3; gsub(/`/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v); print v; exit }
       }' "$CC/prd/_index.md")"
   fi
-  case "$v" in -|无) v="" ;; esac
+  case "$v" in -|—|无*|"（"*|"("*) v="" ;; esac
   printf '%s' "$v"
 }
 

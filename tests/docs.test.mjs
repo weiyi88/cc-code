@@ -169,7 +169,18 @@ test('三个 plan-* 用 spec.mjs context 收集资料，并有无规划模式时
     assert.ok(t.includes('state.mjs submit'), `${s} 缺 state.mjs submit`);
     assert.ok(t.includes('没有规划模式时'), `${s} 缺「没有规划模式时」`);
   }
-  for (const s of ['plan-feature', 'plan-debug']) assert.match(front(s).text, /spec\.mjs context[^\n]*--diff/, `${s} 的 context 缺 --diff`);
+  for (const [s, k] of [['plan-mvp', 'mvp'], ['plan-feature', 'feature'], ['plan-debug', 'debug']]) {
+    assert.ok(front(s).text.includes(`!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack ${k} 1\`\n\n!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack ${k} 2\``), `${s} 加载时缺两段 plan-pack 注入`);
+    assert.ok(front(s).text.includes('summary <计划文件> --write') || front(s).text.includes('summary --write'), `${s} 缺 summary --write`);
+  }
+});
+
+test('agent-* 与 check-fix 加载时注入入口结果（exec-entry），execute.md 说明 EXEC= / ARGS=', () => {
+  for (const s of ['agent-mvp', 'agent-feature', 'agent-uiux', 'check-fix']) {
+    assert.ok(front(s).text.includes(`!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs exec-entry ${s}\``), `${s} 缺 exec-entry 注入`);
+  }
+  const e = fs.readFileSync(path.join(PLUGIN, 'references/execute.md'), 'utf8');
+  for (const k of ['EXEC=refused', 'EXEC=ok', 'ARGS=']) assert.ok(e.includes(k), `execute.md 缺 ${k}`);
 });
 
 test('checker 与 assertions 说明 VACUOUS', () => {
@@ -185,9 +196,9 @@ test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运�
   assert.deepEqual(asks, [], 'checker 仍有要求 covers-write 或 node --check 的行');
 });
 
-test('插件版本为 2.4.0', () => {
+test('插件版本为 2.5.0', () => {
   const p = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.equal(p.version, '2.4.0');
+  assert.equal(p.version, '2.5.0');
 });
 
 test('profile 管的数值不写死：skill / 参考文档 / 工作流 / 角色卡 / 状态提示里没有固定轮数、次数、等待秒数', () => {

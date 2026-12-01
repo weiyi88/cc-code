@@ -143,6 +143,26 @@ test('freshApp：空闲端口起全新实例，结束后整个进程组被清掉
   } finally { reap(t); }
 });
 
+test('freshApp：可指定端口与环境变量（null = 不设）；端口被占直接失败', async () => {
+  const d = project();
+  const tg = tag('freshenv');
+  const port = await freePort();
+  const f = script(d, 'A-T-9.mjs', `run(async () => {
+  const a = await freshApp({ env: { PORT: '${port}', CC_X: null } });
+  expect(a.base === 'http://localhost:${port}', '指定端口', a.base);
+  const r = await api('GET', '/health', null, { base: a.base });
+  expect(r.status === 200, 200, r.status);
+  let msg = '';
+  try { await freshApp({ port: ${port} }); } catch (e) { msg = e.message; }
+  expect(/已被占用/.test(msg), '端口被占失败', msg);
+});`);
+  try {
+    const r = exec(d, f, { CC_START_CMD: `node server.js ${tg}`, CC_X: '1' });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(alive(tg), '');
+  } finally { reap(tg); }
+});
+
 test('freshApp：启动命令直接退出 → 失败而不是干等', () => {
   const d = project();
   const f = script(d, 'A-T-6.mjs', `run(async () => { await freshApp(); });`);

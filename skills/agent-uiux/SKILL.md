@@ -16,5 +16,9 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, Workflow, Skill, mcp_
 | --- | --- |
 | 范围 | 「公共」模块重新生成主题（只改令牌与主题入口）；其余标为「待开发」的模块只调整页面长相，⛔ 改功能与交互 |
 | mode | `uiux` |
-| 依据 | `.cc-code/design.md` 的新数值；`exec-args --answers <文件>` 写一句「本次只改视觉，功能与 testid 不变」，dev 的任务单里会带上 |
+| 依据 | `.cc-code/design.md` 的新数值；入口已自动带上「本次只改视觉，功能与 testid 不变」，dev 的任务单里会带上 |
 | 检测脚本 | 断言没改就没有要写的；工作流里的 gate 重跑受影响模块的已有脚本，确认改版没把功能弄坏 |
+
+## 入口结果（加载时运行）
+
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs exec-entry agent-uiux`

@@ -7,23 +7,24 @@ disable-model-invocation: true
 
 # /cc-code:plan-debug — 修错误
 
-> 共用规则唯一出处：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`（先读它）。本文件只写 plan-debug 独有的步骤。
+> 共用规则唯一出处：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`（已在本命令末尾「规划资料」里注入，⛔ 再读）。本文件只写 plan-debug 独有的步骤。
 > 运行本命令即同意：批准后 check-fix 会自动运行（调一次执行工作流，由它用多个子 agent 修复与回归）。
 > **开发者报的就是事实**：⛔ 质疑报案；诊断阶段只读，不启动应用、不改代码。
 
 ## 步骤
 
 ```
- ① 前置：有 .cc-code/ 且有 prd/_index.md 吗？没有 → 告诉开发者先 init，并用 plan-feature 建需求，结束
- ② node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs start plan-debug
+ ① 前置（加载时已运行 plan-pack，看末尾「规划资料」第一行）：PACK=no-project 或 context 显示还没有 prd/_index.md
+       → 告诉开发者先 init，并用 plan-feature 建需求，结束
+ ② PACK=refused → 原话告诉开发者，结束；PACK=ok 即已运行 state.mjs start plan-debug，⛔ 再运行
  ③ 进入规划模式（还没在就调用 EnterPlanMode；没有这个工具 → 见下文「没有规划模式时」）
  ④ 访谈：三要素能从原话推断的不问；缺的一次问全，答不上标「未知」，不卡住
        问题在哪（页面 / 接口 / 命令）· 怎么出现（操作步骤与条件）· 想要什么效果
- ⑤ 资料（一次拿全）：node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs context <相关模块码...> --diff
+ ⑤ 资料：「规划资料」里已有 chain.md、assertions.md、确认包与模块模板，以及 context --diff 的概览（模块表、项目命令、最近提交）
+        还要展开模块时一次跑：node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs context <相关模块码...>
        → 模块表、项目命令、所列模块的断言原文 / 页面元素 / 接口 / 规则、脚本覆盖情况、
          最近一次提交的改动文件与归属模块（常常就是出错的地方）；末尾一行是确认包模板路径，以它为准
-       从原话判断不出模块码 → 先跑不带模块码的 context --diff 看概览，再带模块码跑一次
-       ⛔ 逐个读需求文件（要整份改写某个模块时，context 加 --full 直接拿原文）；⛔ 读插件源码（hooks/、scripts/）
+       ⛔ 逐个读需求文件、⛔ 为写确认包去拿 --full 原文（草稿命令会带上）；⛔ 读插件源码（hooks/、scripts/）
  ⑥ 定位（只读）：codegraph / 搜索找候选代码 → 并发读候选与直接调用方
        → 定案「文件:行，期望 X，实际 Y」
        锁不定 → 写「未锁定」+ 最可能的方向，照样往下
@@ -34,8 +35,11 @@ disable-model-invocation: true
         只有新增 / 改写的断言进先红后绿；沿用已有断言就没有复现证明，所以默认新增，
         确需沿用时在修复方案里写明「沿用，复现未验证」
         修复改动了模块间约定（共享函数、路由、数据格式）→ 同步写进被依赖模块的需求
- ⑨ 写确认包：先写需求明细 → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件>，输出原样贴入
-        → 能运行就先 spec.mjs check-plan 自查 → 提交（ExitPlanMode；没有规划模式时改用 state.mjs submit，见下文）
+ ⑨ 写确认包：先 node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs draft plan-debug <受影响模块码...> --out <计划文件>
+        生成草稿（需求明细已带这些模块需求的当前全文、状态已改待开发；可与定位同一轮并发跑）
+        → Read 一次草稿 → 只用 Edit 改：标题、逻辑图、修复方案、修复断言行（⛔ 整份重写需求文件）
+        → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件> --write（写入修改对比表与执行预估并自查，PLAN=ok 才往下）
+        → 提交（ExitPlanMode；没有规划模式时改用 state.mjs submit，见下文）
  ⑩ 批准后钩子写入需求、阶段变为检测中
        → 立即调用 Skill：cc-code:check-fix（它调一次执行工作流：补脚本、按修复方案修，再用 gate 完成回归与先红后绿，收尾交报告）
 ```
@@ -60,21 +64,21 @@ disable-model-invocation: true
 
 ## 确认包
 
-按 `templates/plan.md`：头部 `链路：plan-debug`、`执行：check-fix`；逻辑图（修前 / 修后两段）；原型图（有界面改动时，修后原型写在模块文件 P 编号下，这一节只放修前对照示意）；修改对比表与执行预估（`spec.mjs summary` 生成后原样贴入，⛔ 手写数字）；**修复方案**（问题在哪、原因、改法、影响范围、回归断言——要能在旧版本上复现）；需求明细（`prd/_index.md` + 改动的模块文件）。
+按 `templates/plan.md`：头部 `链路：plan-debug`、`执行：check-fix`；逻辑图（修前 / 修后两段）；原型图（有界面改动时，修后原型写在模块文件 P 编号下，这一节只放修前对照示意）；修改对比表与执行预估（`spec.mjs summary --write` 写入，⛔ 手写数字）；**修复方案**（问题在哪、原因、改法、影响范围、回归断言——要能在旧版本上复现）；需求明细（`prd/_index.md` + 改动的模块文件）。
 
 ## 没有规划模式时
 
 无交互模式（如 `claude -p`）等场景没有 EnterPlanMode / ExitPlanMode，也就没有批准界面和批准钩子。改为：
 
 ```
- 确认包写进一个临时文件（如 /tmp/cc-plan-debug.md；⛔ 写进 .cc-code/）
-   │  同样先跑 spec.mjs summary 贴入、spec.mjs check-plan 自查
+ 确认包写进项目内的 .cc-code/.runtime/plan-debug.md（被 git 忽略、每个项目各一份，⛔ 用 /tmp 等共用路径——多个项目同时规划会互相覆盖；⛔ 写进 .cc-code/ 的其它位置）
+   │  同样先跑 spec.mjs summary <文件> --write（写入并自查）
    ▼
  在对话里把要点交给开发者：修前 / 修后逻辑图、修复方案、修改对比表与执行预估、待确认
    │  提问工具不可用时，访谈也在对话里一次问全
    ▼
  开发者明确批准（如「批准」「可以，开始」）
-   │  ⛔ 没有明确批准就提交；⛔ 去读钩子源码找别的办法
+   │  ⛔ 没有明确批准就提交；⛔ 去读钩子源码找别的办法；批准后直接 submit，⛔ 先重新核对文件
    ▼
  node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs submit <文件>
    │  与批准钩子做的事完全相同：检查 → 写入需求与存档 → 记下批准前版本 → 推进阶段 → 输出下一步
@@ -86,4 +90,10 @@ disable-model-invocation: true
 
 - 规划模式里⛔ 改代码、⛔ 启动应用、⛔ 直接写 `.cc-code/` 下的需求文件。
 - ⛔ 把「现在能跑」当期望；期望只来自开发者原话与已有断言。
-- ⛔ 读插件源码（hooks、scripts）；⛔ 逐个读需求文件——资料一律从 `spec.mjs context` 取。
+- ⛔ 读插件源码（hooks、scripts）；⛔ 逐个读需求文件——资料一律从「规划资料」与 `spec.mjs context` 取。
+
+## 规划资料（加载时运行）
+
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack debug 1`
+
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack debug 2`

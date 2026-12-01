@@ -1,0 +1,195 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S1",
+    "name": "新项目（plan-mvp）",
+    "run": 1,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S1.json",
+    "limits": {
+      "tokens": 1500000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 600,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-01T05:20:08.557Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S1-1",
+  "sessions": [
+    {
+      "id": "ab0d257b-5729-4c2c-9c0e-7b7403ea4c6c",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S1-1/ab0d257b-5729-4c2c-9c0e-7b7403ea4c6c.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 8,
+    "tokens": 1081514,
+    "firstTurnContext": 113776,
+    "plan": {
+      "turns": 5,
+      "tokens": 669635
+    },
+    "exec": {
+      "turns": 3,
+      "tokens": 411879
+    },
+    "splitAtTurn": 6,
+    "framework": {
+      "envFirstTurn": 93421,
+      "firstTurn": 20355,
+      "tokens": 334146
+    }
+  },
+  "time": {
+    "totalSeconds": 995,
+    "execSeconds": 29
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 0,
+    "returnMaxChars": null,
+    "statuses": []
+  },
+  "subagents": {
+    "count": 31,
+    "firstTurn": {
+      "count": 31,
+      "max": 8872,
+      "median": 8515
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 17,
+        "max": 8872,
+        "median": 8823
+      },
+      "cc-code:dev": {
+        "count": 3,
+        "max": 6975,
+        "median": 6965
+      },
+      "cc-code:runner": {
+        "count": 11,
+        "max": 3813,
+        "median": 3811
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 2,
+    "devAgents": 2,
+    "source": "timestamps",
+    "note": null
+  },
+  "outcome": {
+    "report": null,
+    "stage": "checking"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 314,
+    "cjkRatio": 0.879,
+    "lang": "zh",
+    "text": "执行工作流已经在后台跑起来了，还没有结果喵～ (..•˘_˘•..)\n\n| 项 | 情况 |\n| --- | --- |\n| 开发 | 公共、待办两个模块同时开发 |\n| 检测脚本 | 46 条断言分成 12 份，和开发同时写 |\n| 之后自动做 | 安装、构建、启动、跑检测，没通过就修，最后收尾 |\n| 你要做的 | 什么都不用做，中途不会问你问题 |\n\n工作流跑完会自动通知浮浮酱。到时候浮浮酱交一份最终报告，内容是：\n\n- 通过几条、共几条\n- 没通过的写清原因和推荐做法\n- 启动命令和访问地址\n\n到这一步就停下，不会 commit、push，也不会开 pr。想看实时进度可以运行 `/workflows` ฅ'ω'ฅ"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": null,
+        "ok": false
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "checking",
+        "ok": false
+      }
+    ],
+    "allOk": false,
+    "baseCommit": "7c934a6c192be964a9e86b900c588eb0c57c0e88"
+  },
+  "hidden": {
+    "total": 12,
+    "passed": 12,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 113776,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 8872,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "pass",
+      "actual": 1081514,
+      "limit": 1500000
+    },
+    "T4": {
+      "result": null,
+      "actual": null,
+      "limit": 600
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 314,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 3,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "fail",
+      "actual": null,
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "fail",
+      "actual": [
+        "result",
+        "stage"
+      ],
+      "limit": null
+    }
+  },
+  "notes": [
+    "没有 .cc-code/.runtime/report.json"
+  ]
+}

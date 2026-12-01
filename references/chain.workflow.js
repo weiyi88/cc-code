@@ -13,9 +13,12 @@ export const meta = {
 // args = spec.mjs exec-args 的精简 JSON，再加：
 //   mode:  'mvp' | 'feature' | 'uiux'（先开发再检测）| 'debug'（按确认包修复方案修 + 补脚本，再检测）| 'check'（只补脚本再检测）
 //   scope: 本次范围说明（进报告），可空
+// 开发后：有没实现的疑问 → 返回 questions；模块没做完却没有疑问（如要改写入路径外的文件）→ 挂起该模块，照常检测其余模块，收尾 fail 并写明原因
+//   suspended: 主会话本次刚挂起的模块码（答不了的疑问）；有它时检测照常做，但收尾一定是 fail
 //   skipBuild: true 时 mvp / feature / uiux 不再开发（疑问处理完、没有要补跑的模块），直接推进阶段进检测
 // 返回（主会话只看这个小对象，明细在 report.json）：
 //   { status: 'pass' | 'fail' | 'questions' | 'error', report, reason, questions, decided, outOfScope, blockedScripts, existed, excluded, suspended }
+//   空的字段不返回；文字截短（questions 的 question 140 字、recommend 90 字；decided / outOfScope 压成一行字符串）
 
 const cfg = args || {}
 const MODE = cfg.mode || 'feature'
@@ -69,6 +72,24 @@ const DEBUG_FIX_SCHEMA = {
 
 const out = {
   status: 'error', report: '', reason: '', questions: [], decided: [], outOfScope: [], blockedScripts: [], existed: [], excluded: [], suspended: [],
+}
+const NOW_SUSPENDED = new Set(Array.isArray(cfg.suspended) ? cfg.suspended : [])
+out.suspended = [...NOW_SUSPENDED]
+
+const cut = (t, n) => {
+  const v = String(t || '').replace(/\s+/g, ' ').trim()
+  return v.length > n ? `${v.slice(0, n)}…` : v
+}
+
+function pack() {
+  const r = { status: out.status }
+  if (out.report) r.report = out.report
+  if (out.reason) r.reason = cut(out.reason, 160)
+  if (out.questions.length) r.questions = out.questions.map(q => ({ module: q.module, question: cut(q.question, 140), recommend: cut(q.recommend, 90) }))
+  if (out.decided.length) r.decided = out.decided.map(q => `${q.module}：${cut(q.question, 50)} → ${cut(q.recommend, 30)}`)
+  if (out.outOfScope.length) r.outOfScope = out.outOfScope.map(o => `${o.module}：${cut(o.file, 40)}（${cut(o.reason, 60)}）`)
+  for (const k of ['blockedScripts', 'existed', 'excluded', 'suspended']) if (out[k].length) r[k] = out[k].map(x => (typeof x === 'string' ? x : `${x.id || ''} ${cut(x.reason, 40)}`.trim()))
+  return r
 }
 
 let calls = 0
@@ -174,7 +195,7 @@ async function finish(result, note, extra) {
   out.status = /^FINISH=(pass|fail)/.test(line) ? line.slice(7).split(' ')[0] : 'error'
   out.report = '.cc-code/.runtime/report.json'
   out.reason = out.status === 'error' ? `${note}（收尾失败：${line || '无输出'}）` : note
-  return out
+  return pack()
 }
 
 if (['mvp', 'feature', 'uiux'].includes(MODE) && cfg.skipBuild) {
@@ -188,17 +209,20 @@ if (['mvp', 'feature', 'uiux'].includes(MODE) && cfg.skipBuild) {
     for (const o of r.outOfScope || []) out.outOfScope.push({ module: r.module, file: o.file, reason: o.reason })
   }
   for (const s of (build && build.scriptReports) || []) for (const b of s.blocked || []) out.blockedScripts.push(b)
-  out.suspended = (build && build.suspended) || []
+  out.suspended = [...new Set([...out.suspended, ...((build && build.suspended) || [])])]
+  for (const c of (build && build.suspended) || []) NOW_SUSPENDED.add(c)
   if (!build) {
     out.status = 'error'
     out.reason = '开发工作流没有返回结果'
-    return out
+    return pack()
   }
-  if (out.questions.length || out.suspended.length) {
+  if (out.questions.length) {
     out.status = 'questions'
-    out.reason = `${out.suspended.join('、') || '部分模块'} 有疑问或没完成，需要主会话回答后只重跑这些模块`
-    return out
+    out.reason = `${[...new Set(out.questions.map(q => q.module))].join('、')} 有疑问待回答`
+    return pack()
   }
+  for (const c of out.suspended) await sh(`${SPEC} set-status ${c} 挂起`, 'runner:suspend', '开发')
+  if (out.suspended.length) log(`没做完、也没有疑问的模块已挂起：${out.suspended.join('、')}`)
   await sh(`${STATE} advance checking`, 'runner:state', '检测')
 } else {
   const jobs = []
@@ -227,10 +251,17 @@ const susLine = last(regress, /^SUSPENDED=/)
 if (susLine) out.suspended = [...new Set([...out.suspended, ...susLine.slice(10).split(',').filter(Boolean)])]
 await loadModules()
 
+const suspendNote = () => {
+  const now = [...NOW_SUSPENDED]
+  if (!now.length) return ''
+  const why = out.outOfScope.filter(o => now.includes(o.module)).map(o => `${o.file}：${o.reason}`)
+  return `${now.join('、')} 没做完已挂起${why.length ? `（要改写入路径外的文件 ${why.join('；')}）` : ''}`
+}
+
 let greenTried = false
 let round = 0
 for (let guard = 0; guard < GUARD; guard++) {
-  if (!mods.length) return finish('fail', '没有可检测的模块（全部被排除）')
+  if (!mods.length) return finish('fail', suspendNote() || '没有可检测的模块（全部被排除）')
   phase('检测')
   let g = parseGate(await sh(`${CS} gate --stage prepare ${mods.join(' ')}`, 'runner:gate-prepare', '检测'))
   if (g.result === 'prepared') g = parseGate(await sh(`${CS} gate --stage run ${mods.join(' ')}`, 'runner:gate-run', '检测'))
@@ -238,6 +269,7 @@ for (let guard = 0; guard < GUARD; guard++) {
 
   if (g.result === 'pass') {
     if (out.excluded.length) return finish('fail', `检测通过，但 ${out.excluded.join('、')} 的脚本不合格已排除`)
+    if (NOW_SUSPENDED.size) return finish('fail', `回归检测通过，但${suspendNote()}`)
     return finish('pass', `检测全部通过${out.existed.length ? `；旧版本已具备：${out.existed.join('、')}` : ''}`, { modules: DEV_MODULES.map(m => m.code) })
   }
 

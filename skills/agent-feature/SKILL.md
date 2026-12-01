@@ -18,3 +18,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, Workflow, Skill, mcp_
 | mode | `feature` |
 | 检测脚本 | 只写新增（NEW）与原文改了（STALE）的断言；没改的已有脚本直接复用，由工作流里的 gate 重跑做回归，并对新增 / 改动断言做先红后绿 |
 | 已有实现 | dev 先读现有代码再改，只动本模块写入路径 |
+
+## 入口结果（加载时运行）
+
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs exec-entry agent-feature`

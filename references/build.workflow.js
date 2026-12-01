@@ -161,7 +161,7 @@ ${apisText(w.apis)}
 import { BASE, WAIT, api, page, freshApp, expect, run } from '../check-lib.mjs'
 - api(method, path, body?, { base, headers }?) → { status, body, headers }
 - page(path, { base }?) → 已打开的 playwright Page，浏览器由 run 统一关闭
-- freshApp() → { base }：另起一个全新实例，断言要求全新或空环境时才用，run 结束自动停
+- freshApp({ env, port }?) → { base }：另起一个全新实例，断言要求全新、空环境或指定环境变量 / 端口时才用（env 里值为 null 表示不设该变量；port 不给就找空闲端口），run 结束自动停
 - expect(cond, want, got)：cond 为假即失败并打印「期望 want，实际 got」
 - run(async () => { … })：包住整个脚本，负责退出码与清理
 示例：
@@ -170,7 +170,7 @@ ${LIB_EXAMPLE}
 - 页面元素一律按 data-testid 定位（getByTestId），只用上面表里有的 testid；接口方法与路径照接口表。
 - 每次等待都显式超时，最多 ${WAIT_SEC} 秒（用 WAIT），⛔ 无限等待。
 - 多个脚本会并发跑在同一个服务上：每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）——例如判断排序，就判断「刚新增的那条排在本脚本更早新增的条目之前」。
-- 断言原文里的 testid、「」文案、错误码、状态码都要在脚本里真实校验到。只检查原文写了的内容，⛔ 加严或放宽。
+- 期望里的「」文案、testid、错误码、状态码都要在脚本里真实校验到（操作里的「」是要点的按钮或要输入的内容，按 testid 定位即可）。只检查原文写了的内容，⛔ 加严或放宽。
 - 脚本零注释。断言含糊到无法写成脚本的，不写，写进 blocked（断言号 + 一句原因）。
 纪律：只写文件。⛔ 运行脚本、⛔ 检查语法、⛔ 登记、⛔ 运行 playwright install 或任何安装命令——这些由检测阶段统一做。
 一轮把全部脚本写完，再按结构化格式交回：module、written（写好的断言号）、blocked、note（中文、120 字以内）。`
@@ -184,7 +184,7 @@ function scriptCompactPrompt(w) {
 import { BASE, WAIT, api, page, freshApp, expect, run } from '../check-lib.mjs'
 - api(method, path, body?, { base, headers }?) → { status, body, headers }
 - page(path, { base }?) → 已打开的 playwright Page，浏览器由 run 统一关闭
-- freshApp() → { base }：另起一个全新实例，断言要求全新或空环境时才用，run 结束自动停
+- freshApp({ env, port }?) → { base }：另起一个全新实例，断言要求全新、空环境或指定环境变量 / 端口时才用（env 里值为 null 表示不设该变量；port 不给就找空闲端口），run 结束自动停
 - expect(cond, want, got)：cond 为假即失败并打印「期望 want，实际 got」
 - run(async () => { … })：包住整个脚本，负责退出码与清理
 示例：
@@ -193,7 +193,7 @@ ${LIB_EXAMPLE}
 - 页面元素一律按 data-testid 定位（getByTestId），只用任务单里有的 testid；接口方法与路径照接口表。
 - 每次等待都显式超时，最多 ${WAIT_SEC} 秒（用 WAIT），⛔ 无限等待。
 - 多个脚本会并发跑在同一个服务上：每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）。
-- 断言原文里的 testid、「」文案、错误码、状态码都要在脚本里真实校验到。只检查原文写了的内容，⛔ 加严或放宽。
+- 期望里的「」文案、testid、错误码、状态码都要在脚本里真实校验到（操作里的「」是要点的按钮或要输入的内容，按 testid 定位即可）。只检查原文写了的内容，⛔ 加严或放宽。
 - 脚本零注释。断言含糊到无法写成脚本的，不写，写进 blocked（断言号 + 一句原因）。
 纪律：只写文件。⛔ 运行脚本、⛔ 检查语法、⛔ 登记、⛔ 运行 playwright install 或任何安装命令——这些由检测阶段统一做。
 一轮把全部脚本写完，再按结构化格式交回：module、written（写好的断言号）、blocked、note（中文、120 字以内）。`

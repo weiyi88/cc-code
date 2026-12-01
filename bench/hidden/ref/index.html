@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待办</title>
+<style>
+  :root { --primary: __PRIMARY__; --radius: __RADIUS__; }
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; color: #111827; }
+  form, .filters, #q { display: flex; gap: 8px; margin-bottom: 12px; }
+  input[type=text], #q { flex: 1; padding: 8px 10px; border: 1px solid #D1D5DB; border-radius: var(--radius); }
+  #q { width: 100%; box-sizing: border-box; }
+  button { padding: 8px 14px; border: 1px solid #D1D5DB; border-radius: var(--radius); background: #FFFFFF; color: #111827; cursor: pointer; }
+  .primary, .filters button[aria-pressed=true] { background: var(--primary); border-color: var(--primary); color: #FFFFFF; }
+  ul { list-style: none; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #E5E7EB; }
+  li label { flex: 1; display: flex; gap: 8px; align-items: center; }
+  .error { color: #B91C1C; min-height: 1.2em; }
+  .empty { color: #6B7280; }
+</style>
+</head>
+<body>
+<h1>待办</h1>
+<form id="add">
+  <input id="title" type="text" placeholder="输入待办标题" aria-label="输入待办标题">
+  <button class="primary" type="submit">添加</button>
+</form>
+<p id="error" class="error" role="alert"></p>
+<div class="filters">
+  <button type="button" data-status="all" aria-pressed="true">全部</button>
+  <button type="button" data-status="active" aria-pressed="false">未完成</button>
+  <button type="button" data-status="done" aria-pressed="false">已完成</button>
+</div>
+__SEARCH__
+<ul id="list"></ul>
+<p id="empty" class="empty" hidden>还没有待办</p>
+<script>
+  const MESSAGES = { TITLE_REQUIRED: '标题不能为空', TITLE_TOO_LONG: '标题不能超过 100 字' };
+  let status = 'all';
+  let seq = 0;
+  const $ = id => document.getElementById(id);
+
+  async function load() {
+    const params = new URLSearchParams({ status });
+    if ($('q')) params.set('q', $('q').value);
+    const mine = ++seq;
+    const todos = await (await fetch('/api/todos?' + params)).json();
+    if (mine !== seq) return;
+    const list = $('list');
+    list.replaceChildren(...todos.map(t => {
+      const li = document.createElement('li');
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = t.done;
+      box.addEventListener('change', async () => {
+        await fetch('/api/todos/' + encodeURIComponent(t.id), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ done: box.checked }) });
+        load();
+      });
+      const span = document.createElement('span');
+      span.textContent = t.title;
+      label.append(box, span);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = '删除';
+      del.addEventListener('click', async () => {
+        await fetch('/api/todos/' + encodeURIComponent(t.id), { method: 'DELETE' });
+        load();
+      });
+      li.append(label, del);
+      return li;
+    }));
+    $('empty').hidden = todos.length > 0;
+  }
+
+  $('add').addEventListener('submit', async e => {
+    e.preventDefault();
+    const res = await fetch('/api/todos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: $('title').value }) });
+    if (res.status === 201) {
+      $('error').textContent = '';
+      $('title').value = '';
+      load();
+      return;
+    }
+    const body = await res.json().catch(() => ({}));
+    $('error').textContent = MESSAGES[body.error && body.error.code] || '添加失败';
+  });
+
+  for (const b of document.querySelectorAll('.filters button')) {
+    b.addEventListener('click', () => {
+      status = b.dataset.status;
+      for (const x of document.querySelectorAll('.filters button')) x.setAttribute('aria-pressed', String(x === b));
+      load();
+    });
+  }
+
+  if ($('q')) $('q').addEventListener('input', load);
+  load();
+</script>
+</body>
+</html>

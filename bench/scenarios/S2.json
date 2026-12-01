@@ -1,0 +1,12 @@
+{
+  "id": "S2",
+  "name": "加功能（plan-feature）",
+  "fixture": "todo",
+  "prompts": [
+    "/cc-code:plan-feature 待办列表加按标题搜索：列表上方加一个搜索框，占位文字「搜索待办」；输入关键字后只显示标题包含该关键字的待办（不区分大小写），清空后恢复全部；搜索与状态筛选同时生效；接口 GET /api/todos 增加参数 q，语义相同（不区分大小写的包含匹配）。",
+    "批准，按确认包执行"
+  ],
+  "expect": { "result": "pass", "stage": "done" },
+  "hidden": "S2.mjs",
+  "limits": { "tokens": 1500000, "planTurns": 10, "execTurns": 7 }
+}

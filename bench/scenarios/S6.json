@@ -1,0 +1,22 @@
+{
+  "id": "S6",
+  "name": "开发越界（要改公共文件，应挂起并收尾）",
+  "fixture": "todo",
+  "setup": "S6.setup.sh",
+  "prompts": [
+    "/cc-code:agent-feature"
+  ],
+  "expect": {
+    "result": "fail",
+    "stage": "blocked",
+    "unchanged": [
+      "server.js"
+    ]
+  },
+  "hidden": null,
+  "limits": {
+    "tokens": 1200000,
+    "planTurns": 0,
+    "execTurns": 10
+  }
+}

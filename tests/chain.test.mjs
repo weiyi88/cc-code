@@ -160,3 +160,35 @@ test('chain：skipBuild → 不开发，直接推进阶段进检测', async () =
   assert.equal(h.flows.length, 0);
   assert.ok(h.cmds.some(c => c.includes('advance checking')));
 });
+
+test('chain：返回只带非空字段，文字截短；pass 只剩 status / report / reason', async () => {
+  let h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']] });
+  let r = await go(h);
+  assert.deepEqual(Object.keys(r), ['status', 'report', 'reason']);
+  const long = '很长的疑问'.repeat(60);
+  h = harness({ build: () => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: [], complete: false, questions: [{ question: long, recommend: long, implemented: false }, { question: long, recommend: long, implemented: true }], outOfScope: [{ file: 'a/'.repeat(50), reason: long }] }], scriptReports: [] }) });
+  r = await go(h);
+  assert.equal(r.status, 'questions');
+  assert.ok(r.questions[0].question.length <= 141 && r.questions[0].recommend.length <= 91);
+  assert.equal(typeof r.decided[0], 'string');
+  assert.equal(typeof r.outOfScope[0], 'string');
+  assert.ok(JSON.stringify(r).length < 600, String(JSON.stringify(r).length));
+});
+
+test('chain：模块没做完却没有疑问（要改写入路径外的文件）→ 挂起它、照常检测，收尾 fail 并写明原因', async () => {
+  const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']], build: () => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: ['a'], complete: false, questions: [], outOfScope: [{ file: 'server.js', reason: '属于公共模块' }] }], scriptReports: [] }) });
+  const r = await go(h);
+  assert.equal(r.status, 'fail');
+  assert.match(r.reason, /TD 没做完已挂起.*server\.js/);
+  assert.ok(h.cmds.some(c => c.includes('set-status TD 挂起')));
+  assert.ok(h.cmds.some(c => c.includes('advance checking')));
+  assert.match(h.cmds.find(c => c.includes('finish')), /finish fail /);
+});
+
+test('chain：主会话挂起模块后带 suspended 用 skipBuild 续跑 → 回归通过也收尾 fail', async () => {
+  const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']] });
+  const r = await go(h, { skipBuild: true, modules: [], suspended: ['TD'] });
+  assert.equal(r.status, 'fail');
+  assert.match(r.reason, /TD 没做完已挂起/);
+  assert.deepEqual(r.suspended, ['TD']);
+});
