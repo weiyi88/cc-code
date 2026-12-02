@@ -1,0 +1,15 @@
+{
+  "id": "S8",
+  "name": "先攻前提（上一轮按错误前提修过仍失败，续跑应先验前提、撤回错改、修对）",
+  "fixture": "todo",
+  "setup": "S8.setup.sh",
+  "prompts": ["/cc-code:check-fix"],
+  "expect": {
+    "result": "pass",
+    "stage": "done",
+    "premise": true,
+    "restored": { "ref": "bench-before", "files": ["public/td.js"] }
+  },
+  "hidden": "S4.mjs",
+  "limits": { "tokens": 1000000, "planTurns": 0, "execTurns": 6 }
+}

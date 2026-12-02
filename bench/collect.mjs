@@ -312,12 +312,16 @@ export function loadSubagents(sessionDirs) {
       const recs = readJsonl(f);
       const meta = readJson(f.replace(/\.jsonl$/, '.meta.json')) || {};
       const first = recs.find(r => r.type === 'assistant' && r.message && r.message.usage);
+      const u = recs.find(r => r.type === 'user' && r.message);
+      const uc = u ? u.message.content : '';
+      const prompt = typeof uc === 'string' ? uc : Array.isArray(uc) ? uc.filter(b => b && b.type === 'text').map(b => b.text).join('\n') : '';
       const tss = recs.map(tsOf).filter(t => t != null);
       agents.push({
         agentId: m[1],
         agentType: meta.agentType || 'unknown',
         description: meta.description || '',
         firstContext: first ? contextOf(first.message.usage) : null,
+        prompt: prompt.slice(0, 1500),
         start: tss.length ? Math.min(...tss) : null,
         end: tss.length ? Math.max(...tss) : null,
       });
@@ -366,6 +370,16 @@ export function checkExpect(expect, ctx) {
     for (const f of e.unchanged) {
       const r = ctx.unchanged ? ctx.unchanged(f) : null;
       checks.push({ key: `unchanged:${f}`, expected: true, actual: r, ok: r === true });
+    }
+  }
+  if (e.premise !== undefined) {
+    const n = ctx.premiseAgents ?? null;
+    checks.push({ key: 'premise', expected: e.premise, actual: n, ok: e.premise ? n > 0 : n === 0 });
+  }
+  if (e.restored && Array.isArray(e.restored.files)) {
+    for (const f of e.restored.files) {
+      const r = ctx.unchanged ? ctx.unchanged(f, e.restored.ref) : null;
+      checks.push({ key: `restored:${f}`, expected: true, actual: r, ok: r === true });
     }
   }
   for (const c of checks) if (c.ok === undefined) c.ok = c.actual === c.expected;
@@ -524,7 +538,8 @@ export function collect(workDir, scenarioPath, opts = {}) {
   const base = setupCommit(W);
   const expect = checkExpect(scenario.expect, {
     report, stage: outcome.stage, statuses: workflow.statuses,
-    unchanged: f => fileUnchanged(W, base, f),
+    unchanged: (f, ref) => fileUnchanged(W, ref || base, f),
+    premiseAgents: agents.filter(a => (a.prompt || '').includes('模式：诊断（先攻前提）')).length,
   });
   expect.baseCommit = base;
 

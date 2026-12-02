@@ -137,6 +137,15 @@ test('期望核对：result / stage / stageIn / redgreen / branch / unchanged', 
   assert.equal(checkExpect({ result: 'pass' }, { report: null }).allOk, false);
 });
 
+test('期望核对：premise 看诊断（先攻前提）agent 数；restored 按指定提交比对文件', () => {
+  const seen = [];
+  const ctx = { premiseAgents: 1, unchanged: (f, ref) => { seen.push(`${f}@${ref}`); return f === 'a.js'; } };
+  const r = checkExpect({ premise: true, restored: { ref: 'bench-before', files: ['a.js', 'b.js'] } }, ctx);
+  assert.deepEqual(r.checks.map(c => [c.key, c.ok]), [['premise', true], ['restored:a.js', true], ['restored:b.js', false]]);
+  assert.deepEqual(seen, ['a.js@bench-before', 'b.js@bench-before']);
+  assert.equal(checkExpect({ premise: true }, { premiseAgents: 0 }).allOk, false);
+});
+
 const METRICS = over => ({
   main: { turns: 10, tokens: 900000, firstTurnContext: 50000, plan: { turns: 5, tokens: 1 }, exec: { turns: 5, tokens: 1 } },
   subagents: { firstTurn: { max: 12000, median: 8000 } },

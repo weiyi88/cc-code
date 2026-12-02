@@ -24,6 +24,7 @@
     "S4": { "planTurnsMax": 3, "execTurnsMax": 4, "scriptRoundMax": 0, "runnerDrop": 2, "tokensRatioMax": 0.75, "execSecondsRatioMax": 1.15 },
     "S5": { "execTurnsMax": 4, "tokensRatioMax": 1.0, "execSecondsRatioMax": 1.15 },
     "S6": { "execTurnsMax": 8, "tokensRatioMax": 1.0, "execSecondsRatioMax": 1.15 },
-    "S7": { "planTurnsMax": 3, "execTurnsMax": 6, "scriptRoundMax": 0, "runnerDrop": 2, "tokensRatioMax": 0.75, "execSecondsRatioMax": 0.75 }
+    "S7": { "planTurnsMax": 3, "execTurnsMax": 6, "scriptRoundMax": 0, "runnerDrop": 2, "tokensRatioMax": 0.75, "execSecondsRatioMax": 0.75 },
+    "S8": { "execTurnsMax": 5 }
   }
 }

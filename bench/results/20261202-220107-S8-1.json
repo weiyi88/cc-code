@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S8",
+    "name": "先攻前提（上一轮按错误前提修过仍失败，续跑应先验前提、撤回错改、修对）",
+    "run": 1,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S8.json",
+    "limits": {
+      "tokens": 1000000,
+      "planTurns": 0,
+      "execTurns": 6
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done",
+      "premise": true,
+      "restored": {
+        "ref": "bench-before",
+        "files": [
+          "public/td.js"
+        ]
+      }
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 1500,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-02T14:01:07.006Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S8-1",
+  "sessions": [
+    {
+      "id": "b8dad0f1-4a55-4bf9-8398-bdb4bdd0ae40",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S8-1/b8dad0f1-4a55-4bf9-8398-bdb4bdd0ae40.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 3,
+    "tokens": 238115,
+    "firstTurnContext": 117507,
+    "plan": {
+      "turns": 0,
+      "tokens": 0
+    },
+    "exec": {
+      "turns": 3,
+      "tokens": 238115
+    },
+    "splitAtTurn": 1,
+    "mcp": [
+      "Playwright",
+      "chrome-devtools",
+      "codegraph",
+      "context7",
+      "gemini-notebook-mcp",
+      "new-media-monitoring",
+      "postgres"
+    ],
+    "framework": {
+      "envFirstTurn": 108783,
+      "firstTurn": 8724,
+      "tokens": -88234
+    }
+  },
+  "time": {
+    "totalSeconds": 2821,
+    "execSeconds": 2805
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 384,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 8,
+    "firstTurn": {
+      "count": 8,
+      "max": 8873,
+      "median": 3898
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 2,
+        "max": 8873,
+        "median": 8849
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 7933,
+        "median": 7933
+      },
+      "cc-code:runner": {
+        "count": 5,
+        "max": 3936,
+        "median": 3858
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": "dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-feature",
+      "plan": ".cc-code/plans/s8.md",
+      "scope": "续跑 plan-feature（s8）的检测与修复",
+      "note": "检测全部通过",
+      "total": 42,
+      "passed": 42,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "skip",
+        "red": [],
+        "green": []
+      },
+      "fixRound": 2,
+      "scriptRound": 0,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/prd/_index.md",
+        "public/td.js",
+        "src/todos/store.js"
+      ],
+      "seconds": 36
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 152,
+    "cjkRatio": 0,
+    "lang": "other",
+    "text": "Request timed out. If the API is slow to answer, or a proxy or gateway holds responses, set API_TIMEOUT_MS above the limit in force (600000 by default)."
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      },
+      {
+        "key": "premise",
+        "expected": true,
+        "actual": 1,
+        "ok": true
+      },
+      {
+        "key": "restored:public/td.js",
+        "expected": true,
+        "actual": true,
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "ae4af3212b5ff49d43ed67fb1055a5c34b1768bf"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 117507,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 8873,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "pass",
+      "actual": 238115,
+      "limit": 1000000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 384,
+      "limit": 1500
+    },
+    "T5": {
+      "result": "fail",
+      "actual": {
+        "chars": 152,
+        "lang": "other"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 3,
+      "limit": 6
+    },
+    "E3": {
+      "result": null,
+      "actual": 0,
+      "limit": 0
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": [
+    "并发：dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  ]
+}
