@@ -1,7 +1,7 @@
 {
   "firstTurnMax": 60000,
   "subagentFirstTurnMax": 15000,
-  "workflowReturnMaxChars": 600,
+  "workflowReturnMaxChars": 1500,
   "reportMaxChars": 2500,
   "reportLang": "zh",
   "hiddenPassMin": 0.95,

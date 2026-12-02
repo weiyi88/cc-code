@@ -15,6 +15,12 @@
 //   draft <plan-feature|plan-debug> <模块码...> --out <计划文件>
 //                                写确认包草稿：头部、各节骨架、脚本生成区，需求明细带 _index.md（所列模块状态改为待开发）与所列模块需求文件的当前全文；
 //                                主会话 Read 一次后只 Edit 改动处，省去整份重写；未知模块退出码 1
+//                                --print：同时把这些文件的当前全文打到 stdout，配合 assemble 用，省掉 Read 草稿那一轮
+//   assemble <plan-feature|plan-debug> <模块码...> --patch <补丁文件> --out <计划文件>
+//                                补丁 = 标题、头部「执行 / 前端改动」、逻辑图 / 原型图 / 待确认 / 修复方案各节，加改动的需求：
+//                                <!-- cc-code:edit prd/<文件> --> 里放若干「<<<<<<< 原文 … ======= … >>>>>>> 改后」段（原文须在当前全文里恰好出现一次），
+//                                新文件或整份替换用 <!-- cc-code:file … -->；脚本按 draft 的草稿拼装、写计划文件，再跑 summary --write。
+//                                补丁有问题一次列全：ASSEMBLE=fail + 原因、退出码 1、不写文件
 //   exec-entry <命令名>          agent-* / check-fix 加载时注入：state.mjs require 对应阶段 + exec-args（check-fix 加 --scripts-only，
 //                                agent-uiux 自动带「只改视觉」的回答）；EXEC=ok mode=<mode> + ARGS=<精简 JSON>，不通过 EXEC=refused 原因；永远退出码 0
 //   lint                         体检整个需求目录（模块表、模块文件、功能点、断言）
@@ -36,7 +42,7 @@
 //   contrast [design.md]         按 WCAG 2.x 检查 design.md「色彩」表的前景 / 背景配对（亮色、暗色列）：不足 4.5:1 输出
 //                                LOW <前景>/<背景> <比值>:1 <亮色|暗色>，结尾 CONTRAST=ok | low <n> | skip；永远退出码 0
 //                                （summary 在有 design.md 时也追加「### 对比度」一段）
-//   lint-scripts [模块码...]     核对检测脚本 test/check/<模块码>/<断言号>.mjs 是否包含断言「操作」「期望」里的记号：
+//   lint-scripts [模块码|断言号...] 核对检测脚本（给断言号只查这几条，检测员写完自查用） test/check/<模块码>/<断言号>.mjs 是否包含断言「操作」「期望」里的记号：
 //                                页面元素表声明过的 testid、「」文案、错误码（带下划线，或 ≥4 位全大写）、HTTP 状态码（前面有返回 / 状态 / 响应等字样）；
 //                                缺记号 WEAK <断言号> 缺少：x、y，缺脚本 MISSING <断言号>，全部通过 LINT=ok；有问题退出码 1
 //   owners [文件...]             改动文件 → 模块（参数或标准输入；兼容 changed.list 的「类型<TAB>路径」行）
@@ -49,6 +55,11 @@
 //                                接口表、规则与边界原文、缺哪些检测脚本（不指定只给模块表，不展开断言）；--diff 附最近一次提交
 //                                改动的文件、增删行数与归属模块（非 git 或无提交时省略）；--full 改为原样输出 _index.md 与所列模块的需求文件全文
 //                                （整份改写时用，省得再逐个读文件）；最后一行是确认包模板路径
+//   gate-start [--advance] [--suspend A,B]  执行工作流进检测时一次跑完（省掉多次派执行员）：先把 --suspend 的模块改为挂起、
+//                                --advance 时推进阶段到 checking（STATE=），再 regress（MODULES= / ESCALATE= / SUSPENDED=），
+//                                modules 压成一行 MODULES_JSON=，最后对回归模块跑 check-scope.sh gate --stage prepare，原样附上它的结果行；永远退出码 0
+//   report-text                  把 .runtime/report.json 与「项目命令」排成最终报告四段（中文 Markdown）；第二段留一行 %%EXTRA%%
+//                                给工作流填疑问、越界、挂起等；没有 report.json 输出 REPORT=missing；永远退出码 0
 //   meta <计划文件>              只读头部三行：CHAIN= / EXEC= / FRONTEND=
 
 import fs from 'node:fs';
@@ -402,7 +413,7 @@ function checkPlan(file) {
   if (chain === 'plan-mvp' && frontend === '有' && !seen.has('design.md') && read(path.join(CC, 'design.md')) === null) errors.push('有前端的 plan-mvp 必须包含 design.md（视觉数值）');
   if (exec === 'agent-uiux' && !seen.has('design.md')) errors.push('执行 agent-uiux 时需求明细必须包含 design.md');
   if (chain === 'plan-debug' && !section(plan, '修复方案')) errors.push('plan-debug 必须有「修复方案」一节：问题在哪（文件:行，期望 X，实际 Y）、原因、改法、影响范围');
-  if (!errors.length) {
+  if (!be.errors.length) {
     withOverlay(plan, tdir => {
       const r = lintDir(tdir);
       errors.push(...r.errors);
@@ -840,6 +851,20 @@ function devTask(a, m) {
   return `${out.join('\n')}\n`;
 }
 
+function mustTokensText(rows, pages) {
+  const testids = [...new Set((Array.isArray(pages) ? pages : []).flatMap(p => (Array.isArray(p.elements) ? p.elements : []).map(e => e.testid)).filter(Boolean))];
+  const toks = rows.map(a => [a.id, assertTokens({ act: a.op || '', expect: a.expect || '' }, testids).map(t => t.value)]);
+  if (!toks.some(([, t]) => t.length)) return '';
+  const lines = toks.map(([id, t]) => `| ${cell(id)} | ${t.length ? t.map(cell).join('、') : '（无）'} |`);
+  return [
+    '脚本体检会逐字查找下列记号，必须原样写在脚本源码里并真的参与判定。随机后缀接在记号后面（如 `U-Milk-${sfx}`），⛔ 把记号拆成变量拼接（如 `${U}-Milk`）——拆开后体检找不到，会被判脚本不合格。',
+    '',
+    '| 断言 | 必须原样出现 |',
+    '| --- | --- |',
+    ...lines,
+  ].join('\n');
+}
+
 function scriptTask(a, w) {
   const root = a.projectRoot || ROOT;
   const per = a.assertsPerTask || PART_SIZE;
@@ -853,6 +878,7 @@ function scriptTask(a, w) {
     '',
     assertTable(rows, true),
     '',
+    ...(mustTokensText(rows, w.pages) ? ['## 必须原样出现的记号', '', mustTokensText(rows, w.pages), ''] : []),
     '## 页面与元素 testid',
     '',
     pagesText(w.pages),
@@ -1001,16 +1027,25 @@ function tokenIn(src, t) {
 function lintScripts(args) {
   const r = lintDir(PRD);
   if (r.errors.length) { printErrors('LINT=fail', r.errors); process.exit(1); }
-  const want = args.length ? new Set(args.flatMap(splitList)) : null;
+  const all = args.flatMap(splitList);
+  const ids = new Set(all.filter(x => /^A-/.test(x)));
+  const codes = all.filter(x => !/^A-/.test(x));
+  const want = codes.length ? new Set(codes) : null;
   if (want) {
     const unknown = [...want].filter(c => !r.modules.some(m => m.code === c));
     if (unknown.length) fail(`模块表里没有：${unknown.join('、')}`, 1);
+  }
+  if (ids.size) {
+    const known = new Set(r.modules.flatMap(m => m.rows.map(a => a.id)));
+    const unknown = [...ids].filter(i => !known.has(i));
+    if (unknown.length) fail(`需求里没有这些断言：${unknown.join('、')}`, 1);
   }
   const problems = [];
   for (const m of r.modules) {
     if (want && !want.has(m.code)) continue;
     const testids = [...new Set(m.pages.flatMap(p => p.elements.map(e => e.testid)).filter(Boolean))];
     for (const a of m.rows) {
+      if (ids.size && !ids.has(a.id)) continue;
       const src = read(path.join(CC, 'test', 'check', m.code, `${a.id}.mjs`));
       if (src === null) { problems.push(`MISSING ${a.id}`); continue; }
       const body = stripComments(src);
@@ -1164,9 +1199,9 @@ function contextMd(args) {
 }
 
 const PACK = {
-  mvp: [['references/chain.md', 'references/assertions.md'], ['references/frontend.md', 'templates/plan.md', 'templates/prd-index.md', 'templates/prd-module.md', 'templates/design.md']],
-  feature: [['references/chain.md', 'references/assertions.md'], ['templates/plan.md', 'templates/prd-module.md']],
-  debug: [['references/chain.md', 'references/assertions.md'], ['templates/plan.md', 'templates/prd-module.md']],
+  mvp: [['references/chain.md', 'references/assertions.md'], ['references/plan-rules.md', 'references/frontend.md', 'templates/plan.md', 'templates/prd-index.md', 'templates/prd-module.md', 'templates/design.md']],
+  feature: [['references/chain.md', 'references/assertions.md'], ['references/plan-rules.md', 'templates/plan.md', 'templates/prd-module.md']],
+  debug: [['references/chain.md', 'references/assertions.md'], ['references/plan-rules.md', 'templates/plan.md', 'templates/prd-module.md']],
 };
 const PACK_FILES_CAP = 80;
 
@@ -1180,6 +1215,102 @@ function projectFiles() {
 function runState(args) {
   const r = spawnSync(process.execPath, [path.join(PLUGIN, 'scripts', 'state.mjs'), ...args], { cwd: ROOT, encoding: 'utf8' });
   return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
+}
+
+const RG_TEXT = { ok: null, green: null, skip: '跳过', 'old-app-down': '旧版起不来' };
+
+function filesBrief(files) {
+  const list = (Array.isArray(files) ? files : []).filter(f => !f.startsWith('.cc-code/'));
+  const spec = (Array.isArray(files) ? files : []).length - list.length;
+  const tail = spec ? `；另有需求与检测脚本 ${spec} 个（.cc-code/）` : '';
+  if (list.length <= 10) return `${list.length ? list.map(f => `\`${f}\``).join('、') : '无'}${tail}`;
+  const dirs = new Map();
+  for (const f of list) { const d = f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : './'; dirs.set(d, (dirs.get(d) || 0) + 1); }
+  return `${list.length} 个：${[...dirs].map(([d, n]) => `\`${d}\` ${n}`).join('、')}${tail}`;
+}
+
+function reportText() {
+  const j = (() => { try { return JSON.parse(read(path.join(RUNTIME, 'report.json')) || 'null'); } catch { return null; } })();
+  if (!j) return 'REPORT=missing 没有 .cc-code/.runtime/report.json\n';
+  const rg = j.redgreen || {};
+  const red = Array.isArray(rg.red) ? rg.red.length : 0;
+  const green = Array.isArray(rg.green) ? rg.green.length : 0;
+  const rgWhy = rg.status === 'skip' ? (j.chain === 'plan-mvp' ? '（plan-mvp 没有旧版本）' : j.result !== 'pass' ? '（检测没全过）' : '（没有新增断言）') : '';
+  const rgLine = RG_TEXT[rg.status] ? `${RG_TEXT[rg.status]}${rgWhy}${rg.status === 'old-app-down' ? `（RED ${red}）` : ''}` : `RED ${red} / GREEN ${green}`;
+  const existed = (String(j.note || '').match(/旧版本已具备：([^；]+)/) || [])[1] || '';
+  const rows = [
+    ['断言', `通过 ${j.passed ?? 0} / 共 ${j.total ?? 0}`],
+    ['修复轮数', String(j.fixRound ?? 0)],
+    ['先红后绿', rgLine],
+  ];
+  if (existed) rows.push(['旧版本已具备', existed]);
+  if (Array.isArray(j.flaky) && j.flaky.length) rows.push(['重试才通过（不稳定）', j.flaky.join('、')]);
+  if (j.commentStatus === 'warn' && Array.isArray(j.comments) && j.comments.length) rows.push(['注释警告', j.comments.slice(0, 5).join('、')]);
+  rows.push(['改动文件', filesBrief(j.changedFiles)]);
+  const idxText = read(path.join(PRD, INDEX)) || '';
+  const cmds = sectionLines(idxText, '项目命令').map(cells).filter(Boolean).filter(r => !isSeparator(r));
+  const cmd = k => { const r = cmds.find(c => (c[0] || '').trim() === k); return r ? (r[1] || '').trim() : ''; };
+  const start = cmd('启动');
+  const url = cmd('地址');
+  const failed = Array.isArray(j.failed) ? j.failed : [];
+  const pass = j.result === 'pass';
+  const out = [
+    `## 一、结果：${pass ? '通过' : '没通过'}`,
+    '',
+    `${j.scope || ''}。${j.note || ''}`,
+    '',
+    '| 项 | 内容 |',
+    '| --- | --- |',
+    ...rows.map(([a, b]) => `| ${a} | ${cell(b)} |`),
+    '',
+    '## 二、没通过或需要你定的',
+    '',
+    ...(failed.length ? [`- 修不好的断言：${failed.join('、')}`] : []),
+    '%%EXTRA%%',
+    '',
+    '## 三、怎么看效果',
+    '',
+    `- 启动：${start ? `\`${start}\`` : '见 .cc-code/prd/_index.md「项目命令」'}${url ? `，打开 ${url}` : ''}`,
+    '',
+    '## 四、下一步',
+    '',
+    pass ? '- 全部通过：由你决定是否运行 `/cc-code:pr`' : '- 有没通过的：改需求用 `/cc-code:plan-feature`，继续修用 `/cc-code:plan-debug`',
+  ];
+  return `${out.join('\n')}\n`;
+}
+
+function selfRun(args) {
+  const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { cwd: ROOT, encoding: 'utf8' });
+  return { ok: r.status === 0, stdout: r.stdout || '', stderr: r.stderr || '' };
+}
+
+function gateStart(args) {
+  const out = [];
+  const si = args.indexOf('--suspend');
+  for (const c of si >= 0 ? splitList(args[si + 1]) : []) {
+    const r = selfRun(['set-status', c, '挂起']);
+    out.push(r.ok ? `SUSPEND=${c}` : `SUSPEND_FAIL=${c} ${r.stderr.trim().split(/\r?\n/)[0] || ''}`);
+  }
+  if (args.includes('--advance')) {
+    const st = runState(['advance', 'checking']);
+    out.push(st.ok ? 'STATE=checking' : `STATE=fail ${st.out.split(/\r?\n/)[0] || ''}`);
+  }
+  const rg = selfRun(['regress']);
+  if (!rg.ok) {
+    out.push(...rg.stdout.trim().split(/\r?\n/).filter(Boolean), `REGRESS=fail ${rg.stderr.trim().split(/\r?\n/)[0] || ''}`);
+    return `${out.join('\n')}\n`;
+  }
+  out.push(...rg.stdout.trim().split(/\r?\n/).filter(Boolean));
+  const md = selfRun(['modules']);
+  if (md.ok) {
+    try { out.push(`MODULES_JSON=${JSON.stringify(JSON.parse(md.stdout))}`); } catch {}
+  }
+  const line = out.find(l => l.startsWith('MODULES=')) || 'MODULES=';
+  const mods = line.slice(8).split(',').filter(Boolean);
+  if (!mods.length) return `${out.join('\n')}\n`;
+  const g = spawnSync('bash', [CHECK_SCOPE, 'gate', '--stage', 'prepare', ...mods], { cwd: ROOT, encoding: 'utf8' });
+  out.push(...(g.stdout || '').trim().split(/\r?\n/).filter(Boolean));
+  return `${out.join('\n')}\n`;
 }
 
 function planPack(kind, part) {
@@ -1204,6 +1335,13 @@ function planPack(kind, part) {
     let ctx;
     try { ctx = contextMd(args); } catch (e) { ctx = `context 失败：${e.message}`; }
     out.push('', `===== spec.mjs context${args.length ? ' --diff' : ''} =====`, '', ctx.trimEnd());
+    if (kind === 'debug') {
+      const g = spawnSync('git', ['-c', 'core.quotepath=off', 'show', '--format=%h %s', '--no-color', '--unified=2', 'HEAD', '--', '.', ':(exclude).cc-code', ':(exclude)package-lock.json', ':(exclude)pnpm-lock.yaml', ':(exclude)yarn.lock'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+      const t = g.status === 0 ? (g.stdout || '').trimEnd() : '';
+      if (t) out.push('', '===== 最近一次提交的改动（git show HEAD，不含 .cc-code 与锁文件；bug 常出在这里，⛔ 再跑 git show） =====', '', '```diff', t.length > 6000 ? `${t.slice(0, 6000)}\n…（超过 6000 字已截断，需要时再看具体文件）` : t, '```');
+    }
+    const designNow = kind === 'mvp' ? null : read(path.join(CC, 'design.md'));
+    if (designNow !== null) out.push('', '===== .cc-code/design.md（当前全文，只改视觉时直接按它写 edit 补丁） =====', '', designNow.trimEnd());
     const files = projectFiles();
     const ignore = read(path.join(ROOT, '.gitignore'));
     out.push('', '===== 项目文件（git 跟踪与未忽略，不含 .cc-code/） =====', '', files.length ? files.join('\n') : '（没有文件）');
@@ -1235,11 +1373,7 @@ function writeSummary(file, md) {
 
 const DRAFT_CHAINS = { 'plan-feature': 'agent-feature', 'plan-debug': 'check-fix' };
 
-function draftPlan(args) {
-  const chain = args[0];
-  const out = argValue(args, '--out');
-  if (!DRAFT_CHAINS[chain] || !out) fail('用法: spec.mjs draft <plan-feature|plan-debug> <模块码...> --out <计划文件>');
-  const codes = args.slice(1).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--out').flatMap(splitList);
+function draftBlocks(codes) {
   const idxText = read(path.join(PRD, INDEX));
   if (idxText === null) fail(`缺少 .cc-code/prd/${INDEX}`, 1);
   const idx = parseIndex(idxText);
@@ -1253,24 +1387,140 @@ function draftPlan(args) {
     row[idx.ci.status] = '待开发';
     lines[m.line - 1] = `| ${row.join(' | ')} |`;
   }
-  const blocks = [`<!-- cc-code:file prd/${INDEX} -->\n${lines.join('\n').trimEnd()}\n<!-- cc-code:end -->`];
+  const blocks = new Map([[`prd/${INDEX}`, lines.join('\n').trimEnd()]]);
   for (const c of codes) {
     const files = fileForCode(PRD, c);
     if (files.length !== 1) fail(`模块 ${c} 的需求文件应恰好一个，实际 ${files.length} 个`, 1);
-    blocks.push(`<!-- cc-code:file prd/${files[0]} -->\n${read(path.join(PRD, files[0])).trimEnd()}\n<!-- cc-code:end -->`);
+    blocks.set(`prd/${files[0]}`, read(path.join(PRD, files[0])).trimEnd());
   }
-  const fix = chain === 'plan-debug' ? '\n## 修复方案\n\n| 项 | 内容 |\n| --- | --- |\n| 问题在哪 | |\n| 原因 | |\n| 改法 | |\n| 影响范围 | |\n| 回归断言 | |\n' : '';
-  const text = [
-    '# 确认包：（一句话标题）', '', `链路：${chain}`, `执行：${DRAFT_CHAINS[chain]}`, '前端改动：无', '',
-    '## 一、逻辑图', '', '（在这里写 ASCII 逻辑图，放进代码块）', '',
-    '## 二、原型图', '', '（前端改动为「有」时：改动页面的原型写在下面模块文件的 P 编号下；只改视觉可省略本节）', '',
+  return blocks;
+}
+
+const FIX_SKELETON = '| 项 | 内容 |\n| --- | --- |\n| 问题在哪 | |\n| 原因 | |\n| 改法 | |\n| 影响范围 | |\n| 回归断言 | |';
+const CONFIRM_SKELETON = '| 我替你定了 | 依据 | 想改就说 |\n| --- | --- | --- |';
+
+function renderDraft(chain, p) {
+  const blocks = [...p.blocks].map(([f, c]) => `<!-- cc-code:file ${f} -->\n${c.trimEnd()}\n<!-- cc-code:end -->`);
+  return [
+    p.title || '# 确认包：（一句话标题）', '', `链路：${chain}`, `执行：${p.exec || DRAFT_CHAINS[chain]}`, `前端改动：${p.frontend || '无'}`, '',
+    '## 一、逻辑图', '', p.logic || '（在这里写 ASCII 逻辑图，放进代码块）', '',
+    '## 二、原型图', '', p.proto || '（前端改动为「有」时：改动页面的原型写在下面模块文件的 P 编号下；只改视觉可省略本节）', '',
     '<!-- 脚本生成区：改完需求明细后运行 spec.mjs summary <计划文件> --write，替换本行 -->', '',
-    '## 三、待确认', '', '| 我替你定了 | 依据 | 想改就说 |', '| --- | --- | --- |', fix,
-    '## 四、需求明细', '', '> 下面是受影响文件的当前全文，模块状态已改为「待开发」。只用 Edit 改要改的行，⛔ 整份重写；用不到的模块文件块整块删掉。', '',
+    '## 三、待确认', '', p.confirm || CONFIRM_SKELETON, '',
+    ...(chain === 'plan-debug' ? ['## 修复方案', '', p.fix || FIX_SKELETON, ''] : []),
+    '## 四、需求明细', '', p.note || '> 下面是受影响文件的当前全文，模块状态已改为「待开发」。', '',
     blocks.join('\n\n'), '',
   ].join('\n');
+}
+
+function draftCodes(args) {
+  return args.slice(1).filter((a, i, all) => !a.startsWith('--') && !['--out', '--patch'].includes(all[i - 1])).flatMap(splitList);
+}
+
+function draftPlan(args) {
+  const chain = args[0];
+  const out = argValue(args, '--out');
+  if (!DRAFT_CHAINS[chain] || !out) fail('用法: spec.mjs draft <plan-feature|plan-debug> <模块码...> --out <计划文件> [--print]');
+  const codes = draftCodes(args);
+  const blocks = draftBlocks(codes);
+  const text = renderDraft(chain, { blocks, note: '> 下面是受影响文件的当前全文，模块状态已改为「待开发」。只用 Edit 改要改的行，⛔ 整份重写；用不到的模块文件块整块删掉。' });
   writeAtomic(path.resolve(ROOT, out), text);
-  return `DRAFT=${out} 模块 ${codes.join('、') || '（只有总览）'}：状态已改为待开发；Read 一次后只 Edit 改动处（标题、逻辑图、待确认${chain === 'plan-debug' ? '、修复方案' : ''}、需求行），再跑 summary --write\n`;
+  const head = `DRAFT=${out} 模块 ${codes.join('、') || '（只有总览）'}：状态已改为待开发`;
+  if (!args.includes('--print')) return `${head}；Read 一次后只 Edit 改动处（标题、逻辑图、待确认${chain === 'plan-debug' ? '、修复方案' : ''}、需求行），再跑 summary --write\n`;
+  const body = [...blocks].map(([f, c]) => `===== ${f}（当前全文）=====\n\n${c}`).join('\n\n');
+  return `${head}。下面是这些文件的当前全文；不用 Read 草稿，按「补丁」写法只写改动处，再跑 assemble（它会拼装、写对比表并自查）\n\n${body}\n`;
+}
+
+const HUNK_RE = /<{7}[^\n]*\n([\s\S]*?)\n={7}[^\n]*\n([\s\S]*?)\n?>{7}[^\n]*/g;
+
+function parsePatch(text) {
+  const edits = [];
+  const files = [];
+  const errors = [];
+  let rest = text.replace(/<!--\s*cc-code:edit\s+(\S+)\s*-->\r?\n([\s\S]*?)<!--\s*cc-code:end\s*-->/g, (_, f, body) => {
+    const hunks = [...body.matchAll(HUNK_RE)].map(m => ({ old: m[1], new: m[2] }));
+    if (!hunks.length) errors.push(`${f} 的 edit 块里没有「<<<<<<< 原文 / ======= / >>>>>>> 改后」段`);
+    edits.push({ path: f, hunks });
+    return '';
+  });
+  rest = rest.replace(/<!--\s*cc-code:file\s+(\S+)\s*-->\r?\n([\s\S]*?)<!--\s*cc-code:end\s*-->/g, (_, f, body) => {
+    files.push({ path: f, content: body.replace(/\s+$/, '') });
+    return '';
+  });
+  if (/<!--\s*cc-code:(edit|file)\s/.test(rest)) errors.push('补丁里有没闭合的 <!-- cc-code:edit / file --> 块（缺 <!-- cc-code:end -->）');
+  const title = (rest.match(/^# 确认包[：:].*$/m) || [])[0] || '';
+  const exec = (rest.match(/^执行[：:]\s*(\S+)/m) || [])[1] || '';
+  const frontend = (rest.match(/^前端改动[：:]\s*(\S+)/m) || [])[1] || '';
+  const secs = {};
+  const lines = rest.split(/\r?\n/);
+  let cur = null;
+  for (const l of lines) {
+    const h = l.match(/^##\s+(.*)$/);
+    if (h) {
+      const key = ['逻辑图', '原型图', '待确认', '修复方案'].find(k => h[1].includes(k)) || null;
+      cur = key;
+      if (key) secs[key] = [];
+      continue;
+    }
+    if (cur) secs[cur].push(l);
+  }
+  const body = k => (secs[k] ? secs[k].join('\n').trim() : '');
+  return { title, exec, frontend, logic: body('逻辑图'), proto: body('原型图'), confirm: body('待确认'), fix: body('修复方案'), edits, files, errors };
+}
+
+function countOf(text, sub) {
+  let n = 0;
+  for (let i = text.indexOf(sub); i >= 0; i = text.indexOf(sub, i + sub.length)) n++;
+  return n;
+}
+
+function assemblePlan(args) {
+  const chain = args[0];
+  const out = argValue(args, '--out');
+  const patchFile = argValue(args, '--patch');
+  if (!DRAFT_CHAINS[chain] || !out || !patchFile) fail('用法: spec.mjs assemble <plan-feature|plan-debug> <模块码...> --patch <补丁文件> --out <计划文件>');
+  const patchText = read(path.resolve(ROOT, patchFile));
+  if (patchText === null) fail(`ASSEMBLE=fail 读不到补丁文件：${patchFile}`, 1);
+  const p = parsePatch(patchText);
+  const idx0 = parseIndex(read(path.join(PRD, INDEX)) || '');
+  const known = new Set((idx0.modules || []).map(m => m.code));
+  const touched = [...p.edits, ...p.files].map(x => x.path);
+  const extra = touched.map(f => (f.match(/^prd\/([A-Z][A-Z0-9]{1,5})-/) || [])[1]).filter(c => c && known.has(c));
+  const design = touched.includes('design.md');
+  const common = design ? (idx0.modules || []).filter(m => COMMON_NAMES.has(m.name)).map(m => m.code) : [];
+  const codes = [...new Set([...draftCodes(args), ...extra, ...common])];
+  const blocks = draftBlocks(codes);
+  if (p.edits.some(e => e.path === 'design.md')) {
+    const t = read(path.join(CC, 'design.md'));
+    if (t !== null) blocks.set('design.md', t.trimEnd());
+  }
+  const errors = [...p.errors];
+  for (const e of p.edits) {
+    if (!blocks.has(e.path)) { errors.push(`edit 的 ${e.path} 不是已有文件：只能 edit prd/${INDEX}、已有模块文件与 design.md；新文件用 cc-code:file 整块写`); continue; }
+    let t = blocks.get(e.path);
+    for (const h of e.hunks) {
+      const n = countOf(t, h.old);
+      if (n !== 1) { errors.push(`${e.path}：原文段${n ? `出现了 ${n} 次，要多带一行上下文使它唯一` : '找不到，要从当前全文原样复制（含空格与标点）'}：「${cut1(h.old)}」`); continue; }
+      t = t.replace(h.old, () => h.new);
+    }
+    blocks.set(e.path, t);
+  }
+  for (const f of p.files) blocks.set(f.path, f.content);
+  if (errors.length) {
+    printErrors('ASSEMBLE=fail', errors);
+    console.log('（以上是补丁的全部问题，一次改完再跑；计划文件没有写）');
+    process.exit(1);
+  }
+  writeAtomic(path.resolve(ROOT, out), renderDraft(chain, { ...p, blocks, note: '> 下面是本次改动后的需求文件全文。' }));
+  console.log(`ASSEMBLE=ok ${out}`);
+  const r = selfRun(['summary', out, '--write']);
+  process.stdout.write(r.stdout);
+  process.exit(r.ok ? 0 : 1);
+}
+
+function cut1(s) {
+  const v = String(s).replace(/\s+/g, ' ').trim();
+  return v.length > 60 ? `${v.slice(0, 60)}…` : v;
 }
 
 const ENTRY = { 'agent-mvp': ['executing', 'mvp'], 'agent-feature': ['executing', 'feature'], 'agent-uiux': ['executing', 'uiux'], 'check-fix': ['checking', ''] };
@@ -1408,7 +1658,12 @@ switch (cmd) {
   case 'summary': {
     if (!rest[0]) fail('用法: spec.mjs summary <计划文件> [--write]');
     const r = summarize(rest[0]);
-    if (!r.ok) { printErrors('SUMMARY=fail', r.errors); process.exit(1); }
+    if (!r.ok) {
+      const c = read(rest[0]) === null ? { errors: [] } : checkPlan(rest[0]);
+      printErrors('SUMMARY=fail', [...new Set([...r.errors, ...(c.errors || []).filter(e => !e.includes('修改对比表'))])]);
+      console.log('（以上是这份确认包的全部问题，一次改完再跑）');
+      process.exit(1);
+    }
     process.stdout.write(r.md);
     if (!rest.includes('--write')) process.exit(0);
     if (!writeSummary(rest[0], r.md)) { console.log('\nSUMMARY=fail 计划里找不到脚本生成区，也没有「待确认」一节，写不进去'); process.exit(1); }
@@ -1424,6 +1679,18 @@ switch (cmd) {
   }
   case 'draft': {
     process.stdout.write(draftPlan(rest));
+    process.exit(0);
+  }
+  case 'assemble': {
+    assemblePlan(rest);
+    break;
+  }
+  case 'report-text': {
+    process.stdout.write(reportText());
+    process.exit(0);
+  }
+  case 'gate-start': {
+    process.stdout.write(gateStart(rest));
     process.exit(0);
   }
   case 'exec-entry': {

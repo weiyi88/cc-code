@@ -39,7 +39,8 @@ test('批准后：写入需求、存档、阶段变执行中、注入下一步�
   const d = tempProject();
   node('state.mjs', ['start', 'plan-mvp'], d);
   const out = hook('plan-approved', { cwd: d, tool_response: { plan: goodMvp(), filePath: '/tmp/x.md' } });
-  assert.match(out.hookSpecificOutput.additionalContext, /立即调用 \/cc-code:agent-mvp/);
+  assert.match(out.hookSpecificOutput.additionalContext, /本轮立即调用 Workflow.*chain\.workflow\.js/);
+  assert.match(out.hookSpecificOutput.additionalContext, /^EXEC=ok mode=mvp\nARGS=\{.*"chain":"plan-mvp"/m);
   assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/LG-登录.md')));
   assert.match(node('state.mjs', ['line'], d).out, /阶段：执行中/);
   assert.equal(hook('stop', { cwd: d, background_tasks: [] }).decision, 'block');
@@ -63,7 +64,7 @@ test('plan-debug 批准后注入调用 check-fix；待 pr 阶段停下放行', (
   seedPrd(d);
   node('state.mjs', ['start', 'plan-debug'], d);
   const p = plan({ chain: 'plan-debug', exec: 'check-fix', extra: '## 修复方案\n\n| 项 | 内容 |\n| --- | --- |\n| 问题在哪 | a.ts:1 |\n', blocks: { 'prd/LG-登录.md': MODULE('LG', '登录', [['正常'], ['出错'], ['边界']]) } });
-  assert.match(hook('plan-approved', { cwd: d, tool_response: { plan: p } }).hookSpecificOutput.additionalContext, /立即调用 \/cc-code:check-fix/);
+  assert.match(hook('plan-approved', { cwd: d, tool_response: { plan: p } }).hookSpecificOutput.additionalContext, /本轮立即调用 Workflow[\s\S]*EXEC=ok mode=debug\nARGS=\{/);
   node('state.mjs', ['advance', 'done'], d);
   assert.equal(hook('stop', { cwd: d, background_tasks: [] }), null);
 });

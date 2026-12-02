@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S4",
+    "name": "修 bug（plan-debug）",
+    "run": 2,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S4.json",
+    "limits": {
+      "tokens": 1200000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done",
+      "redgreen": "ok"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 1500,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-02T09:16:13.964Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S4-2",
+  "sessions": [
+    {
+      "id": "8480f89f-08af-48de-a5be-6bf4c6ed9891",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S4-2/8480f89f-08af-48de-a5be-6bf4c6ed9891.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 8,
+    "tokens": 1179341,
+    "firstTurnContext": 127551,
+    "plan": {
+      "turns": 4,
+      "tokens": 570198
+    },
+    "exec": {
+      "turns": 4,
+      "tokens": 609143
+    },
+    "splitAtTurn": 5,
+    "mcp": [
+      "Playwright",
+      "chrome-devtools",
+      "codegraph",
+      "context7",
+      "gemini-notebook-mcp",
+      "new-media-monitoring",
+      "postgres"
+    ],
+    "framework": {
+      "envFirstTurn": 109530,
+      "firstTurn": 18021,
+      "tokens": 303101
+    }
+  },
+  "time": {
+    "totalSeconds": 279,
+    "execSeconds": 171
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 415,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 5,
+    "firstTurn": {
+      "count": 5,
+      "max": 9323,
+      "median": 4033
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 1,
+        "max": 9323,
+        "median": 9323
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 6602,
+        "median": 6602
+      },
+      "cc-code:runner": {
+        "count": 3,
+        "max": 4033,
+        "median": 3907
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": "dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-debug",
+      "plan": ".cc-code/plans/20261202-171319-plan-debug.md",
+      "scope": "修复已完成待办取消勾选后刷新又变回已完成：服务端完成状态改为直接等于新值，补 A-TD-36、A-TD-37 脚本并回归 TD 模块",
+      "note": "检测全部通过",
+      "total": 44,
+      "passed": 44,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "ok",
+        "red": [
+          "A-TD-36",
+          "A-TD-37"
+        ],
+        "green": []
+      },
+      "fixRound": 0,
+      "scriptRound": 0,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261202-171319-plan-debug.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/A-TD-37.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "src/todos/store.js"
+      ],
+      "seconds": 35
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 382,
+    "cjkRatio": 0.673,
+    "lang": "zh",
+    "text": "主人，修好啦，检测全部通过喵 o(*￣︶￣*)o 下面是报告原文：\n\n## 一、结果：通过\n\n修复已完成待办取消勾选后刷新又变回已完成：服务端完成状态改为直接等于新值，补 A-TD-36、A-TD-37 脚本并回归 TD 模块。检测全部通过\n\n| 项 | 内容 |\n| --- | --- |\n| 断言 | 通过 44 / 共 44 |\n| 修复轮数 | 0 |\n| 先红后绿 | RED 2 / GREEN 0 |\n| 改动文件 | `src/todos/store.js`；另有需求与检测脚本 5 个（.cc-code/） |\n\n## 二、没通过或需要你定的\n\n- 无\n\n## 三、怎么看效果\n\n- 启动：`npm start`，打开 http://localhost:3482\n\n## 四、下一步\n\n- 全部通过：由你决定是否运行 `/cc-code:pr`"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      },
+      {
+        "key": "redgreen",
+        "expected": "ok",
+        "actual": "ok",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "f9ff728f1cc508cdabdc8cf4559283c84dd8015e"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 127551,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 9323,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "pass",
+      "actual": 1179341,
+      "limit": 1200000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 415,
+      "limit": 1500
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 382,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 4,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 4,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": [
+    "并发：dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  ]
+}

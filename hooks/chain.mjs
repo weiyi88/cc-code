@@ -98,7 +98,7 @@ try {
         emit(context('PostToolUse', `cc-code：确认包写入失败，阶段仍是「规划中」。原因：\n${r.out}\n请按 Shift+Tab 回到规划模式修正后重新提交。`));
       }
       if (!r.ok) emit(context('PostToolUse', `cc-code：需求已写入，但状态推进失败：${r.out}`));
-      emit(context('PostToolUse', gate.nextText(r.exec, r.archive)));
+      emit(context('PostToolUse', gate.nextText(r.exec, r.archive, r.entry)));
       break;
     }
     case 'stop': {

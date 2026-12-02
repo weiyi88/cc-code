@@ -273,7 +273,7 @@ test('gate：修复轮数按 plan 累计、上限取 profile → fix / diagnose 
   assert.deepEqual(lines.slice(-3), ['NEXT=fix 1/2', `CC_BASE_URL=http://localhost:${port}`, 'GATE=fail 1/2']);
   r = gate(d);
   lines = r.out.trim().split('\n');
-  assert.equal(lines.at(-3), 'NEXT=diagnose 2/2');
+  assert.deepEqual(lines.slice(-4, -2), ['NEXT=diagnose 2/2', 'PREMISE A-LG-2']);
   r = gate(d);
   lines = r.out.trim().split('\n');
   assert.deepEqual(lines.slice(-2), ['NEXT=stop 2/2', 'GATE=fail 1/2']);
@@ -378,7 +378,7 @@ test('gate --stage：两段跑失败 → run 给 NEXT + CC_BASE_URL + GATE=fail�
   assert.deepEqual(j.lastFailed, ['A-LG-2']);
   r = gate(d, ['--stage', 'run']);
   lines = r.out.trim().split('\n');
-  assert.equal(lines.at(-3), 'NEXT=diagnose 2/3');
+  assert.deepEqual(lines.slice(-4, -2), ['NEXT=diagnose 2/3', 'PREMISE A-LG-2']);
   j = json(d, 'gate.json');
   assert.equal(j.fixRound, 2);
   assert.ok(j.seconds >= 0);

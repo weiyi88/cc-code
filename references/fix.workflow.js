@@ -4,7 +4,7 @@ export const meta = {
   phases: [
     { title: '判定', detail: '检测员：代码错 / 脚本错 / 需求矛盾；可带 CC_BASE_URL 与 CC_BROWSER_CHANNEL 单独运行脚本' },
     { title: '修复', detail: 'dev 按判定结果改代码，⛔ 安装、⛔ 启动服务、⛔ 跑检查' },
-    { title: '诊断', detail: '同样的失败连续两轮时，只查原因与方案' },
+    { title: '诊断', detail: '有断言连续两轮失败时先攻前提：写下上一轮修复依据的前提，只读验证，给出成立 / 不成立 / 需求矛盾' },
   ],
 }
 
@@ -12,7 +12,8 @@ export const meta = {
 // args：
 //   mode: 'round' | 'diagnose'
 //   projectRoot, pluginRoot, round（第几轮）
-//   modules: [{ code, file, write, failures: [{ id, output }], plan: [{ id, cause, fix }] }]
+//   modules: [{ code, file, write, failures: [{ id, output }], plan: [{ id, premiseHolds, cause, fix, wrongChanges }], last: [{ id, verdict, expected, actual, evidence, files, note }] }]
+//            last = 上一轮这几条断言的判定与 dev 修复（diagnose 用来写出并验证前提）
 //            failures 也可以来自 check-scope.sh register / spec.mjs lint-scripts：output 为「SYNTAX …」「WEAK … 缺少：…」「MISSING …」，以及 check-scope.sh gate 的「VACUOUS …」，按脚本问题处理；
 //            gate 的「COMMENT <文件>:<行> <原文>」（零注释检查，id = 文件:行）：.cc-code/test/ 下的按脚本问题，其余按代码问题
 //   concurrency, devAgentType, checkerAgentType
@@ -76,8 +77,17 @@ const DIAG_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { id: { type: 'string' }, cause: { type: 'string' }, location: { type: 'string' }, fix: { type: 'string' } },
-        required: ['id', 'cause', 'fix'],
+        properties: {
+          id: { type: 'string' },
+          premise: { type: 'string' },
+          check: { type: 'string' },
+          premiseHolds: { type: 'string', enum: ['yes', 'no', 'spec'] },
+          cause: { type: 'string' },
+          location: { type: 'string' },
+          fix: { type: 'string' },
+          wrongChanges: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['id', 'premiseHolds', 'cause', 'fix'],
       },
     },
   },
@@ -119,7 +129,7 @@ ${lint}${comment}逐条判定，可以单独运行该断言的脚本（在项目
 }
 
 function fixPrompt(m, items) {
-  const plan = (m.plan || []).length ? `\n诊断给出的原因与方案（按此修）：\n${m.plan.map(p => `- ${p.id}：原因 ${p.cause}；方案 ${p.fix}`).join('\n')}` : ''
+  const plan = (m.plan || []).length ? `\n诊断（先攻前提）给出的原因与方案（按此修）：\n${m.plan.map(p => `- ${p.id}：${p.premiseHolds === 'no' ? '上一轮的前提不成立；' : ''}原因 ${p.cause}；方案 ${p.fix}${(p.wrongChanges || []).length ? `；上一轮基于错误前提改过的地方：${p.wrongChanges.join('；')}——逐条判断：只为那个错误前提做的改动改回去，同时服务其它断言的保留` : ''}`).join('\n')}` : ''
   return `模式：检测修复。项目根：${ROOT}。第 ${ROUND} 轮。
 模块：${m.code}。需求文件：${ROOT}/${m.file.replace(/^\.\//, '')}（修复依据是断言原文）。
 只准写：${(m.write || []).join('、') || '（见 _index.md 模块表本模块行）'}；范围外的文件写进 outOfScope，不动。
@@ -130,12 +140,27 @@ ${items.map(i => `- ${i.id}：期望 ${i.expected || '见断言'}；实际 ${i.a
 需要人决定的写进 questions。按结构化格式交回 module、files、fixed、outOfScope、questions、note（中文、120 字以内）。`
 }
 
+function lastText(m) {
+  const l = (m.last || []).filter(Boolean)
+  if (!l.length) return '（没有记录到上一轮的判定与修复）'
+  return l.map(x => `- ${x.id}：上一轮判定 ${x.verdict || '-'}；期望 ${x.expected || '-'}；实际 ${x.actual || '-'}；证据 ${x.evidence || '-'}；dev 改了 ${(x.files || []).join('、') || '-'}${x.note ? `；dev 说明 ${x.note}` : ''}`).join('\n')
+}
+
 function diagPrompt(m) {
-  return `模式：诊断。项目根：${ROOT}。
+  return `模式：诊断（先攻前提）。项目根：${ROOT}。
 模块：${m.code}。需求文件：${ROOT}/${m.file.replace(/^\.\//, '')}。检测脚本目录：${ROOT}/.cc-code/test/check/${m.code}/。
-以下断言已连续两轮修复后仍然失败：
+${BASE ? `应用已由检测阶段启动并保持运行，地址：${BASE}。` : ''}以下断言修了一轮后仍然失败（连续两轮都失败）：
 ${failureText(m)}
-只诊断不修：运行脚本（带上环境变量 CC_BASE_URL 与 CC_BROWSER_CHANNEL，⛔ 运行 playwright install 或任何安装命令）、读代码（有 codegraph 索引就用它查调用关系），定位到「文件:行，期望 X，实际 Y」，给出根本原因与修复方案（业务语言 + 改哪里）。⛔ 改任何文件。按结构化格式交回 module 与 items。`
+上一轮的判定与修复：
+${lastText(m)}
+同一个问题修了还失败，多半是上一轮修复依据的前提错了。逐条按三步做：
+① premise：用一句话写出上一轮修复依据的前提（如「失败是因为接口没按 q 过滤」）。
+② check：只读地实际验证这个前提——带上 CC_BASE_URL 与 CC_BROWSER_CHANNEL 单独运行该脚本、直接请求接口、看页面或数据、读代码（有 codegraph 用它查调用关系）；写清你做了什么、看到了什么。⛔ 改任何文件，⛔ 运行 playwright install 或任何安装命令。
+③ premiseHolds 三选一：
+   yes  = 前提成立，只是修法不对 → cause / location（文件:行，期望 X，实际 Y）/ fix 写一种不同的修法；
+   no   = 前提不成立 → cause 写真正的原因，fix 写新修法，wrongChanges 列出上一轮基于错误前提改过、可能要改回的地方（文件与改动，一条一句）；
+   spec = 断言原文自相矛盾或与其它断言冲突，代码怎么改都满足不了 → cause 写清哪里矛盾（业务语言），fix 写建议怎么改需求。
+按结构化格式交回 module 与 items。`
 }
 
 let running = 0

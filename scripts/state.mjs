@@ -176,7 +176,7 @@ switch (cmd) {
     if (!r.ok && r.step === 'apply') fail(`SUBMIT=fail 确认包写入失败，阶段仍是「规划中」。原因：\n${r.out}`);
     if (!r.ok) fail(`SUBMIT=fail 需求已写入，但状态推进失败：${r.out}`);
     console.log(`SUBMIT=ok EXEC=${r.exec} ARCHIVE=${r.archive}`);
-    console.log(nextText(r.exec, r.archive));
+    console.log(nextText(r.exec, r.archive, r.entry));
     break;
   }
   case 'require': {

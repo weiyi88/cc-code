@@ -3,8 +3,8 @@ export const meta = {
   description: 'cc-code 执行链路：开发与写检测脚本 → gate 检测 → 按 gate 给出的下一步修复、诊断、重写脚本或停止 → 收尾写报告；循环由脚本控制，主会话只调用一次',
   phases: [
     { title: '开发', detail: '调 build 工作流：dev 与检测员共用槽位并发，各自用命令领取任务单' },
-    { title: '检测', detail: 'runner 分两段运行 gate（准备 / 检测），只交回结果行' },
-    { title: '修复', detail: '按 gate 的 NEXT 调 fix 工作流：判定、修代码、改脚本、删注释或先诊断' },
+    { title: '检测', detail: 'runner 一次跑完推进阶段、回归范围、模块表与 gate 准备，再跑 gate 检测，只交回结果行' },
+    { title: '修复', detail: '按 gate 的 NEXT 调 fix 工作流：判定、修代码、改脚本、删注释；有断言连续两轮失败先攻前提，需求矛盾就停下' },
     { title: '收尾', detail: 'runner 运行 finish：改模块状态、记指纹、推进阶段、写 report.json' },
   ],
 }
@@ -18,6 +18,7 @@ export const meta = {
 //   skipBuild: true 时 mvp / feature / uiux 不再开发（疑问处理完、没有要补跑的模块），直接推进阶段进检测
 // 返回（主会话只看这个小对象，明细在 report.json）：
 //   { status: 'pass' | 'fail' | 'questions' | 'error', report, reason, questions, decided, outOfScope, blockedScripts, existed, excluded, suspended }
+//   收尾后 report 是脚本排好的最终报告全文（spec.mjs report-text + 第二段的疑问、越界、挂起），主会话原样转述；排不出时退回 report.json 路径
 //   空的字段不返回；文字截短（questions 的 question 140 字、recommend 90 字；decided / outOfScope 压成一行字符串）
 
 const cfg = args || {}
@@ -37,7 +38,6 @@ const BUILD = `${WF}/build.workflow.js`
 const FIX = `${WF}/fix.workflow.js`
 const CS = `bash "${P}/scripts/check-scope.sh"`
 const SPEC = `node "${P}/scripts/spec.mjs"`
-const STATE = `node "${P}/scripts/state.mjs"`
 
 const OUT_SCHEMA = {
   type: 'object',
@@ -86,6 +86,7 @@ function pack() {
   if (out.report) r.report = out.report
   if (out.reason) r.reason = cut(out.reason, 160)
   if (out.questions.length) r.questions = out.questions.map(q => ({ module: q.module, question: cut(q.question, 140), recommend: cut(q.recommend, 90) }))
+  if (out.report.startsWith('## ')) return r
   if (out.decided.length) r.decided = out.decided.map(q => `${q.module}：${cut(q.question, 50)} → ${cut(q.recommend, 30)}`)
   if (out.outOfScope.length) r.outOfScope = out.outOfScope.map(o => `${o.module}：${cut(o.file, 40)}（${cut(o.reason, 60)}）`)
   for (const k of ['blockedScripts', 'existed', 'excluded', 'suspended']) if (out[k].length) r[k] = out[k].map(x => (typeof x === 'string' ? x : `${x.id || ''} ${cut(x.reason, 40)}`.trim()))
@@ -93,13 +94,16 @@ function pack() {
 }
 
 let calls = 0
-async function sh(cmd, label, ph) {
+async function shRaw(cmd, label, ph) {
   calls++
   const res = await agent(
-    `在项目根 ${ROOT} 运行下面这一条命令（Bash 传 timeout 600000），把它的 stdout 整段原样放进 out 交回（一个字符串，保留换行），⛔ 删减、改写、加解释，⛔ 运行别的命令：\ncd "${ROOT}" && ${cmd} 2>/dev/null; echo "EXIT=$?"`,
+    `在项目根 ${ROOT} 运行下面这一条命令（Bash 传 timeout 600000），把它的 stdout 整段原样放进 out 交回（一个字符串，保留换行与空行），⛔ 删减、改写、加解释，⛔ 运行别的命令：\ncd "${ROOT}" && ${cmd} 2>/dev/null; echo "EXIT=$?"`,
     { agentType: RUN_TYPE, label: `${label}#${calls}`, phase: ph, schema: OUT_SCHEMA, effort: 'low' },
   )
-  const text = res && typeof res.out === 'string' ? res.out : res && Array.isArray(res.lines) ? res.lines.join('\n') : ''
+  return res && typeof res.out === 'string' ? res.out : res && Array.isArray(res.lines) ? res.lines.join('\n') : ''
+}
+async function sh(cmd, label, ph) {
+  const text = await shRaw(cmd, label, ph)
   return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
 }
 
@@ -126,21 +130,20 @@ function parseGate(lines) {
     scripts: [...pick('SYNTAX'), ...pick('WEAK'), ...pick('MISSING'), ...pick('VACUOUS')],
     comments: pick('COMMENT'),
     green: pick('GREEN').map(l => l.split(' ')[1]),
+    premise: (last(lines, /^PREMISE /) || '').split(' ').slice(1).filter(Boolean),
     tail: gi >= 0 ? lines.slice(gi + 1).filter(l => !/^EXIT=/.test(l)) : [],
     bad: lines.filter(l => l.startsWith('BAD ')),
   }
 }
 
-let MODINFO = new Map()
-async function loadModules() {
-  const lines = await sh(`${SPEC} modules`, 'runner:modules', '检测')
-  const text = lines.filter(l => !/^EXIT=/.test(l)).join('\n')
+let MODINFO = new Map(DEV_MODULES.map(m => [m.code, m]))
+function loadModules(lines) {
+  const l = last(lines, /^MODULES_JSON=/)
+  if (!l) return
   try {
-    const list = JSON.parse(text)
+    const list = JSON.parse(l.slice(13))
     MODINFO = new Map((Array.isArray(list) ? list : list.modules || []).map(m => [m.code, m]))
-  } catch {
-    MODINFO = new Map(DEV_MODULES.map(m => [m.code, m]))
-  }
+  } catch {}
 }
 
 function fixModules(entries, plan) {
@@ -178,28 +181,56 @@ async function commentEntries(lines) {
   })
 }
 
+const LAST_FIX = new Map()
 async function fixRound(entries, round, base, plan) {
   const modules = fixModules(entries, plan)
   if (!modules.length) return null
-  return workflow({ scriptPath: FIX }, {
+  const res = await workflow({ scriptPath: FIX }, {
     mode: 'round', round, projectRoot: ROOT, pluginRoot: P, baseUrl: base, modules,
     concurrency: cfg.concurrency, waitMs: cfg.waitMs, devAgentType: DEV_TYPE, checkerAgentType: CHECK_TYPE,
   })
+  for (const r of (res && Array.isArray(res.results) ? res.results : [])) {
+    const fx = r && r.fix ? r.fix : {}
+    for (const t of (r && r.triage) || []) {
+      LAST_FIX.set(t.id, { id: t.id, verdict: t.verdict, expected: cut(t.expected, 120), actual: cut(t.actual, 120), evidence: cut(t.evidence, 120), files: (fx.files || []).slice(0, 8), note: cut(fx.note, 120) })
+    }
+  }
+  return res
+}
+
+function extraLines() {
+  const l = []
+  if (out.suspended.length) l.push(`- 挂起的模块：${out.suspended.join('、')}`)
+  for (const o of out.outOfScope) l.push(`- 越界：${o.module} 要改 ${cut(o.file, 40)}（${cut(o.reason, 60)}）`)
+  for (const q of out.decided) l.push(`- 替你定了：${q.module} ${cut(q.question, 50)} → ${cut(q.recommend, 30)}`)
+  for (const b of out.blockedScripts) l.push(`- 写不成脚本：${typeof b === 'string' ? b : `${b.id || ''} ${cut(b.reason, 50)}`.trim()}`)
+  if (out.excluded.length) l.push(`- 脚本不合格被排除的模块：${out.excluded.join('、')}`)
+  return l
+}
+
+function renderReport(text) {
+  const body = String(text || '').split(/\r?\n/).filter(l => !/^(FINISH=|EXIT=)/.test(l.trim())).join('\n').trim()
+  if (!body.includes('%%EXTRA%%')) return ''
+  const extra = extraLines()
+  const hasFailed = /^- 修不好的断言/m.test(body)
+  return body.replace('%%EXTRA%%', extra.length ? extra.join('\n') : hasFailed ? '' : '- 无').replace(/\n{3,}/g, '\n\n')
 }
 
 async function finish(result, note, extra) {
   phase('收尾')
   const mods = extra && extra.modules && extra.modules.length ? ` --modules "${extra.modules.join(' ')}"` : ''
-  const lines = await sh(`${CS} finish ${result} --scope "${SCOPE}" --note "${safe(note).slice(0, 200)}"${mods}`, 'runner:finish', '收尾')
-  const line = last(lines, /^FINISH=/)
+  const text = await shRaw(`${CS} finish ${result} --scope "${SCOPE}" --note "${safe(note).slice(0, 200)}"${mods} 2>/dev/null; ${SPEC} report-text`, 'runner:finish', '收尾')
+  const line = last(text.split(/\r?\n/).map(l => l.trim()), /^FINISH=/)
   out.status = /^FINISH=(pass|fail)/.test(line) ? line.slice(7).split(' ')[0] : 'error'
-  out.report = '.cc-code/.runtime/report.json'
+  out.report = (out.status !== 'error' && renderReport(text)) || '.cc-code/.runtime/report.json'
   out.reason = out.status === 'error' ? `${note}（收尾失败：${line || '无输出'}）` : note
   return pack()
 }
 
+let ADVANCE = false
+const TO_SUSPEND = []
 if (['mvp', 'feature', 'uiux'].includes(MODE) && cfg.skipBuild) {
-  await sh(`${STATE} advance checking`, 'runner:state', '检测')
+  ADVANCE = true
 } else if (['mvp', 'feature', 'uiux'].includes(MODE)) {
   phase('开发')
   const build = await workflow({ scriptPath: BUILD }, cfg)
@@ -221,9 +252,9 @@ if (['mvp', 'feature', 'uiux'].includes(MODE) && cfg.skipBuild) {
     out.reason = `${[...new Set(out.questions.map(q => q.module))].join('、')} 有疑问待回答`
     return pack()
   }
-  for (const c of out.suspended) await sh(`${SPEC} set-status ${c} 挂起`, 'runner:suspend', '开发')
+  TO_SUSPEND.push(...out.suspended)
   if (out.suspended.length) log(`没做完、也没有疑问的模块已挂起：${out.suspended.join('、')}`)
-  await sh(`${STATE} advance checking`, 'runner:state', '检测')
+  ADVANCE = true
 } else {
   const jobs = []
   if (SCRIPT_WORK.length) jobs.push(() => workflow({ scriptPath: BUILD }, { ...cfg, modules: [] }))
@@ -244,12 +275,13 @@ if (['mvp', 'feature', 'uiux'].includes(MODE) && cfg.skipBuild) {
 }
 
 phase('检测')
-const regress = await sh(`${SPEC} regress`, 'runner:regress', '检测')
-const regLine = last(regress, /^MODULES=/)
+const start = await sh(`${SPEC} gate-start${ADVANCE ? ' --advance' : ''}${TO_SUSPEND.length ? ` --suspend ${TO_SUSPEND.join(',')}` : ''}`, 'runner:gate-start', '检测')
+const regLine = last(start, /^MODULES=/)
 let mods = regLine ? regLine.slice(8).split(',').filter(Boolean) : DEV_MODULES.map(m => m.code)
-const susLine = last(regress, /^SUSPENDED=/)
+const susLine = last(start, /^SUSPENDED=/)
 if (susLine) out.suspended = [...new Set([...out.suspended, ...susLine.slice(10).split(',').filter(Boolean)])]
-await loadModules()
+loadModules(start)
+let firstPrepare = regLine && mods.length && last(start, /^GATE=/) ? parseGate(start) : null
 
 const suspendNote = () => {
   const now = [...NOW_SUSPENDED]
@@ -263,7 +295,8 @@ let round = 0
 for (let guard = 0; guard < GUARD; guard++) {
   if (!mods.length) return finish('fail', suspendNote() || '没有可检测的模块（全部被排除）')
   phase('检测')
-  let g = parseGate(await sh(`${CS} gate --stage prepare ${mods.join(' ')}`, 'runner:gate-prepare', '检测'))
+  let g = firstPrepare || parseGate(await sh(`${CS} gate --stage prepare ${mods.join(' ')}`, 'runner:gate-prepare', '检测'))
+  firstPrepare = null
   if (g.result === 'prepared') g = parseGate(await sh(`${CS} gate --stage run ${mods.join(' ')}`, 'runner:gate-run', '检测'))
   log(`检测：${g.gate || '没有结果行'}${g.nextLine ? `｜${g.nextLine}` : ''}`)
 
@@ -280,11 +313,20 @@ for (let guard = 0; guard < GUARD; guard++) {
     let plan = []
     const entries = fromIdLines(g.fails)
     if (g.next === 'diagnose') {
+      const want = new Set(g.premise.length ? g.premise : entries.map(e => e.id))
+      const target = fixModules(entries.filter(e => want.has(e.id))).map(m => ({ ...m, last: m.failures.map(f => LAST_FIX.get(f.id)).filter(Boolean) }))
       const diag = await workflow({ scriptPath: FIX }, {
-        mode: 'diagnose', projectRoot: ROOT, pluginRoot: P, baseUrl: g.base, modules: fixModules(entries),
+        mode: 'diagnose', projectRoot: ROOT, pluginRoot: P, baseUrl: g.base, modules: target,
         concurrency: cfg.concurrency, waitMs: cfg.waitMs, devAgentType: DEV_TYPE, checkerAgentType: CHECK_TYPE,
       })
       plan = diag && Array.isArray(diag.results) ? diag.results : []
+      const specs = plan.flatMap(r => (r.items || []).filter(i => i.premiseHolds === 'spec'))
+      if (specs.length) {
+        await sh(`${CS} stop`, 'runner:stop', '修复')
+        return finish('fail', `需求矛盾，修代码解决不了，要你改需求：${specs.map(i => `${i.id}（${cut(i.cause, 60)}）`).join('；')}`)
+      }
+      const wrong = plan.flatMap(r => (r.items || []).filter(i => i.premiseHolds === 'no').map(i => i.id))
+      log(`先攻前提：${want.size} 条连续两轮失败${wrong.length ? `，其中 ${wrong.join('、')} 上一轮的前提不成立，换方向修` : '，前提成立，换修法'}`)
     }
     await fixRound(entries, round, g.base, plan)
     continue

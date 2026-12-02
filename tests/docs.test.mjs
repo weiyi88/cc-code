@@ -171,7 +171,8 @@ test('三个 plan-* 用 spec.mjs context 收集资料，并有无规划模式时
   }
   for (const [s, k] of [['plan-mvp', 'mvp'], ['plan-feature', 'feature'], ['plan-debug', 'debug']]) {
     assert.ok(front(s).text.includes(`!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack ${k} 1\`\n\n!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack ${k} 2\``), `${s} 加载时缺两段 plan-pack 注入`);
-    assert.ok(front(s).text.includes('summary <计划文件> --write') || front(s).text.includes('summary --write'), `${s} 缺 summary --write`);
+    assert.ok(s === 'plan-mvp' ? front(s).text.includes('summary <计划文件> --write') : front(s).text.includes('spec.mjs assemble') && front(s).text.includes('--print'), `${s} 缺 summary --write / assemble`);
+    assert.ok(front(s).text.includes('本轮立即调用 Workflow'), `${s} 批准后没写直接调 Workflow`);
   }
 });
 
@@ -196,9 +197,9 @@ test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运�
   assert.deepEqual(asks, [], 'checker 仍有要求 covers-write 或 node --check 的行');
 });
 
-test('插件版本为 2.5.0', () => {
+test('插件版本为 2.6.0', () => {
   const p = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.equal(p.version, '2.5.0');
+  assert.equal(p.version, '2.6.0');
 });
 
 test('profile 管的数值不写死：skill / 参考文档 / 工作流 / 角色卡 / 状态提示里没有固定轮数、次数、等待秒数', () => {

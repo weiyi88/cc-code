@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S2",
+    "name": "加功能（plan-feature）",
+    "run": 2,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S2.json",
+    "limits": {
+      "tokens": 1500000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 600,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-01T06:26:25.475Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S2-2",
+  "sessions": [
+    {
+      "id": "91924bca-2db3-4321-9bdd-8f406803ffbc",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S2-2/91924bca-2db3-4321-9bdd-8f406803ffbc.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 10,
+    "tokens": 1361902,
+    "firstTurnContext": 109783,
+    "plan": {
+      "turns": 5,
+      "tokens": 648542
+    },
+    "exec": {
+      "turns": 5,
+      "tokens": 713360
+    },
+    "splitAtTurn": 6,
+    "framework": {
+      "envFirstTurn": 93464,
+      "firstTurn": 16319,
+      "tokens": 427262
+    }
+  },
+  "time": {
+    "totalSeconds": 600,
+    "execSeconds": 471
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 149,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 13,
+    "firstTurn": {
+      "count": 13,
+      "max": 9372,
+      "median": 4225
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 5,
+        "max": 9372,
+        "median": 8902
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 7056,
+        "median": 7056
+      },
+      "cc-code:runner": {
+        "count": 7,
+        "max": 4225,
+        "median": 4155
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": null
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-feature",
+      "plan": ".cc-code/plans/20261201-141826-plan-feature.md",
+      "scope": "加按标题搜索",
+      "note": "检测全部通过；旧版本已具备：A-TD-37、A-TD-38、A-TD-41",
+      "total": 53,
+      "passed": 53,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "green",
+        "red": [
+          "A-TD-36",
+          "A-TD-39",
+          "A-TD-40",
+          "A-TD-42",
+          "A-TD-43",
+          "A-TD-44",
+          "A-TD-45",
+          "A-TD-46"
+        ],
+        "green": [
+          "A-TD-37",
+          "A-TD-38",
+          "A-TD-41"
+        ]
+      },
+      "fixRound": 0,
+      "scriptRound": 1,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261201-141826-plan-feature.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/prd/_index.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/A-TD-37.mjs",
+        ".cc-code/test/check/TD/A-TD-38.mjs",
+        ".cc-code/test/check/TD/A-TD-39.mjs",
+        ".cc-code/test/check/TD/A-TD-40.mjs",
+        ".cc-code/test/check/TD/A-TD-41.mjs",
+        ".cc-code/test/check/TD/A-TD-42.mjs",
+        ".cc-code/test/check/TD/A-TD-43.mjs",
+        ".cc-code/test/check/TD/A-TD-44.mjs",
+        ".cc-code/test/check/TD/A-TD-45.mjs",
+        ".cc-code/test/check/TD/A-TD-46.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "public/index.html",
+        "public/td.css",
+        "public/td.js",
+        "src/todos/api.js",
+        "src/todos/store.js"
+      ],
+      "seconds": 144
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 2350,
+    "cjkRatio": 0.696,
+    "lang": "zh",
+    "text": "搜索功能做完了，53 条检测全部通过，没有用到修复轮喵～ 流程停在提交前，没有提交、推送或部署任何代码。o(*￣︶￣*)o\n\n## 一、结果\n\n| 项 | 数值 |\n| --- | --- |\n| 做了什么 | 待办列表上方加了搜索框；接口 GET /api/todos 增加参数 q（不区分大小写的包含匹配，和状态筛选同时生效） |\n| 检测通过 | **53 / 53**（新增 11 条，原有待办 35 条，公共 7 条） |\n| 修复轮数 | 0 |\n| 不稳定的检测 | 无 |\n| 零注释检查 | 通过 |\n\n**先红后绿：RED 8 / GREEN 3**\n\n在改动前的旧代码上，有 3 条新断言已经能通过：A-TD-37、A-TD-38、A-TD-41。\n\n浮浮酱之前只预计到 A-TD-38 和 A-TD-41，A-TD-37 是没料到的，具体原因如下：\n\n| 断言 | 测什么 | 为什么旧代码也能通过 | 有没有漏测 |\n| --- | --- | --- | --- |\n| A-TD-38 | 关键字为空时返回全部 | 旧代码本来就不按标题过滤 | 没有，这条本来就该一直成立 |\n| A-TD-41 | 状态参数非法时照旧报 400 | 旧代码本来就会报错 | 没有，这条本来就该一直成立 |\n| A-TD-37 | 接口里关键字和状态同时生效 | 测试数据里两条待办的标题都含关键字，接口不按关键字过滤也能得到同样的结果 | **在接口层面没测出关键字过滤的效果**，见下 |\n\nA-TD-37 的缺口有别的检测补上了，不影响这次结果：\n- 页面上的 A-TD-43 放了一条不含关键字的「J 丙」，验证了关键字和状态同时生效，并且在旧代码上失败了。\n- 接口里关键字的过滤本身，由 A-TD-36、A-TD-39、A-TD-40 验证，这 3 条在旧代码上也都失败了。\n\n**本次改动的文件**\n- 业务代码 5 个：`src/todos/api.js`、`src/todos/store.js`、`public/index.html`、`public/td.js`、`public/td.css`\n- 需求文件 2 个：`.cc-code/prd/_index.md`、`.cc-code/prd/TD-待办.md`\n- 确认包存档 1 个：`.cc-code/plans/20261201-141826-plan-feature.md`\n- 检测脚本：11 个，加上登记文件 `covers.list`，都在 `.cc-code/test/check/TD/`\n\n## 二、没通过或需要主人定的\n\n没有失败、挂起或越界的文件。\n\n只有一件可选的小事：如果主人想让 A-TD-37 单独在接口层面也测出「关键字和状态同时生效」，可以在它的测试数据里加一条不含关键字的未完成待办。不加也行，A-TD-43 已经在页面层面测出了这一点。确认包里浮浮酱替主人定的 7 项照原样实现，想改哪项随时说。\n\n## 三、怎么看效果\n\n启动：`npm start`，然后打开 http://localhost:3442 （不需要账号）\n\n```\n┌──────────────────────────────────────────────┐\n│  待办                                         │\n│  ┌──────────────────────────────┐ ┌──────┐   │\n│  │ 输入待办标题                  │ │ 添加 │   │\n│  └──────────────────────────────┘ └──────┘   │\n│  ┌──────────────────────────────────────┐    │\n│  │ 搜索待办                    【新增】  │    │\n│  └──────────────────────────────────────┘    │\n│  [全部] [未完成] [已完成]                     │\n│  ☐  Buy Apple                       删除      │\n│                                              │\n│  （有关键字但没搜到时）没有匹配的待办 【新增】 │\n└──────────────────────────────────────────────┘\n```\n\n可以这样试一遍：\n1. 新增「Buy Apple」和「Read Book」。\n2. 在搜索框输入「apple」，列表只剩「Buy Apple」。\n3. 点「已完成」，列表变空，显示「没有匹配的待办」。\n4. 清空搜索框，列表显示当前「已完成」筛选下的全部条目（筛选不会被重置）。\n5. 接口也可以直接试：`curl \"http://localhost:3442/api/todos?q=APPLE\"`\n\n## 四、下一步\n\n是否运行 `/cc-code:pr` 由主人决定，浮浮酱不会自己提交或推送。\n\n如果想调整：\n- 改搜索的行为，比如无结果时的提示文字、改成按回车才搜：用 `/cc-code:plan-feature`，例如「搜索无结果时也显示还没有待办」。\n- 补强 A-TD-37：用 `/cc-code:plan-feature`，例如「A-TD-37 的测试数据加一条不含关键字的未完成待办，确保接口层能测出关键字过滤」。"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "bd71e0470a25cfd600d96f39fa1b72730a3a020e"
+  },
+  "hidden": {
+    "total": 9,
+    "passed": 9,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 109783,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 9372,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "pass",
+      "actual": 1361902,
+      "limit": 1500000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 149,
+      "limit": 600
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 2350,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": []
+}

@@ -1,7 +1,7 @@
 ---
 name: plan-debug
 description: 修错误入口：在规划模式里定位问题、算影响范围、写回归断言与修复方案，交给开发者确认；批准后自动修复、回归，并在旧版本上用先红后绿证明复现与修好，在 pr 前停下交报告
-allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, ExitPlanMode, Skill, Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/check-scope.sh *), mcp__codegraph__codegraph_explore
+allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, ExitPlanMode, Skill, Workflow, Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/check-scope.sh *), mcp__codegraph__codegraph_explore
 disable-model-invocation: true
 ---
 
@@ -24,7 +24,7 @@ disable-model-invocation: true
         还要展开模块时一次跑：node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs context <相关模块码...>
        → 模块表、项目命令、所列模块的断言原文 / 页面元素 / 接口 / 规则、脚本覆盖情况、
          最近一次提交的改动文件与归属模块（常常就是出错的地方）；末尾一行是确认包模板路径，以它为准
-       ⛔ 逐个读需求文件、⛔ 为写确认包去拿 --full 原文（草稿命令会带上）；⛔ 读插件源码（hooks/、scripts/）
+       ⛔ 逐个读需求文件、⛔ 为写确认包去拿 --full 原文（draft --print 会带上）；⛔ 读插件源码（hooks/、scripts/）
  ⑥ 定位（只读）：codegraph / 搜索找候选代码 → 并发读候选与直接调用方
        → 定案「文件:行，期望 X，实际 Y」
        锁不定 → 写「未锁定」+ 最可能的方向，照样往下
@@ -35,13 +35,16 @@ disable-model-invocation: true
         只有新增 / 改写的断言进先红后绿；沿用已有断言就没有复现证明，所以默认新增，
         确需沿用时在修复方案里写明「沿用，复现未验证」
         修复改动了模块间约定（共享函数、路由、数据格式）→ 同步写进被依赖模块的需求
- ⑨ 写确认包：先 node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs draft plan-debug <受影响模块码...> --out <计划文件>
-        生成草稿（需求明细已带这些模块需求的当前全文、状态已改待开发；可与定位同一轮并发跑）
-        → Read 一次草稿 → 只用 Edit 改：标题、逻辑图、修复方案、修复断言行（⛔ 整份重写需求文件）
-        → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件> --write（写入修改对比表与执行预估并自查，PLAN=ok 才往下）
+ ⑨ 写确认包（补丁写法，见「规划资料」plan-rules.md 第二节；动笔前先对照第一节的自查规则）：
+        先 node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs draft plan-debug <受影响模块码...> --out <计划文件> --print
+        （打出这些需求文件的当前全文，状态已改待开发；可与定位同一轮并发跑）
+        → 同一条回复里：Write 补丁文件 .cc-code/.runtime/patch-debug.md（只写标题、逻辑图、待确认、修复方案、修复断言段）
+          → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs assemble plan-debug <同样的模块码...> --patch .cc-code/.runtime/patch-debug.md --out <计划文件>
+          （拼装 + 写修改对比表与执行预估 + 自查；PLAN=ok 才往下；不通过一次列全，一次改完补丁再跑）
+        ⛔ Read 草稿、⛔ 逐处 Edit、⛔ 整份重写需求文件
         → 提交（ExitPlanMode；没有规划模式时改用 state.mjs submit，见下文）
  ⑩ 批准后钩子写入需求、阶段变为检测中
-       → 立即调用 Skill：cc-code:check-fix（它调一次执行工作流：补脚本、按修复方案修，再用 gate 完成回归与先红后绿，收尾交报告）
+       → 按输出的下一步：本轮立即调用 Workflow（参数已在输出的 ARGS 里，⛔ 再调用 Skill：cc-code:check-fix；输出没有 ARGS 时才调用该 Skill）（工作流会补脚本、按修复方案修，再用 gate 完成回归与先红后绿，收尾交报告）
 ```
 
 ## 先红后绿
@@ -72,7 +75,7 @@ disable-model-invocation: true
 
 ```
  确认包写进项目内的 .cc-code/.runtime/plan-debug.md（被 git 忽略、每个项目各一份，⛔ 用 /tmp 等共用路径——多个项目同时规划会互相覆盖；⛔ 写进 .cc-code/ 的其它位置）
-   │  同样先跑 spec.mjs summary <文件> --write（写入并自查）
+   │  同样用 draft --print + assemble 生成（--out 就是这个文件）
    ▼
  在对话里把要点交给开发者：修前 / 修后逻辑图、修复方案、修改对比表与执行预估、待确认
    │  提问工具不可用时，访谈也在对话里一次问全
@@ -83,7 +86,7 @@ disable-model-invocation: true
  node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs submit <文件>
    │  与批准钩子做的事完全相同：检查 → 写入需求与存档 → 记下批准前版本 → 推进阶段 → 输出下一步
    ├─ 退出 1：输出不通过的原因，什么都没改 → 按原因改确认包，再 submit
-   └─ 通过：按输出的下一步，立即调用 Skill：cc-code:check-fix
+   └─ 通过：按输出的下一步：本轮立即调用 Workflow（参数已在输出的 ARGS 里，⛔ 再调用 Skill：cc-code:check-fix；输出没有 ARGS 时才调用该 Skill）
 ```
 
 ## ⛔

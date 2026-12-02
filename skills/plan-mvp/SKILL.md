@@ -1,7 +1,7 @@
 ---
 name: plan-mvp
 description: 新项目入口：在规划模式里把想法切成模块、功能点、断言与页面原型，交给开发者确认；批准后自动开发、检测、修复，在 pr 前停下交报告
-allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, ExitPlanMode, Skill, Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*), mcp__codegraph__codegraph_explore
+allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, ExitPlanMode, Skill, Workflow, Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*), mcp__codegraph__codegraph_explore
 disable-model-invocation: true
 ---
 
@@ -29,14 +29,15 @@ disable-model-invocation: true
  ⑤ 推断：端与形态、技术栈、组件库、三旋钮（frontend.md），写进「待确认」
  ⑥ 访谈：只问推断不了、只有开发者知道的；一次问全（最多 4 题，附推荐答案）
  ⑦ 切分（见下表）
- ⑧ 写确认包到规划模式指定的计划文件：一次写完整份（脚本生成区那行原样保留）
-        → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件> --write
-          脚本把修改对比表 + 执行预估写进计划并自查：PLAN=ok 即可提交；SUMMARY=fail / PLAN=fail 按原因改后再跑
+ ⑧ 写确认包到规划模式指定的计划文件：动笔前先对照「规划资料」plan-rules.md 第一节的自查规则，一次写完整份（脚本生成区那行原样保留）
+        → 同一条回复里先 Write，紧接着跑 node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件> --write
+          脚本把修改对比表 + 执行预估写进计划并自查：PLAN=ok 即可提交；SUMMARY=fail / PLAN=fail 会一次列全，一次改完再跑
+          design.md 的对比度在写的时候就选达标的颜色（≥4.5:1），⛔ 写完再调色多跑一轮
  ⑨ 提交（ExitPlanMode；没有规划模式时改用 state.mjs submit，见下文）
        钩子打回 → 按原因补齐再提交
        开发者要修改 → 改完只说明改了哪里，再提交
  ⑩ 批准后钩子写入需求、阶段变为执行中，并提示下一步
-       → 立即调用 Skill：cc-code:agent-mvp（不等开发者再输入）
+       → 按输出的下一步：本轮立即调用 Workflow（参数已在输出的 ARGS 里，⛔ 再调用 Skill：cc-code:agent-mvp；输出没有 ARGS 时才调用该 Skill）（不等开发者再输入）
 ```
 
 ## 切分
@@ -64,7 +65,7 @@ disable-model-invocation: true
 
 ```
  确认包写进项目内的 .cc-code/.runtime/plan-mvp.md（被 git 忽略、每个项目各一份，⛔ 用 /tmp 等共用路径——多个项目同时规划会互相覆盖；⛔ 写进 .cc-code/ 的其它位置）
-   │  同样先跑 spec.mjs summary <文件> --write（写入并自查）
+   │  同一条回复里 Write 后紧接着跑 spec.mjs summary <文件> --write（写入并自查）
    ▼
  在对话里把要点交给开发者：逻辑图、修改对比表与执行预估、待确认
    │  提问工具不可用时，访谈也在对话里一次问全
@@ -75,7 +76,7 @@ disable-model-invocation: true
  node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs submit <文件>
    │  与批准钩子做的事完全相同：检查 → 写入需求与存档 → 记下批准前版本 → 推进阶段 → 输出下一步
    ├─ 退出 1：输出不通过的原因，什么都没改 → 按原因改确认包，再 submit
-   └─ 通过：按输出的下一步，立即调用 Skill：cc-code:agent-mvp
+   └─ 通过：按输出的下一步：本轮立即调用 Workflow（参数已在输出的 ARGS 里，⛔ 再调用 Skill：cc-code:agent-mvp；输出没有 ARGS 时才调用该 Skill）
 ```
 
 ## ⛔

@@ -123,8 +123,17 @@ export function isExecSkillCall(block) {
   return EXEC_SKILLS.some(k => s === `cc-code:${k}` || s === k);
 }
 
+export function isExecStart(block) {
+  if (isExecSkillCall(block)) return true;
+  if (!block || block.type !== 'tool_use') return false;
+  const input = block.input || {};
+  if (block.name === 'Workflow') return /chain\.workflow\.js/.test(String(input.scriptPath || ''));
+  if (block.name === 'Bash') return /state\.mjs["']?\s+submit\b/.test(String(input.command || ''));
+  return false;
+}
+
 export function splitTurns(turns) {
-  const idx = turns.findIndex(t => t.blocks.some(isExecSkillCall));
+  const idx = turns.findIndex(t => t.blocks.some(isExecStart));
   const at = idx < 0 ? 0 : idx;
   const plan = turns.slice(0, at);
   const exec = turns.slice(at);
@@ -440,6 +449,15 @@ function runHidden(benchDir, workDir, hidden) {
 const pad = n => String(n).padStart(2, '0');
 export const stamp = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 
+export function mcpOfStreams(streams) {
+  for (const s of streams) for (const r of s.records) {
+    if (r && r.type === 'system' && r.subtype === 'init' && Array.isArray(r.mcp_servers)) {
+      return r.mcp_servers.filter(m => m && m.status === 'connected').map(m => m.name).sort();
+    }
+  }
+  return null;
+}
+
 export function collect(workDir, scenarioPath, opts = {}) {
   const W = path.resolve(workDir);
   const benchDir = opts.benchDir || BENCH_DIR;
@@ -483,6 +501,7 @@ export function collect(workDir, scenarioPath, opts = {}) {
   if (sessions.some(s => s.source !== 'claude')) notes.push('部分会话没有找到 ~/.claude 记录，用 stream-json 统计，执行阶段秒数与子 agent 数据可能缺失');
 
   const main = mainStats(events);
+  main.mcp = mcpOfStreams(streams);
   const secondsTxt = readText(path.join(META, 'seconds.txt'));
   const total = secondsTxt != null && /\d/.test(secondsTxt) ? parseInt(secondsTxt, 10) : null;
   const time = { totalSeconds: Number.isFinite(total) ? total : null, execSeconds: execSeconds(events, main._turns, main._split) };

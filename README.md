@@ -115,7 +115,7 @@
 
 唯一源在仓库根 `CLAUDE.md`，init 时注入生成项目：① 能用脚本就不用 LLM ② 只看结果是否符合需求 ③ 开发者只操心业务逻辑与前端原型 ④ 生成项目零注释。
 
-当前版本 2.5.0。设计说明见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。旧版（多角色架构）保留在标签 `v1.27.8-final`。
+当前版本 2.6.0。设计说明见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。旧版（多角色架构）保留在标签 `v1.27.8-final`。
 
 ## License
 

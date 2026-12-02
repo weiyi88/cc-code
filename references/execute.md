@@ -14,7 +14,8 @@
       args: ARGS 的 JSON 原样，再加 mode（取 EXEC 行）与 scope（一句本次范围，如「加按标题搜索」）
       调用后直接结束本轮回复；完成通知会自动到来，⛔ 用 Bash / Monitor 轮询进度
  ③ 按返回的 status 处理（见下表）
- ④ 最终报告：Read 一次 .cc-code/.runtime/report.json，按下文四段写
+ ④ 最终报告：返回的 report 以「## 」开头 = 脚本已排好的四段报告，原样转述（只补下文「④」表里允许补的两处），⛔ 再读 report.json；
+      report 只是路径（收尾异常时）才 Read 一次 .cc-code/.runtime/report.json，按下文四段写
 ```
 
 ## ③ 按 status 处理
@@ -32,6 +33,9 @@
 - 工作流内部怎么处理每种 gate 结果，见 `docs/ARCHITECTURE.md`「执行工作流」；主会话不需要知道细节。
 
 ## ④ 最终报告（四段，说人话，全文 1800 字以内）
+
+常规情况 report 已由脚本排好（spec.mjs report-text + 工作流补的疑问、越界、挂起），原样转述，只可补两处：
+有页面改动时在「三、怎么看效果」补改动后的 ASCII 示意；「二」里每条补一句业务语言的推荐做法。下表是 report 只是路径时的写法。
 
 数字与改动文件一律取 report.json，启动命令与地址取 `.cc-code/prd/_index.md`「项目命令」；⛔ 自己数，⛔ 为写报告再去读工作流日志、检测脚本、业务代码或 git diff。
 

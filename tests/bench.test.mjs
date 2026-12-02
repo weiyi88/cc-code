@@ -158,7 +158,7 @@ test('判定：超限为 fail，不适用为 null', () => {
   const v = judge(METRICS({
     main: { turns: 20, tokens: 2000000, firstTurnContext: 70000, plan: { turns: 9, tokens: 1 }, exec: { turns: 11, tokens: 1 } },
     subagents: { firstTurn: { max: null } },
-    workflow: { returnMaxChars: 900 },
+    workflow: { returnMaxChars: 1600 },
     finalReport: { chars: 3000, lang: 'zh' },
     outcome: { report: { result: 'fail' }, stage: 'blocked' },
     hidden: { total: 20, passed: 18, failed: ['x', 'y'] },
@@ -321,4 +321,13 @@ test('report CLI：读结果目录输出 Markdown', () => {
   assert.equal(r.stdout.trim().split('\n').pop(), `不达标：${STANDARD.repeat > 2 ? `S3 次数不够 2/${STANDARD.repeat}` : '无'}`);
   const empty = spawnSync('node', [REPORT, path.join(d, 'nope')], { encoding: 'utf8' });
   assert.match(empty.stdout, /不达标：无结果/);
+});
+
+test('执行阶段从提交确认包或调用执行 skill / 工作流算起，取最早的一轮', async () => {
+  const { isExecStart } = await import('../bench/collect.mjs');
+  assert.equal(isExecStart({ type: 'tool_use', name: 'Bash', input: { command: 'cd x && node /p/scripts/state.mjs submit .cc-code/.runtime/plan-feature.md' } }), true);
+  assert.equal(isExecStart({ type: 'tool_use', name: 'Workflow', input: { scriptPath: '.cc-code/.runtime/workflows/chain.workflow.js' } }), true);
+  assert.equal(isExecStart({ type: 'tool_use', name: 'Skill', input: { skill: 'cc-code:agent-feature' } }), true);
+  assert.equal(isExecStart({ type: 'tool_use', name: 'Bash', input: { command: 'node /p/scripts/spec.mjs assemble plan-feature TD' } }), false);
+  assert.equal(isExecStart({ type: 'tool_use', name: 'Skill', input: { skill: 'cc-code:plan-feature' } }), false);
 });

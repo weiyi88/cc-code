@@ -26,7 +26,9 @@
 #                      配置取 profile.mjs env（环境变量 > .cc-code/profile.json > 默认值），每次现读；配置有误 → BAD 行 + GATE=profile-bad。
 #                      链路缺省取 .runtime/state.json，模块缺省取 spec.mjs regress。stderr 是进度，stdout 只有结果行：
 #                      SYNTAX / WEAK / MISSING / VACUOUS（应用不在时也通过的脚本）/ COMMENT / FAIL / FLAKY / RED / GREEN，
-#                      fail / scripts / comments 时在结果行之前给 NEXT=fix k/n | diagnose k/n | stop n/n | rewrite k/n | exclude
+#                      fail / scripts / comments 时在结果行之前给 NEXT=fix k/n | diagnose k/n | stop n/n | rewrite k/n | exclude；
+#                      diagnose = 第 2 轮起有断言连续两轮都失败（逐条看，不要求整体相同），并跟一行 PREMISE <这些断言号>，
+#                      工作流对它们先攻前提（写下上一轮修复依据的前提并只读验证）再修
 #                      install-failed / build-failed / app-down 也给 NEXT 并与 fail 共用修复轮数（轮数按 state.json 的 plan 累计，上限取 profile；stop 时应用已停、不再输出 CC_BASE_URL）；
 #                      零注释：feature / debug 只查 base.json 之后的新增行，修复机会 1 次，用完后记为 WARN COMMENT 继续。
 #                      最后一行 GATE=pass n/n | fail 失败数/总数（前一行 CC_BASE_URL=，应用保持运行）| scripts | comments n | green n |
@@ -541,7 +543,7 @@ gate_next() {
       if [ "$G_FIX" -gt "$max" ]; then
         G_FIX="$max"
         G_NEXT="stop $max/$max"
-      elif [ "$G_FIX" -gt 1 ] && [ -s "$G_W/lastfailed" ] && [ "$(LC_ALL=C sort -u "$G_W/failed" 2>/dev/null)" = "$(LC_ALL=C sort -u "$G_W/lastfailed")" ]; then
+      elif [ "$G_FIX" -gt 1 ] && [ -s "$G_W/lastfailed" ] && G_PREMISE="$(LC_ALL=C comm -12 <(LC_ALL=C sort -u "$G_W/failed" 2>/dev/null) <(LC_ALL=C sort -u "$G_W/lastfailed") | tr '\n' ' ' | sed 's/ *$//')" && [ -n "$G_PREMISE" ]; then
         G_NEXT="diagnose $G_FIX/$max"
       else
         G_NEXT="fix $G_FIX/$max"
@@ -861,8 +863,10 @@ EOF2
   gate_ids "$out" FLAKY flaky
   G_PASSED=$(( G_TOTAL - $(gate_count failed) ))
   if [ "$rc" -ne 0 ]; then
+    G_PREMISE=""
     gate_next fail
     printf 'NEXT=%s\n' "$G_NEXT"
+    if [ "${G_NEXT%% *}" = diagnose ] && [ -n "$G_PREMISE" ]; then printf 'PREMISE %s\n' "$G_PREMISE"; fi
     if [ "${G_NEXT%% *}" != stop ]; then
       if [ -n "$G_APP" ]; then G_KEEP=1; fi
       printf 'CC_BASE_URL=%s\n' "$addr"

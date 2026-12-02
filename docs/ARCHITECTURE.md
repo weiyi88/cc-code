@@ -84,7 +84,7 @@
 | dev 优先槽位池 | dev 与检测员共用一个池，空槽先给 dev | dev 是关键路径（检测要等代码）；检测脚本写得再快也要等应用 |
 | 检测脚本 4 条一份 | 检测员每份任务 ≤4 条断言，写脚本用低思考强度 | 一份太大会成为长尾；脚本写法固定，不需要深度推理 |
 | dev 不装不跑 | dev ⛔ 安装、启动、跑检测，依赖只写进依赖声明；主会话在调工作流时后台预装，check-fix 统一安装与构建 | 多个 dev 同时安装会争抢锁文件与 node_modules；各自启动服务会抢端口 |
-| 检测员只写不跑 | 检测员只写脚本：⛔ 查语法、登记、运行脚本、安装；check-fix 的 gate（内部 `register`）一次完成复制共用库、语法检查、登记 | 多个检测员各自登记会抢同一份登记文件；应用没写完时跑脚本只会打空服务 |
+| 检测员只写不跑 | 检测员只写脚本：⛔ 查语法、登记、运行脚本、安装；check-fix 的 gate（内部 `register`）一次完成复制共用库、语法检查、登记。唯一例外：写完跑一次 `spec.mjs lint-scripts <本份断言号>`（静态核对记号，不启动应用），任务单里也列了每条断言「必须原样出现的记号」 | 多个检测员各自登记会抢同一份登记文件；应用没写完时跑脚本只会打空服务。实测检测员用变量拼出文案（`${U}-Milk`），gate 判 WEAK 后要再派一个 agent 返工，多花 94–238 秒；当场自查就没有这一轮 |
 | check-lib 共用库 | 所有脚本从 `check-lib.mjs` 取 `api` / `page` / `freshApp` / `expect` / `run`；地址、浏览器通道、等待上限（CC_WAIT_MS，来自 profile）、输出格式、退出码、关浏览器与清理实例都在库里 | 每个脚本少写几十行样板；超时与清理不会漏；需要空数据时用 `freshApp` 另起实例，不再各自起服务抢端口 |
 | lint-scripts 核对 | 脚本对照断言期望核对 testid、「」文案、错误码、状态码，缺了标 WEAK / MISSING，交检测员重写（⛔ 塞无效字符串过关） | 防止脚本只测状态码、漏掉文案，结果「通过」却没守住需求；用脚本核对代替模型复查（宪法第一条） |
 | 先红后绿 | 仅 plan-feature / plan-debug：检测全过后，在批准前的旧提交上（独立工作树、另一端口）起旧版本，串行跑新增 / 改动断言的当前脚本，应当失败；GREEN 交检测员判断「脚本太松」还是「旧版本已具备」 | 新脚本在旧版本上也通过，说明它校验不住本次改动；plan-debug 的修复断言 GREEN 等于没复现问题，直接挂起交开发者 |
@@ -95,12 +95,17 @@
 | plan-debug 不做修前复现 | 修复前不再整模块跑一遍；gate 的先红后绿（旧版 RED + 新版通过）同时证明复现与修好 | 实测修前复现与修后先红后绿重复跑同一批脚本 |
 | context 一次拿全 | 规划时一条 `spec.mjs context [模块码...] [--diff]` 给全资料与模板路径；⛔ 逐个读需求文件、⛔ 读插件源码 | 实测规划 10 轮，其中多轮在逐个读需求文件与钩子源码 |
 | 合并命令 | skill 写明每一步尽量合并成一次 Bash（`&&` 串起来） | 主会话轮数是 token 的主要来源 |
+| 确认包补丁拼装 | plan-feature / plan-debug：`draft --print` 打出受影响文件全文，模型只写补丁（标题、逻辑图、待确认、修复方案、改动的需求段），`assemble` 拼装 + 写对比表 + 自查一次完成；⛔ Read 草稿、逐处 Edit | 实测规划 5–7 轮里有 3–4 轮在读草稿、逐处 Edit、单独跑 summary；主会话每轮都带约 9 万环境底座 |
+| 自查一次列全 | summary 不通过时连同 check-plan 的问题一起列出；check-plan 结构问题不再挡住需求体检；规划资料带 `references/plan-rules.md` 的自查规则 | 实测 S1 改完一处才发现下一处，规划轮数在 4 和 7 之间波动 |
+| 批准直达工作流 | 批准钩子与 `state.mjs submit` 批准后顺带跑 `spec.mjs exec-entry`，把 ARGS 交给主会话，主会话直接调 Workflow；agent-* / check-fix 留给手动续跑与回答疑问 | 少一轮「调用执行命令」，执行命令正文也不用进上下文 |
+| gate-start 一次派发 | 进检测时一个执行员跑完挂起、推进阶段、回归范围、模块表与 gate 准备段（`spec.mjs gate-start`） | 每派一次执行员约 7–16 秒，脚本本身 1 秒 |
+| 脚本排报告 | 收尾时执行员接着跑 `spec.mjs report-text`，工作流把疑问、越界、挂起填进第二段，返回排好的四段报告；主会话原样转述，⛔ 再读 report.json | 宪法第一条：数字与文件列表由脚本生成；少一轮读文件 |
 | 脚本取证代替模型 | 工作流参数、回归范围、确认包对比表与预估全由 `spec.mjs` 输出，主会话原样使用 | 宪法第一条；省模型轮次，数字不会写错 |
 
 ### 执行工作流（chain.workflow.js）
 
 ```
- 主会话：exec-args（一次 Bash）→ 调一次 Workflow → 等完成 → 读 report.json 写报告
+ 主会话：批准时拿到 ARGS → 调一次 Workflow → 等完成 → 原样转述脚本排好的报告
                 │
  工作流 ─ 开发：dev 写代码 ║ 检测员只写脚本（各自领任务单；plan-debug 为补脚本 ║ 按修复方案修）
                 │  dev 有没实现的疑问 → 提前返回主会话（questions）
@@ -122,7 +127,7 @@
 | pass | finish pass（有被排除的模块则 finish fail） |
 | scripts | NEXT=rewrite → 检测员重写；NEXT=exclude → 排除模块继续 |
 | comments | 按 gate.json 的 commentModules 交 dev / 检测员删注释（1 次机会） |
-| fail | NEXT=fix → 判定 + 修；NEXT=diagnose → 先诊断再修；NEXT=stop → finish fail |
+| fail | NEXT=fix → 判定 + 修；NEXT=diagnose（有断言连续两轮失败，PREMISE 列出这几条）→ 先攻前提：检测员写下上一轮修复依据的前提并只读验证，成立 → 换修法，不成立 → 列出改错的地方交 dev 判断要不要改回，需求矛盾 → 停应用、finish fail 请开发者改需求；NEXT=stop → finish fail |
 | green | plan-debug → 模块挂起 + finish fail；否则检测员诊断：太松 → 收紧重写 1 次，旧版本已具备 → 报告列出 |
 | install-failed / build-failed / app-down | dev 按日志修（计入修复轮数）；NEXT=stop → finish fail |
 | port-busy / profile-bad / lint-failed / not-prepared | finish fail，原因进报告 |
@@ -168,4 +173,6 @@
 2.2.0：主会话轮数减半——`check-scope.sh gate` 一条命令完成检测阶段、空环境反证（VACUOUS）、`spec.mjs context` 规划一次拿全资料、`state.mjs submit` 无规划模式时提交确认包、plan-debug 去掉修前复现。
 2.3.0：profile.json 动态配置（环境变量 > 项目 profile > 默认值，脚本 / 工作流 / skill / 钩子用到时现读）、gate 零注释检查、gate 累计修复轮数并给出 NEXT、`context --full`。
 2.4.0：执行阶段整体交给 `chain.workflow.js`（主会话只调一次工作流，循环由脚本控制）、`cc-code:runner`、`spec.mjs exec-args / task / contrast`、`gate --stage prepare|run`、`check-scope.sh finish` 与 report.json、工作流脚本复制进项目（普通权限可用）、skill 加载时注入共用步骤、关掉子 agent 项目级记忆、init 参数校验、设计模板颜色达标。
+2.6.0：确认包补丁拼装（`draft --print` + `assemble`）与自查一次列全；批准后直接调工作流；检测员写完自查记号；gate-start 合并派发；脚本排最终报告；先攻前提（逐条看连续两轮失败，验证前提，需求矛盾提前停下）；bench 增加 compare.mjs 与 targets.json（优化前后对比，token 按 MCP 归一）。
+
 2.5.0：基准测试 bench/（7 个场景、隐藏验收、环境基线、并发运行）；plan-* 加载时分两段注入规划资料（`spec.mjs plan-pack`）、`spec.mjs draft` 生成确认包草稿、`summary --write` 一条命令写入并自查；agent-* / check-fix 加载时完成入口（`spec.mjs exec-entry`）；工作流返回只带非空字段；模块没做完或被主会话挂起时收尾一律 fail；无规划模式的确认包写在项目 .runtime；freshApp 可指定端口与环境变量；lint-scripts 只核对期望里的文案；构建一栏「无（…）」视为没有构建。

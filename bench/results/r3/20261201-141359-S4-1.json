@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S4",
+    "name": "修 bug（plan-debug）",
+    "run": 1,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S4.json",
+    "limits": {
+      "tokens": 1200000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done",
+      "redgreen": "ok"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 600,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-01T06:13:59.578Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S4-1",
+  "sessions": [
+    {
+      "id": "fbfbab8e-cdf0-4aca-bfb9-33f72b1e1af6",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S4-1/fbfbab8e-cdf0-4aca-bfb9-33f72b1e1af6.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 11,
+    "tokens": 1361273,
+    "firstTurnContext": 87070,
+    "plan": {
+      "turns": 6,
+      "tokens": 701276
+    },
+    "exec": {
+      "turns": 5,
+      "tokens": 659997
+    },
+    "splitAtTurn": 7,
+    "framework": {
+      "envFirstTurn": 93464,
+      "firstTurn": -6394,
+      "tokens": 333169
+    }
+  },
+  "time": {
+    "totalSeconds": 349,
+    "execSeconds": 152
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 76,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 7,
+    "firstTurn": {
+      "count": 7,
+      "max": 8877,
+      "median": 3874
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 1,
+        "max": 8877,
+        "median": 8877
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 6598,
+        "median": 6598
+      },
+      "cc-code:runner": {
+        "count": 5,
+        "max": 3916,
+        "median": 3856
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": "dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-debug",
+      "plan": ".cc-code/plans/20261201-141117-plan-debug.md",
+      "scope": "修复已完成待办取消勾选不生效（store.js 完成状态被旧值覆盖）",
+      "note": "检测全部通过",
+      "total": 43,
+      "passed": 43,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "ok",
+        "red": [
+          "A-TD-36"
+        ],
+        "green": []
+      },
+      "fixRound": 0,
+      "scriptRound": 0,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261201-141117-plan-debug.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "src/todos/store.js"
+      ],
+      "seconds": 62
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 1140,
+    "cjkRatio": 0.686,
+    "lang": "zh",
+    "text": "主人，取消完成不生效的问题修好了，43 条检测全部通过喵 o(*￣︶￣*)o\n\n## 一、结果\n\n只改了 `src/todos/store.js` 一行：保存完成状态时改回直接用请求给的值，不再「新值 或 旧值」。现在已完成的待办可以取消，刷新后也保持未完成。\n\n| 项 | 结果 |\n| --- | --- |\n| 检测 | **43 / 43 全部通过**（TD 待办 36 条，COM 公共 7 条） |\n| 修复轮数 | 0 轮，第一次就全部通过，没有出现过失败 |\n| 不稳定检测 | 无 |\n| 零注释检查 | 通过 |\n| 耗时 | 62 秒 |\n\n**先红后绿：RED 1 / GREEN 0。** 新增的 A-TD-36 在修复前的版本上失败，修复后通过。这说明它确实复现了你报的问题，也证明这次确实修好了。\n\n本次改动的文件：\n\n| 文件 | 说明 |\n| --- | --- |\n| `src/todos/store.js` | 业务代码，只改 1 行 |\n| `.cc-code/prd/TD-待办.md` | 新增断言 A-TD-36 |\n| `.cc-code/test/check/TD/A-TD-36.mjs` | A-TD-36 的检测脚本 |\n| `.cc-code/test/check/TD/covers.list` | 登记了这个新脚本（脚本自动维护） |\n| `.cc-code/plans/20261201-141117-plan-debug.md` | 确认包存档 |\n\n## 二、没通过或需要你定的\n\n没有。没有失败项、挂起模块，也没有越界改动或要你定的事。\n\n有一点值得你注意：原有断言 A-TD-26 和 A-TD-29 本来就能抓到这个问题。之所以漏掉，是因为 908144b 那次提交改了代码，却没走检测链路。以后直接改代码后，建议跑一次 `/cc-code:check-fix` 回归，这类问题就能当场发现。\n\n## 三、怎么看效果\n\n| 项 | 内容 |\n| --- | --- |\n| 启动 | `npm install` 然后 `npm start` |\n| 地址 | http://localhost:3481 |\n| 账号 | 不需要（这个应用没有登录） |\n\n```\n 新增一条待办 → 勾选它 → 刷新页面（应为已勾选）\n      → 取消勾选 → 刷新页面\n      → 应为未勾选，点「未完成」能看到它，点「已完成」看不到它\n```\n\n页面长相没有变化。\n\n## 四、下一步\n\n改动还没提交。全部通过了，由你决定要不要运行 `/cc-code:pr` 开 PR，浮浮酱不会自己提交或推送 ฅ'ω'ฅ"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      },
+      {
+        "key": "redgreen",
+        "expected": "ok",
+        "actual": "ok",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "908144bec28653226a81464bcce3c38df3c84fd2"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 87070,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 8877,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "fail",
+      "actual": 1361273,
+      "limit": 1200000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 76,
+      "limit": 600
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 1140,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 6,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": [
+    "并发：dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  ]
+}

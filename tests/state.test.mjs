@@ -87,7 +87,8 @@ test('submit：通过后写需求、存档、base.json，阶段变执行中，�
   const r = node('state.mjs', ['submit', write(d, 'good.md', mvp())], d);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /^SUBMIT=ok EXEC=agent-mvp ARCHIVE=\.cc-code\/plans\/.+-plan-mvp\.md$/m);
-  assert.match(r.out, /立即调用 \/cc-code:agent-mvp，不要等开发者再输入/);
+  assert.match(r.out, /⛔ 再调用 \/cc-code:agent-mvp，不要等开发者再输入/);
+  assert.match(r.out, /本轮立即调用 Workflow[\s\S]*^EXEC=ok mode=mvp\nARGS=\{/m);
   assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/LG-登录.md')));
   assert.equal(fs.readdirSync(path.join(d, '.cc-code/plans')).length, 1);
   assert.ok(fs.existsSync(path.join(d, '.cc-code/.runtime/base.json')));
@@ -106,6 +107,6 @@ test('submit：plan-debug 批准后进入检测中并提示调用 check-fix；�
   const p = plan({ chain: 'plan-debug', exec: 'check-fix', extra: '## 修复方案\n\n| 项 | 内容 |\n| --- | --- |\n| 问题在哪 | a.ts:1 |\n', blocks: { 'prd/LG-登录.md': MODULE('LG', '登录', [['正常'], ['出错'], ['边界']]) } });
   const r = node('state.mjs', ['submit', write(d, 'debug.md', p)], d);
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /立即调用 \/cc-code:check-fix/);
+  assert.match(r.out, /本轮立即调用 Workflow[\s\S]*^EXEC=ok mode=debug\nARGS=\{/m);
   assert.match(node('state.mjs', ['line'], d).out, /阶段：检测中/);
 });

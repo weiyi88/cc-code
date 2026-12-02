@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S3",
+    "name": "只改风格（plan-feature → agent-uiux）",
+    "run": 2,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S3.json",
+    "limits": {
+      "tokens": 1000000,
+      "planTurns": 8,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 1500,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-02T09:26:45.470Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S3-2",
+  "sessions": [
+    {
+      "id": "f12b0d12-1c57-4473-b880-a2d0757f54c0",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S3-2/f12b0d12-1c57-4473-b880-a2d0757f54c0.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 7,
+    "tokens": 941965,
+    "firstTurnContext": 109722,
+    "plan": {
+      "turns": 3,
+      "tokens": 382409
+    },
+    "exec": {
+      "turns": 4,
+      "tokens": 559556
+    },
+    "splitAtTurn": 4,
+    "mcp": [
+      "Playwright",
+      "chrome-devtools",
+      "codegraph",
+      "context7",
+      "new-media-monitoring",
+      "postgres"
+    ],
+    "framework": {
+      "envFirstTurn": 109533,
+      "firstTurn": 189,
+      "tokens": 175234
+    }
+  },
+  "time": {
+    "totalSeconds": 416,
+    "execSeconds": 253
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 509,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 5,
+    "firstTurn": {
+      "count": 5,
+      "max": 7048,
+      "median": 3952
+    },
+    "byType": {
+      "cc-code:dev": {
+        "count": 2,
+        "max": 7048,
+        "median": 7046
+      },
+      "cc-code:runner": {
+        "count": 3,
+        "max": 3952,
+        "median": 3814
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 2,
+    "devAgents": 2,
+    "source": "timestamps",
+    "note": null
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-feature",
+      "plan": ".cc-code/plans/20261202-172227-plan-feature.md",
+      "scope": "只改视觉：主色 primary 由 #2F6B57 改为 #15803D；输入框与按钮圆角由 6 改为 10，复选框圆角保持 4；功能、结构、testid 不变",
+      "note": "检测全部通过",
+      "total": 42,
+      "passed": 42,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "skip",
+        "red": [],
+        "green": []
+      },
+      "fixRound": 0,
+      "scriptRound": 0,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "COM",
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/design.md",
+        ".cc-code/plans/20261202-172227-plan-feature.md",
+        "public/theme.css"
+      ],
+      "seconds": 37
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 1211,
+    "cjkRatio": 0.758,
+    "lang": "zh",
+    "text": "## 一、结果：通过\n\n只改视觉：主色 primary 由 #2F6B57 改为 #15803D；输入框与按钮圆角由 6 改为 10，复选框圆角保持 4；功能、结构、testid 不变。检测全部通过\n\n| 项 | 内容 |\n| --- | --- |\n| 断言 | 通过 42 / 共 42 |\n| 修复轮数 | 0 |\n| 先红后绿 | 跳过（没有新增断言） |\n| 改动文件 | `public/theme.css`；另有需求与检测脚本 2 个（.cc-code/） |\n\n## 二、没通过或需要你定的\n\n- 越界：TD 要改 public/theme.css（主色要改成 #15803D、圆角 --radius-md 要改成 10px，都得由 COM 模块按新 design.md…）\n  - **推荐做法：不用处理。** 主题文件归「公共」模块管，待办模块不能直接改它，所以记了这一条。「公共」模块已经按新的设计规格改好了主题文件（见上面改动文件里的 `public/theme.css`），待办页的颜色和圆角会跟着变，42 条检测也都通过了。\n\n## 三、怎么看效果\n\n- 启动：`npm start`，打开 http://localhost:3462\n- 看哪里：输入框和「添加」按钮的圆角变大了，按钮底色是新绿色；选中的筛选按钮也是新绿色；勾选复选框时勾选色同样是新绿色。下面的示意只标出颜色和圆角的变化，页面上的元素没有增减：\n\n```\n 改后示意（只有颜色和圆角变了，布局不变）\n\n   待办\n  ╭──────────────────────────────╮ ╭────────╮\n  │ 输入待办…                     │ │  添加  │  ← 圆角 10，底色 #15803D，白字\n  ╰──────────────────────────────╯ ╰────────╯\n     ↑ 圆角 10；聚焦时边框变 #15803D\n\n  ╭──────╮  未完成    已完成                 ← 选中的「全部」：底色 #15803D，白字，圆角 10\n  │ 全部 │\n  ╰──────╯\n  ──────────────────────────────────────────\n  [✓] 买牛奶                          删除   ← 复选框勾选色 #15803D，圆角仍是 4\n  ──────────────────────────────────────────\n  [ ] 写周报                          删除\n  ──────────────────────────────────────────\n```\n\n## 四、下一步\n\n- 全部通过：由你决定是否运行 `/cc-code:pr`"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "cd73f38395012d29a5ba10d804911775af63483c"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 109722,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 7048,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "pass",
+      "actual": 941965,
+      "limit": 1000000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 509,
+      "limit": 1500
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 1211,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 4,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 3,
+      "limit": 8
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": []
+}

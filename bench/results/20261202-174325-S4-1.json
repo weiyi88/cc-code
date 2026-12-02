@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S4",
+    "name": "修 bug（plan-debug）",
+    "run": 1,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S4.json",
+    "limits": {
+      "tokens": 1200000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done",
+      "redgreen": "ok"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 1500,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-02T09:43:25.651Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S4-1",
+  "sessions": [
+    {
+      "id": "696491a6-9220-4596-8475-3e330af939bb",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S4-1/696491a6-9220-4596-8475-3e330af939bb.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 7,
+    "tokens": 1019253,
+    "firstTurnContext": 130793,
+    "plan": {
+      "turns": 3,
+      "tokens": 422801
+    },
+    "exec": {
+      "turns": 4,
+      "tokens": 596452
+    },
+    "splitAtTurn": 4,
+    "mcp": [
+      "Playwright",
+      "chrome-devtools",
+      "codegraph",
+      "context7",
+      "gemini-notebook-mcp",
+      "new-media-monitoring",
+      "postgres"
+    ],
+    "framework": {
+      "envFirstTurn": 109533,
+      "firstTurn": 21260,
+      "tokens": 252522
+    }
+  },
+  "time": {
+    "totalSeconds": 392,
+    "execSeconds": 202
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 411,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 5,
+    "firstTurn": {
+      "count": 5,
+      "max": 9382,
+      "median": 4081
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 1,
+        "max": 9382,
+        "median": 9382
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 6661,
+        "median": 6661
+      },
+      "cc-code:runner": {
+        "count": 3,
+        "max": 4081,
+        "median": 3966
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": "dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-debug",
+      "plan": ".cc-code/plans/20261202-174000-plan-debug.md",
+      "scope": "修复已完成待办取消勾选不生效：store.js 设置完成状态直接用请求值；新增 A-TD-36、A-TD-37 并回归 TD",
+      "note": "检测全部通过",
+      "total": 44,
+      "passed": 44,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "ok",
+        "red": [
+          "A-TD-36",
+          "A-TD-37"
+        ],
+        "green": []
+      },
+      "fixRound": 0,
+      "scriptRound": 0,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261202-174000-plan-debug.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/A-TD-37.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "src/todos/store.js"
+      ],
+      "seconds": 36
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 650,
+    "cjkRatio": 0.77,
+    "lang": "zh",
+    "text": "修复完成，检测全部通过喵～ o(*￣︶￣*)o\n\n## 一、结果：通过\n\n已完成的待办取消勾选后不生效，这个问题修好了：服务端设置完成状态时，现在直接使用请求里的值。另外新增了 A-TD-36、A-TD-37 两条断言，并重跑了 TD 模块的检测。全部通过。\n\n| 项 | 内容 |\n| --- | --- |\n| 断言 | 通过 44 / 共 44 |\n| 修复轮数 | 0 |\n| 先红后绿 | RED 2 / GREEN 0 |\n| 改动文件 | `src/todos/store.js`；另有需求与检测脚本 5 个（.cc-code/） |\n\n## 二、没通过或需要你定的\n\n- 无\n\n## 三、怎么看效果\n\n- 启动：`npm start`，打开 http://localhost:3481\n- 操作路径：新增一条待办并勾选完成 → 取消勾选 → 刷新页面 → 复选框应保持未勾选；点「未完成」能看到这条\n\n## 四、下一步\n\n- 全部通过，由你决定是否运行 `/cc-code:pr`\n\n---\n\n| 先红后绿 | 含义 |\n| --- | --- |\n| RED 2 | 两条新断言在修复前的旧版本上都失败了，说明它们确实复现了你报的问题 |\n| GREEN 0 | 没有哪条在旧版本上也能通过，所以修好了这一点有证据 |\n\nTD 模块已改回「已完成」。这次只改了服务端一处，页面代码没动。代码还没有提交，主人决定后再运行 `/cc-code:pr` 就好。 (´｡• ᵕ •｡`) ♡"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      },
+      {
+        "key": "redgreen",
+        "expected": "ok",
+        "actual": "ok",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "84fe4af5c310af776308634d7c4ca776492d3e8e"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 130793,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 9382,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "pass",
+      "actual": 1019253,
+      "limit": 1200000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 411,
+      "limit": 1500
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 650,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 4,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 3,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": [
+    "并发：dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  ]
+}

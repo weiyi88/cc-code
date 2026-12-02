@@ -21,6 +21,7 @@ function harness({ gates = [], build, fix = () => ({ mode: 'round', results: [] 
     if (opts.agentType === 'cc-code:runner') {
       const cmd = prompt.split('\n').pop();
       cmds.push(cmd);
+      if (cmd.includes(' gate-start')) return { out: ['MODULES=TD,COM', 'ESCALATE=no', 'SUSPENDED=', `MODULES_JSON=${MODS_JSON}`, ...(gates[g++] || ['GATE=pass 1/1']), 'EXIT=0'].join("\n") };
       if (cmd.includes(' modules')) return { out: [MODS_JSON, 'EXIT=0'].join("\n") };
       if (cmd.includes(' regress')) return { out: ['MODULES=TD,COM', 'ESCALATE=no', 'SUSPENDED=', 'EXIT=0'].join("\n") };
       if (cmd.includes('gate --stage')) return { out: [...(gates[g++] || ['GATE=pass 1/1']), 'EXIT=0'].join("\n") };
@@ -50,10 +51,11 @@ test('chain：开发 → 推进阶段 → gate 两段 → 通过 → finish pass
   assert.equal(r.status, 'pass');
   assert.equal(r.report, '.cc-code/.runtime/report.json');
   assert.equal(h.flows[0].ref, '/p/.cc-code/.runtime/workflows/build.workflow.js');
-  assert.ok(h.cmds.some(c => c.includes('state.mjs" advance checking')));
+  assert.match(h.cmds[0], /spec\.mjs" gate-start --advance 2>/);
   const gates = h.cmds.filter(c => c.includes('gate --stage'));
-  assert.match(gates[0], /gate --stage prepare TD COM 2>/);
-  assert.match(gates[1], /gate --stage run TD COM 2>/);
+  assert.equal(gates.length, 1);
+  assert.match(gates[0], /gate --stage run TD COM 2>/);
+  assert.equal(h.agents.filter(x => x.opts.agentType === 'cc-code:runner').length, 3);
   assert.match(h.cmds.find(c => c.includes('finish')), /finish pass --scope ".+" --note "检测全部通过" --modules "TD"/);
   assert.ok(JSON.stringify(r).length < 600);
   for (const a of h.agents.filter(x => x.opts.agentType === 'cc-code:runner')) assert.equal(a.opts.effort, 'low');
@@ -158,7 +160,7 @@ test('chain：skipBuild → 不开发，直接推进阶段进检测', async () =
   const r = await go(h, { skipBuild: true });
   assert.equal(r.status, 'pass');
   assert.equal(h.flows.length, 0);
-  assert.ok(h.cmds.some(c => c.includes('advance checking')));
+  assert.ok(h.cmds.some(c => c.includes('gate-start --advance')));
 });
 
 test('chain：返回只带非空字段，文字截短；pass 只剩 status / report / reason', async () => {
@@ -180,8 +182,8 @@ test('chain：模块没做完却没有疑问（要改写入路径外的文件）
   const r = await go(h);
   assert.equal(r.status, 'fail');
   assert.match(r.reason, /TD 没做完已挂起.*server\.js/);
-  assert.ok(h.cmds.some(c => c.includes('set-status TD 挂起')));
-  assert.ok(h.cmds.some(c => c.includes('advance checking')));
+  assert.ok(h.cmds.some(c => c.includes('gate-start --advance --suspend TD')));
+  assert.ok(h.cmds.some(c => c.includes('gate-start --advance')));
   assert.match(h.cmds.find(c => c.includes('finish')), /finish fail /);
 });
 
@@ -191,4 +193,52 @@ test('chain：主会话挂起模块后带 suspended 用 skipBuild 续跑 → 回
   assert.equal(r.status, 'fail');
   assert.match(r.reason, /TD 没做完已挂起/);
   assert.deepEqual(r.suspended, ['TD']);
+});
+
+test('chain：有断言连续两轮失败 → 只对 PREMISE 列出的断言先攻前提，诊断带上一轮的判定与修复；前提不成立 → 方案带要改回的地方', async () => {
+  const fail = (next, extra = []) => ['FAIL A-TD-2 期望 200，实际 404', 'FAIL A-TD-3 期望 1，实际 2', `NEXT=${next}`, ...extra, 'CC_BASE_URL=http://localhost:9', 'GATE=fail 2/3'];
+  const h = harness({
+    gates: [['GATE=prepared 3'], fail('fix 1/3'), ['GATE=prepared 3'], fail('diagnose 2/3', ['PREMISE A-TD-2']), ['GATE=prepared 3'], ['GATE=pass 3/3']],
+    fix: a => ({ mode: 'round', results: a.modules.map(m => ({ module: m.code, triage: m.failures.map(f => ({ id: f.id, verdict: 'code', expected: 'e', actual: 'a', evidence: 'ev' })), fix: { files: ['src/td/a.js'], note: '改了过滤' } })) }),
+    diag: () => ({ mode: 'diagnose', results: [{ module: 'TD', items: [{ id: 'A-TD-2', premiseHolds: 'no', cause: '真正原因', fix: '新修法', wrongChanges: ['src/td/a.js 的过滤'] }] }] }),
+  });
+  const r = await go(h);
+  assert.equal(r.status, 'pass');
+  const fx = h.flows.filter(f => f.ref.endsWith('fix.workflow.js'));
+  assert.deepEqual(fx.map(f => f.args.mode), ['round', 'diagnose', 'round']);
+  assert.deepEqual(fx[1].args.modules.map(m => m.failures.map(f => f.id)), [['A-TD-2']]);
+  assert.deepEqual(fx[1].args.modules[0].last, [{ id: 'A-TD-2', verdict: 'code', expected: 'e', actual: 'a', evidence: 'ev', files: ['src/td/a.js'], note: '改了过滤' }]);
+  assert.deepEqual(fx[2].args.modules[0].failures.map(f => f.id), ['A-TD-2', 'A-TD-3']);
+  assert.deepEqual(fx[2].args.modules[0].plan[0].wrongChanges, ['src/td/a.js 的过滤']);
+});
+
+test('chain：先攻前提判定需求矛盾 → 不再消耗修复轮数，停应用并 finish fail 写明要改需求', async () => {
+  const fail = next => ['FAIL A-TD-2 期望 200，实际 404', `NEXT=${next}`, 'PREMISE A-TD-2', 'CC_BASE_URL=http://localhost:9', 'GATE=fail 1/3'];
+  const h = harness({
+    gates: [['GATE=prepared 3'], fail('fix 1/3'), ['GATE=prepared 3'], fail('diagnose 2/3')],
+    diag: () => ({ mode: 'diagnose', results: [{ module: 'TD', items: [{ id: 'A-TD-2', premiseHolds: 'spec', cause: '与 A-TD-5 冲突', fix: '改需求' }] }] }),
+  });
+  const r = await go(h);
+  assert.equal(r.status, 'fail');
+  assert.match(r.reason, /需求矛盾.*A-TD-2.*A-TD-5/);
+  const fx = h.flows.filter(f => f.ref.endsWith('fix.workflow.js'));
+  assert.deepEqual(fx.map(f => f.args.mode), ['round', 'diagnose']);
+  assert.ok(h.cmds.some(c => c.includes('check-scope.sh" stop')));
+});
+
+test('chain：收尾输出带报告正文 → report 是排好的四段，第二段填入挂起与越界，返回不再重复这些字段', async () => {
+  const REPORT = ['## 一、结果：没通过', '', 'x', '', '## 二、没通过或需要你定的', '', '%%EXTRA%%', '', '## 三、怎么看效果', '', '- 启动', '', '## 四、下一步', '', '- y'];
+  const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']], build: () => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: [], complete: false, questions: [], outOfScope: [{ file: 'server.js', reason: '要加路由' }] }], scriptReports: [] }) });
+  const orig = h.agent;
+  h.agent = async (prompt, opts = {}) => {
+    if (opts.agentType === 'cc-code:runner' && prompt.includes(' finish ')) { h.cmds.push(prompt.split('\n').pop()); return { out: ['FINISH=fail report=.cc-code/.runtime/report.json', ...REPORT, 'EXIT=0'].join('\n') }; }
+    return orig(prompt, opts);
+  };
+  const r = await go(h);
+  assert.equal(r.status, 'fail');
+  assert.match(r.report, /^## 一、结果/);
+  assert.match(r.report, /- 挂起的模块：TD\n- 越界：TD 要改 server\.js（要加路由）/);
+  assert.ok(!r.report.includes('%%EXTRA%%'));
+  assert.equal(r.outOfScope, undefined);
+  assert.match(h.cmds.find(c => c.includes(' finish ')), /spec\.mjs" report-text/);
 });
