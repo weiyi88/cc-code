@@ -1523,6 +1523,13 @@ function cut1(s) {
   return v.length > 60 ? `${v.slice(0, 60)}…` : v;
 }
 
+function planSlug(text) {
+  const m = String(text || '').match(/^#\s*确认包\s*[：:]\s*(.+)$/m);
+  if (!m) return '';
+  const t = [...m[1].replace(/[\\/:*?"<>|`'#%&{}$!@=+^~\[\]()（）【】「」『』《》，。、；：？！“”‘’,.;\s]+/g, '-').replace(/^-+|-+$/g, '')].slice(0, 20).join('').replace(/-+$/, '');
+  return t ? `-${t}` : '';
+}
+
 const ENTRY = { 'agent-mvp': ['executing', 'mvp'], 'agent-feature': ['executing', 'feature'], 'agent-uiux': ['executing', 'uiux'], 'check-fix': ['checking', ''] };
 
 function execEntry(name) {
@@ -1565,7 +1572,7 @@ switch (cmd) {
     const base = baseOf(r.plan);
     for (const f of r.plan.files) writeAtomic(path.join(CC, f.path), f.content);
     writeAtomic(path.join(RUNTIME, 'base.json'), `${JSON.stringify(base, null, 2)}\n`);
-    const archived = path.join(CC, 'plans', `${stamp()}-${r.plan.meta.chain}.md`);
+    const archived = path.join(CC, 'plans', `${stamp()}-${r.plan.meta.chain}${planSlug(read(rest[0]))}.md`);
     writeAtomic(archived, read(rest[0]));
     console.log(`APPLY=ok files=${r.plan.files.length}`);
     console.log(`CHAIN=${r.plan.meta.chain}`);

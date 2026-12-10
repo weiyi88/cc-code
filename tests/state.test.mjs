@@ -99,6 +99,14 @@ test('submit：通过后写需求、存档、base.json，阶段变执行中，�
   assert.equal(node('state.mjs', ['submit', path.join(d, 'good.md')], d).code, 1, '已批准后不能再提交');
 });
 
+test('确认包存档名带任务标题：时间-链路-标题（去掉标点，最多 20 字）', () => {
+  const d = tempProject();
+  node('state.mjs', ['start', 'plan-mvp'], d);
+  const r = node('state.mjs', ['submit', write(d, 'good.md', mvp().replace(/^# 确认包.*$/m, '# 确认包：做一个「待办」应用 / 带登录与筛选，还要导出 CSV 文件'))], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^SUBMIT=ok EXEC=agent-mvp ARCHIVE=\.cc-code\/plans\/\d{8}-\d{6}-plan-mvp-做一个-待办-应用-带登录与筛选-还要导\.md$/m);
+});
+
 test('submit：plan-debug 批准后进入检测中并提示调用 check-fix；规划中的下一步提示 submit', () => {
   const d = tempProject();
   seedPrd(d);

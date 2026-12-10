@@ -12,3 +12,4 @@ __pycache__/
 .playwright-mcp/
 draft*/
 bench/.work/
+bench/results/

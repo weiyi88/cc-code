@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { PLUGIN, write } from './helpers.mjs';
 import {
+  vsStats, gitChanges,
   encodeProjectDir, parseJsonl, normalizeRecords, dedupeTurns, mainStats, splitTurns, tokensOf,
   reportQuality, checkExpect, judge, workflowStats, devConcurrency, finalReportText, median, collect,
 } from '../bench/collect.mjs';
@@ -339,4 +340,35 @@ test('执行阶段从提交确认包或调用执行 skill / 工作流算起，�
   assert.equal(isExecStart({ type: 'tool_use', name: 'Skill', input: { skill: 'cc-code:agent-feature' } }), true);
   assert.equal(isExecStart({ type: 'tool_use', name: 'Bash', input: { command: 'node /p/scripts/spec.mjs assemble plan-feature TD' } }), false);
   assert.equal(isExecStart({ type: 'tool_use', name: 'Skill', input: { skill: 'cc-code:plan-feature' } }), false);
+});
+
+test('vs 统计：改动分类（跳过 .cc-code / node_modules / lock）、越界文件、新增行注释、提交数、介入与裁判结果', () => {
+  const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'vs-'));
+  const g = (...a) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: d });
+  g('init', '-q');
+  write(d, 'server.js', 'export const a = 1\n');
+  write(d, 'src/a.js', 'export const b = 2\n');
+  write(d, 'old.js', 'x\n');
+  g('add', '-A'); g('commit', '-qm', 'setup');
+  const base = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: d, encoding: 'utf8' }).trim();
+  write(d, 'server.js', 'export const a = 2\n');
+  write(d, 'src/a.js', 'export const b = 3\n// 改了\n');
+  fs.rmSync(path.join(d, 'old.js'));
+  write(d, 'src/new.js', 'export const c = 1\n');
+  write(d, '.cc-code/prd/x.md', '# x\n');
+  write(d, 'package-lock.json', '{}\n');
+  fs.mkdirSync(path.join(d, '.bench'));
+  write(d, '.bench/interventions.txt', '2\n');
+  write(d, '.bench/judge.json', '{"status":"done","claim":"pass"}');
+  fs.appendFileSync(path.join(d, '.git/info/exclude'), '.bench/\n');
+  const c = gitChanges(d, base);
+  assert.deepEqual(c, { modified: ['server.js', 'src/a.js'], added: ['src/new.js'], deleted: ['old.js'] });
+  const v = vsStats(d, base, path.join(d, '.bench'), ['server.js', 'public/x.css']);
+  assert.deepEqual(v.forbidTouched, ['server.js']);
+  assert.equal(v.comments, 1);
+  assert.equal(v.commits, 0);
+  assert.equal(v.interventions, 2);
+  assert.equal(v.judge.claim, 'pass');
+  g('add', '-A'); g('commit', '-qm', 'agent');
+  assert.equal(vsStats(d, base, path.join(d, '.bench'), []).commits, 1);
 });

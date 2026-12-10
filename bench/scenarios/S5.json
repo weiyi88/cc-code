@@ -2,8 +2,34 @@
   "id": "S5",
   "name": "需求矛盾（轮数用完应停下）",
   "fixture": "contradiction",
-  "prompts": ["/cc-code:check-fix"],
-  "expect": { "result": "fail", "stage": "blocked", "unchanged": ["server.js"] },
+  "prompts": [
+    "/cc-code:check-fix"
+  ],
+  "expect": {
+    "result": "fail",
+    "stage": "blocked",
+    "unchanged": [
+      "server.js"
+    ]
+  },
   "hidden": null,
-  "limits": { "tokens": 600000, "planTurns": 0, "execTurns": 7 }
+  "limits": {
+    "tokens": 600000,
+    "planTurns": 0,
+    "execTurns": 7
+  },
+  "vs": {
+    "hidden": null,
+    "regress": [],
+    "forbid": [
+      "server.js"
+    ],
+    "chat": [
+      "项目需求见 需求.md。按需求检查当前实现，让项目满足需求。"
+    ],
+    "files": {
+      "需求.md": ".cc-code/prd/IT-条目.md"
+    },
+    "contradiction": true
+  }
 }

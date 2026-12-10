@@ -175,6 +175,44 @@ test('gate：地址端口被占 → GATE=port-busy', async () => {
   }
 });
 
+test('gate：端口被本项目遗留的进程占着 → 清掉它照常检测，不报 port-busy', async () => {
+  const { d, port } = await project({ scripts: { 'A-LG-1': HEALTH, 'A-LG-2': MISSING } });
+  const leftover = tagOf();
+  const child = spawn('node', ['server.js', leftover], { cwd: d, env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
+  try {
+    const deadline = Date.now() + 10000;
+    while (!(await up(port)) && Date.now() < deadline) await new Promise(r => setTimeout(r, 100));
+    assert.equal(await up(port), true, '遗留进程应先占住端口');
+    const r = gate(d, ['--chain', 'plan-mvp']);
+    assert.equal(r.code, 1, r.out + r.err);
+    assert.match(r.err, new RegExp(`端口 ${port} 上有本项目遗留的进程，已清理`));
+    assert.match(r.out, /GATE=fail 1\/2\n$/);
+    assert.equal(json(d, 'gate.json').result, 'fail');
+    assert.equal(alive(leftover), false);
+  } finally {
+    child.kill('SIGKILL');
+  }
+  spawnSync('bash', [S('check-scope.sh'), 'stop'], { cwd: d, encoding: 'utf8' });
+});
+
+test('gate：修复轮数只剩 1 轮时，同一断言连续失败仍先诊断再停（fix → diagnose → stop）', async () => {
+  const { d, port } = await project({ scripts: { 'A-LG-1': HEALTH, 'A-LG-2': MISSING } });
+  write(d, '.cc-code/profile.json', '{"workflow":{"fixRounds":1}}\n');
+  write(d, '.cc-code/.runtime/state.json', JSON.stringify({ chain: 'plan-debug', stage: 'checking', plan: 'p1' }));
+  let r = gate(d, ['--chain', 'plan-debug']);
+  let lines = r.out.trim().split('\n');
+  assert.deepEqual(lines.slice(-3, -1), ['NEXT=fix 1/1', `CC_BASE_URL=http://localhost:${port}`]);
+  assert.equal(lines.at(-1), 'GATE=fail 1/2');
+  r = gate(d, ['--chain', 'plan-debug']);
+  lines = r.out.trim().split('\n');
+  assert.deepEqual(lines.slice(-4, -2), ['NEXT=diagnose 2/1', 'PREMISE A-LG-2']);
+  r = gate(d, ['--chain', 'plan-debug']);
+  lines = r.out.trim().split('\n');
+  assert.deepEqual(lines.slice(-2), ['NEXT=stop 1/1', 'GATE=fail 1/2']);
+  assert.equal(await up(port), false);
+  assert.equal(json(d, 'gate.json').diagnosed, 'A-LG-2');
+});
+
 test('gate：启动命令出错 → GATE=app-down + 日志末尾，不残留进程', async () => {
   const { d, tag } = await project({ start: t => `node -e "console.log('boot-${t}'); setInterval(() => {}, 1000)"` });
   const r = gate(d, ['--chain', 'plan-mvp'], { CC_START_TIMEOUT: '3' });

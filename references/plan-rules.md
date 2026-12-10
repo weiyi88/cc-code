@@ -18,6 +18,7 @@ summary --write / assemble 会跑同一套检查，不过要重写。写的时�
 | design.md | 色彩表里的前景 / 背景配对（foreground/background、primary-foreground/primary、muted-foreground/background、muted-foreground/muted、danger/background 等）对比度 ≥4.5:1，选色时就满足 |
 | plan-debug | 必须有「修复方案」一节 |
 | plan-mvp | 需求明细必须含 `prd/_index.md`；有前端时必须含 `design.md` |
+| 确认包长度 | 必读部分（`## 四、需求明细` 之前：头部 + 逻辑图 + 原型图 + 对比表 + 执行预估 + 待确认）小任务 ≤1200 字、中任务 ≤2600 字；超了先精简逻辑图与对比表文字，细节降进需求明细 |
 
 不通过时脚本**一次列出全部问题**：一次改完再跑，⛔ 改一处跑一次。
 

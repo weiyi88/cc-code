@@ -370,6 +370,29 @@ port_taken() {
     s.on("error", () => process.exit(1));' "$1" "$2" 2>/dev/null
 }
 
+# 端口被占时：占用进程的工作目录都在本项目里 = 本项目遗留的进程（上一次检测或子 agent 留下的），清掉后放行；
+# 有一个在项目外 = 别人的服务，不清，仍报 port-busy。
+port_reclaim() {
+  local port="$1" pid cwd real i=0
+  real="$(cd "$ROOT" 2>/dev/null && pwd -P)" || return 1
+  [ -n "$real" ] || return 1
+  [ -n "$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null)" ] || return 1
+  for pid in $(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null); do
+    cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1)"
+    case "$cwd/" in
+      "$real/"*) ;;
+      *) return 1 ;;
+    esac
+  done
+  for pid in $(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null); do kill -TERM "$pid" 2>/dev/null || true; done
+  while [ "$i" -lt 40 ] && port_taken localhost "$port"; do sleep 0.1; i=$((i + 1)); done
+  if port_taken localhost "$port"; then
+    for pid in $(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null); do kill -KILL "$pid" 2>/dev/null || true; done
+    sleep 0.3
+  fi
+  ! port_taken localhost "$port"
+}
+
 script_of() {
   local id="$1" mod cv line
   mod="$(printf '%s' "$id" | sed -nE 's/^A-([A-Za-z0-9]+)-[0-9]+$/\1/p')"
@@ -489,6 +512,7 @@ gate_write() {
       chain, modules: mods.split(" ").filter(Boolean),
       plan, fixRound: Number(fix), scriptRound: Number(script), commentTries: Number(comment),
       lastFailed: result === "fail" ? ids("failed") : ids("lastfailed"),
+      diagnosed: (() => { try { return fs.readFileSync(`${w}/diagnosed`, "utf8").trim() } catch { return "" } })(),
       seconds: Number(secs),
     };
     fs.writeFileSync(out + ".tmp", JSON.stringify(j, null, 2) + "\n");
@@ -540,13 +564,23 @@ gate_next() {
     fail)
       G_FIX=$((G_FIX + 1))
       max="${CC_FIX_ROUNDS:-3}"
-      if [ "$G_FIX" -gt "$max" ]; then
-        G_FIX="$max"
-        G_NEXT="stop $max/$max"
-      elif [ "$G_FIX" -gt 1 ] && [ -s "$G_W/lastfailed" ] && G_PREMISE="$(LC_ALL=C comm -12 <(LC_ALL=C sort -u "$G_W/failed" 2>/dev/null) <(LC_ALL=C sort -u "$G_W/lastfailed") | tr '\n' ' ' | sed 's/ *$//')" && [ -n "$G_PREMISE" ]; then
-        G_NEXT="diagnose $G_FIX/$max"
+      G_PREMISE=""
+      if [ "$G_FIX" -gt 1 ] && [ -s "$G_W/lastfailed" ]; then
+        G_PREMISE="$(LC_ALL=C comm -12 <(LC_ALL=C sort -u "$G_W/failed" 2>/dev/null) <(LC_ALL=C sort -u "$G_W/lastfailed") | tr '\n' ' ' | sed 's/ *$//')"
+      fi
+      if [ -z "$G_PREMISE" ]; then
+        if [ "$G_FIX" -gt "$max" ]; then
+          G_FIX="$max"
+          G_NEXT="stop $max/$max"
+        else
+          G_NEXT="fix $G_FIX/$max"
+        fi
+      elif [ "$(cat "$G_W/diagnosed" 2>/dev/null)" = "$G_PREMISE" ]; then
+        [ "$G_FIX" -le "$max" ] || G_FIX="$max"
+        G_NEXT="stop $G_FIX/$max"
       else
-        G_NEXT="fix $G_FIX/$max"
+        printf '%s\n' "$G_PREMISE" > "$G_W/diagnosed"
+        G_NEXT="diagnose $G_FIX/$max"
       fi
       ;;
     scripts)
@@ -698,6 +732,7 @@ $(node -e '
   const same = (g.plan || "") === plan;
   const n = k => same && Number.isInteger(g[k]) ? g[k] : 0;
   fs.writeFileSync(lf, (same && Array.isArray(g.lastFailed) ? g.lastFailed : []).join("\n"));
+  fs.writeFileSync(`${w}/diagnosed`, same && typeof g.diagnosed === "string" ? g.diagnosed : "");
   if (carry === "1") {
     const arr = k => Array.isArray(g[k]) ? g[k].map(String) : [];
     const c = arr("comments");
@@ -830,8 +865,12 @@ EOF2
     port="$(url_part "$addr" port)"
     eport="$(url_part "$addr" explicit)"
     if [ -n "$port" ] && port_taken "${host:-localhost}" "$port"; then
-      G_EXTRA="$port"
-      gate_end port-busy "GATE=port-busy $port"
+      if port_reclaim "$port"; then
+        gate_say "端口 $port 上有本项目遗留的进程，已清理"
+      else
+        G_EXTRA="$port"
+        gate_end port-busy "GATE=port-busy $port"
+      fi
     fi
     gate_say "启动应用：${start}（${addr}）"
     if [ -n "$eport" ]; then

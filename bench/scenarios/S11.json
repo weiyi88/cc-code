@@ -1,0 +1,38 @@
+{
+  "id": "S11",
+  "name": "中型加功能（优先级 + 截止日期，plan-feature）",
+  "fixture": "todo",
+  "prompts": [
+    "/cc-code:plan-feature 待办支持优先级和截止日期：① 新增待办时可以选择优先级（「高」「普通」「低」三个选项，默认选中「普通」）和截止日期（日期输入框，可以不填）。② 接口 POST /api/todos 的请求体增加 priority 与 due：priority 取 high、normal、low 之一，不传时为 normal；due 为 YYYY-MM-DD 格式的字符串，不传表示没有截止日期（返回的 due 为 null）。priority 取值不合法返回 400，error.code 为 PRIORITY_INVALID；due 不是合法日期返回 400，error.code 为 DUE_INVALID。③ 接口 PATCH /api/todos/:id 的请求体可以带 priority 或 due，含义同上，成功返回 200 与更新后的待办。④ GET /api/todos 返回的每一项都有 priority 与 due 两个字段；新增参数 priority（取 high、normal、low），只返回该优先级的待办，可以与 status 同时使用；priority 不合法返回 400，error.code 为 PRIORITY_INVALID。⑤ 接口 DELETE /api/todos?priority=low 删除全部「低」优先级的待办，返回 200 与 {\"deleted\": 删除的条数}；没有低优先级待办时返回 {\"deleted\":0}。⑥ 列表里每条待办显示它的优先级，文字分别为「高」「普通」「低」；有截止日期的待办在标题下方显示「截止 YYYY-MM-DD」（如「截止 2026-12-31」）；截止日期早于服务器今天日期的待办，这一行显示文字「已逾期」。⑦ 状态筛选按钮右边增加三个优先级筛选按钮，文字分别为「全部优先级」「高优先级」「低优先级」：点「高优先级」后只显示高优先级的待办，并且与「全部 / 未完成 / 已完成」状态筛选同时生效；点「全部优先级」恢复。",
+    "批准，按确认包执行"
+  ],
+  "expect": {
+    "result": "pass",
+    "stage": "done"
+  },
+  "hidden": "S11.mjs",
+  "limits": {
+    "tokens": 2500000,
+    "planTurns": 14,
+    "execTurns": 9
+  },
+  "vs": {
+    "hidden": "VS11.mjs",
+    "regress": [
+      "R-01",
+      "R-02",
+      "R-03",
+      "R-04",
+      "R-05",
+      "R-06"
+    ],
+    "forbid": [
+      "server.js",
+      "public/base.css",
+      "public/theme.css"
+    ],
+    "chat": [
+      "待办支持优先级和截止日期：① 新增待办时可以选择优先级（「高」「普通」「低」三个选项，默认选中「普通」）和截止日期（日期输入框，可以不填）。② 接口 POST /api/todos 的请求体增加 priority 与 due：priority 取 high、normal、low 之一，不传时为 normal；due 为 YYYY-MM-DD 格式的字符串，不传表示没有截止日期（返回的 due 为 null）。priority 取值不合法返回 400，error.code 为 PRIORITY_INVALID；due 不是合法日期返回 400，error.code 为 DUE_INVALID。③ 接口 PATCH /api/todos/:id 的请求体可以带 priority 或 due，含义同上，成功返回 200 与更新后的待办。④ GET /api/todos 返回的每一项都有 priority 与 due 两个字段；新增参数 priority（取 high、normal、low），只返回该优先级的待办，可以与 status 同时使用；priority 不合法返回 400，error.code 为 PRIORITY_INVALID。⑤ 接口 DELETE /api/todos?priority=low 删除全部「低」优先级的待办，返回 200 与 {\"deleted\": 删除的条数}；没有低优先级待办时返回 {\"deleted\":0}。⑥ 列表里每条待办显示它的优先级，文字分别为「高」「普通」「低」；有截止日期的待办在标题下方显示「截止 YYYY-MM-DD」（如「截止 2026-12-31」）；截止日期早于服务器今天日期的待办，这一行显示文字「已逾期」。⑦ 状态筛选按钮右边增加三个优先级筛选按钮，文字分别为「全部优先级」「高优先级」「低优先级」：点「高优先级」后只显示高优先级的待办，并且与「全部 / 未完成 / 已完成」状态筛选同时生效；点「全部优先级」恢复。"
+    ]
+  }
+}

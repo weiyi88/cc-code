@@ -247,6 +247,7 @@ export function subagentStats(agents) {
   const pack = xs => ({ count: xs.length, max: xs.length ? Math.max(...xs) : null, median: median(xs) });
   return {
     count: agents.length,
+    tokens: agents.reduce((a, x) => a + (x.tokens || 0), 0),
     firstTurn: pack(firsts.map(a => a.firstContext)),
     byType: Object.fromEntries(Object.entries(byType).sort().map(([k, v]) => [k, pack(v)])),
   };
@@ -316,12 +317,15 @@ export function loadSubagents(sessionDirs) {
       const uc = u ? u.message.content : '';
       const prompt = typeof uc === 'string' ? uc : Array.isArray(uc) ? uc.filter(b => b && b.type === 'text').map(b => b.text).join('\n') : '';
       const tss = recs.map(tsOf).filter(t => t != null);
+      const usage = new Map();
+      for (const r of recs) if (r.type === 'assistant' && r.message && r.message.usage) usage.set(r.message.id || usage.size, r.message.usage);
       agents.push({
         agentId: m[1],
         agentType: meta.agentType || 'unknown',
         description: meta.description || '',
         firstContext: first ? contextOf(first.message.usage) : null,
         prompt: prompt.slice(0, 1500),
+        tokens: [...usage.values()].reduce((a, u) => a + tokensOf(u), 0),
         start: tss.length ? Math.min(...tss) : null,
         end: tss.length ? Math.max(...tss) : null,
       });
@@ -428,6 +432,59 @@ export function judge(m, standard, scenario) {
 function git(cwd, args) {
   const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
   return { code: r.status, out: (r.stdout || '').trim() };
+}
+
+const VS_SKIP = /^(\.cc-code\/|\.playwright-mcp\/|node_modules\/|\.bench\/|\.claude\/|\.codegraph\/|test-results\/|playwright-report\/)|(^|\/)package-lock\.json$/;
+
+export function gitChanges(workDir, base) {
+  const out = { modified: [], added: [], deleted: [] };
+  if (!base) return out;
+  for (const l of git(workDir, ['-c', 'core.quotePath=false', 'diff', '--name-status', '--no-renames', base]).out.split('\n').filter(Boolean)) {
+    const [st, f] = l.split('\t');
+    if (!f || VS_SKIP.test(f)) continue;
+    if (st === 'D') out.deleted.push(f);
+    else if (st === 'A') out.added.push(f);
+    else out.modified.push(f);
+  }
+  for (const f of git(workDir, ['-c', 'core.quotePath=false', 'ls-files', '--others', '--exclude-standard']).out.split('\n').filter(Boolean)) {
+    if (!VS_SKIP.test(f) && !out.added.includes(f)) out.added.push(f);
+  }
+  return out;
+}
+
+// 确认包的阅读量：取最新一份确认包；「必读」= 「需求明细」之前的全部文字（逻辑图、对比表、待确认），需求明细是可展开的附件。
+export function packStats(workDir) {
+  const dir = path.join(workDir, '.cc-code', 'plans');
+  let files = [];
+  try { files = fs.readdirSync(dir).filter(f => /-plan-/.test(f)).map(f => ({ f, m: fs.statSync(path.join(dir, f)).mtimeMs })); } catch { return null; }
+  if (!files.length) return null;
+  const f = files.sort((a, b) => b.m - a.m)[0].f;
+  const text = fs.readFileSync(path.join(dir, f), 'utf8');
+  const at = text.search(/^## 四、需求明细/m);
+  return { file: f, chars: [...text].length, mustReadChars: at > 0 ? [...text.slice(0, at)].length : [...text].length };
+}
+
+export function vsStats(workDir, base, meta, forbid) {
+  const changes = gitChanges(workDir, base);
+  const touched = new Set([...changes.modified, ...changes.deleted]);
+  const num = f => { const t = readText(path.join(meta, f)); return t != null && /^\s*\d+\s*$/.test(t) ? parseInt(t, 10) : 0; };
+  let comments = null;
+  if (base) {
+    const r = spawnSync('node', [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'comments.mjs'), '--root', workDir, '--base', base], { cwd: workDir, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    const lines = String(r.stdout || '').split('\n').filter(l => /^COMMENT /.test(l) && !VS_SKIP.test(l.slice(8)));
+    comments = /COMMENTS=/.test(r.stdout || '') ? lines.length : null;
+  }
+  const commits = base ? parseInt(git(workDir, ['rev-list', '--count', `${base}..HEAD`]).out || '0', 10) : null;
+  return {
+    interventions: num('interventions.txt'),
+    changes,
+    forbidTouched: forbid.filter(f => touched.has(f)),
+    comments,
+    commits,
+    judge: readJson(path.join(meta, 'judge.json')),
+    pack: packStats(workDir),
+    review: readJson(path.join(meta, 'review.json')),
+  };
 }
 
 export function setupCommit(workDir) {
@@ -543,8 +600,11 @@ export function collect(workDir, scenarioPath, opts = {}) {
   });
   expect.baseCommit = base;
 
-  const hidden = scenario.hidden ? runHidden(benchDir, W, scenario.hidden) : null;
-  if (scenario.hidden && !hidden) notes.push('没有 bench/hidden/run-hidden.mjs，隐藏验收记 null');
+  const group = (readText(path.join(META, 'group.txt')) || '').trim() || null;
+  const hiddenFile = group && scenario.vs && 'hidden' in scenario.vs ? scenario.vs.hidden : scenario.hidden;
+  const vs = group ? vsStats(W, base, META, (scenario.vs && scenario.vs.forbid) || []) : null;
+  const hidden = hiddenFile ? runHidden(benchDir, W, hiddenFile) : null;
+  if (hiddenFile && !hidden) notes.push('没有 bench/hidden/run-hidden.mjs，隐藏验收记 null');
 
   const { _turns, _split, ...mainOut } = main;
   let env = null;
@@ -556,7 +616,7 @@ export function collect(workDir, scenarioPath, opts = {}) {
       tokens: mainOut.tokens - env.firstTurn * mainOut.turns,
     };
   }
-  const metrics = { main: mainOut, time, workflow, subagents, concurrency, outcome, finalReport, expect, hidden };
+  const metrics = { main: mainOut, time, workflow, subagents, concurrency, outcome, finalReport, expect, hidden, vs };
   const verdict = judge(metrics, standard, scenario);
 
   const id = scenario.id || path.basename(scenarioPath, '.json');
@@ -564,6 +624,7 @@ export function collect(workDir, scenarioPath, opts = {}) {
   const now = opts.now || new Date();
   const result = {
     version: 1,
+    group,
     scenario: { id, name: scenario.name || '', run: runNo, file: path.resolve(scenarioPath), limits: scenario.limits || {}, expect: scenario.expect || {} },
     standard,
     collectedAt: now.toISOString(),
