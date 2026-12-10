@@ -1,0 +1,19 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: cc-code Docs
+  structure:
+    - type: space
+      key: space-1
+      title: Product Docs
+      path: docs
+      default: true
+      content:
+        directory: ./docs
+        language: zh
+    - type: space
+      key: space-2
+      title: Imported content
+      path: imported-content
+      draft: true
+      content:
+        directory: ./imported-content
