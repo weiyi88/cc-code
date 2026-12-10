@@ -69,7 +69,7 @@ function reviewOne(r, text) {
     });
     let out = '';
     let err = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), 420000);
+    const timer = setTimeout(() => child.kill('SIGKILL'), 900000);
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { err += d; });
     child.on('close', code => {
