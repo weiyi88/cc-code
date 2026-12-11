@@ -4,9 +4,12 @@ node_modules/
 __pycache__/
 
 # 防止插件仓库自身被误 init 生成黑匣子
-.cc-code/
+/.cc-code/
 
 # serena MCP 工具配置,不入仓库
 .serena/
 .agents/
 .playwright-mcp/
+draft*/
+bench/.work/
+bench/results/

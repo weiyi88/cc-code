@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待办</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="/td.css">
+</head>
+<body>
+<main class="td">
+  <h1 class="td-heading">待办</h1>
+  <form class="td-form" id="td-form" novalidate autocomplete="off">
+    <input class="td-input" id="td-input" type="text" name="title" data-testid="todo-input" placeholder="输入待办标题" aria-label="输入待办标题">
+    <button class="td-add" id="td-add" type="submit" data-testid="todo-add">添加</button>
+  </form>
+  <p class="td-error" id="td-error" data-testid="todo-error" role="alert" hidden></p>
+  <div class="td-filters" role="group" aria-label="筛选">
+    <button class="td-filter" type="button" data-filter="all" data-testid="filter-all" aria-pressed="true">全部</button>
+    <button class="td-filter" type="button" data-filter="active" data-testid="filter-active" aria-pressed="false">未完成</button>
+    <button class="td-filter" type="button" data-filter="done" data-testid="filter-done" aria-pressed="false">已完成</button>
+  </div>
+  <ul class="td-list" id="td-list" data-testid="todo-list"></ul>
+  <p class="td-note" id="td-empty" data-testid="todo-empty" hidden>还没有待办</p>
+  <p class="td-note" id="td-load-error" data-testid="todo-load-error" hidden>加载失败，请刷新重试</p>
+</main>
+<script src="/td.js"></script>
+</body>
+</html>

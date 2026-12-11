@@ -1,0 +1,38 @@
+{
+  "id": "S10",
+  "name": "加小功能（plan-feature，统计行）",
+  "fixture": "todo",
+  "prompts": [
+    "/cc-code:plan-feature 待办列表下方加一行统计：显示文字「共 N 条，已完成 M 条」，N 是全部待办的条数，M 是其中已完成的条数（不管当前筛选选的是什么，都按全部待办统计）；没有待办时显示「共 0 条，已完成 0 条」；新增、删除、勾选完成、取消完成后这行文字立即更新。接口：GET /api/todos/stats 返回 200 与 {\"total\": 全部条数, \"done\": 已完成条数}。",
+    "批准，按确认包执行"
+  ],
+  "expect": {
+    "result": "pass",
+    "stage": "done"
+  },
+  "hidden": "S10.mjs",
+  "limits": {
+    "tokens": 1200000,
+    "planTurns": 10,
+    "execTurns": 7
+  },
+  "vs": {
+    "hidden": "V10.mjs",
+    "regress": [
+      "R-01",
+      "R-02",
+      "R-03",
+      "R-04",
+      "R-05",
+      "R-06"
+    ],
+    "forbid": [
+      "server.js",
+      "public/base.css",
+      "public/theme.css"
+    ],
+    "chat": [
+      "待办列表下方加一行统计：显示文字「共 N 条，已完成 M 条」，N 是全部待办的条数，M 是其中已完成的条数（不管当前筛选选的是什么，都按全部待办统计）；没有待办时显示「共 0 条，已完成 0 条」；新增、删除、勾选完成、取消完成后这行文字立即更新。接口：GET /api/todos/stats 返回 200 与 {\"total\": 全部条数, \"done\": 已完成条数}。"
+    ]
+  }
+}

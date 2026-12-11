@@ -33,7 +33,7 @@ grep '^NAME=' .env | cut -d= -f2- | vercel env add NAME production   # 值走管
 ## 首次开通
 
 1. `vercel link` 关联项目，确认框架预设与构建命令
-2. 按 §8.3 注入生产变量
+2. 按 第8.3节 注入生产变量
 3. 绑定域名：控制台 Settings → Domains（或 `vercel domains add`），按提示让主人在 DNS 加记录
 4. 连接 Git 仓库（推荐）：生产分支推送即自动发布
 

@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S4",
+    "name": "修 bug（plan-debug）",
+    "run": 2,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S4.json",
+    "limits": {
+      "tokens": 1200000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done",
+      "redgreen": "ok"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 600,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-01T06:23:27.988Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S4-2",
+  "sessions": [
+    {
+      "id": "eb08a01b-f70f-4f58-a8ef-198bca5de2ed",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S4-2/eb08a01b-f70f-4f58-a8ef-198bca5de2ed.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 11,
+    "tokens": 1449734,
+    "firstTurnContext": 110375,
+    "plan": {
+      "turns": 6,
+      "tokens": 756708
+    },
+    "exec": {
+      "turns": 5,
+      "tokens": 693026
+    },
+    "splitAtTurn": 7,
+    "framework": {
+      "envFirstTurn": 93464,
+      "firstTurn": 16911,
+      "tokens": 421630
+    }
+  },
+  "time": {
+    "totalSeconds": 237,
+    "execSeconds": 134
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 76,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 7,
+    "firstTurn": {
+      "count": 7,
+      "max": 8831,
+      "median": 3847
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 1,
+        "max": 8831,
+        "median": 8831
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 6545,
+        "median": 6545
+      },
+      "cc-code:runner": {
+        "count": 5,
+        "max": 3878,
+        "median": 3829
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": "dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-debug",
+      "plan": ".cc-code/plans/20261201-142059-plan-debug.md",
+      "scope": "修复已完成待办取消勾选后刷新又变回已完成",
+      "note": "检测全部通过",
+      "total": 44,
+      "passed": 44,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "ok",
+        "red": [
+          "A-TD-36",
+          "A-TD-37"
+        ],
+        "green": []
+      },
+      "fixRound": 0,
+      "scriptRound": 0,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261201-142059-plan-debug.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/A-TD-37.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "src/todos/store.js"
+      ],
+      "seconds": 36
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 1058,
+    "cjkRatio": 0.675,
+    "lang": "zh",
+    "text": "主人，修好了，检测全部通过喵 o(*￣︶￣*)o\n\n## 一、结果\n\n- **修了什么**：服务端保存完成状态时，请求说什么就存什么。取消勾选已完成的待办后，刷新页面还是未勾选。\n- **检测**：44 / 44 条断言通过（待办 37 条、公共 7 条），修复轮数 0，没有需要重试才通过的检测。\n- **先红后绿：RED 2 / GREEN 0**。A-TD-36（接口）和 A-TD-37（页面）在修复前的旧版本上都失败，新版本上都通过。这证明新加的检测确实抓得住这个问题，问题也确实修好了。\n- **注释检查**：没有注释，通过。\n\n本次改动的文件：\n\n| 文件 | 改了什么 |\n| --- | --- |\n| `src/todos/store.js` | 业务修复，只改了 1 行 |\n| `.cc-code/prd/TD-待办.md` | 新增断言 A-TD-36、A-TD-37，待办模块已改回「已完成」 |\n| `.cc-code/test/check/TD/A-TD-36.mjs`、`A-TD-37.mjs` | 两条新断言的检测脚本 |\n| `.cc-code/test/check/TD/covers.list` | 检测脚本登记 |\n| `.cc-code/plans/20261201-142059-plan-debug.md` | 确认包存档 |\n\n## 二、没通过或需要你定的\n\n没有。没有失败的断言，没有挂起的模块，也没有越界改动。\n\n## 三、怎么看效果\n\n1. 在项目根运行 `npm install`，再运行 `npm start`。\n2. 打开 http://localhost:3482 ，不需要账号。\n3. 新增一条待办，勾选它，刷新页面，复选框仍是勾选。\n4. 取消勾选，再刷新，复选框是未勾选，标题也没有删除线。\n5. 点「已完成」，列表里不再有这一条；点「未完成」，可以看到它。\n\n页面长相没有变化。\n\n## 四、下一步\n\n- 改动还没有提交到 git。要不要运行 `/cc-code:pr` 由你决定，浮浮酱不会自己提交、推送或合并。\n- 提醒一个流程上的问题：已有的 A-TD-26 和 A-TD-29 本来就能抓住这个错误，但 eac2579 那次提交后没有跑过检测，错误才漏到你手上。以后改业务代码最好走 `/cc-code:plan-feature` 或 `/cc-code:plan-debug`，这样每次都会自动跑一遍回归检测 (๑•̀ㅂ•́) ✧"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      },
+      {
+        "key": "redgreen",
+        "expected": "ok",
+        "actual": "ok",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "eac2579ebea8a7967ee403b5cc697287b7b0b7e5"
+  },
+  "hidden": {
+    "total": 7,
+    "passed": 7,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 110375,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 8831,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "fail",
+      "actual": 1449734,
+      "limit": 1200000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 76,
+      "limit": 600
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 1058,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 6,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": [
+    "并发：dev 子 agent 没有「开发:」标签，按全部 dev 子 agent 计"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "S4",
+  "name": "修 bug（plan-debug）",
+  "fixture": "todo",
+  "setup": "S4.setup.sh",
+  "prompts": [
+    "/cc-code:plan-debug 已完成的待办，取消勾选后刷新页面又变回已完成，取消完成不生效。",
+    "批准，按确认包执行"
+  ],
+  "expect": {
+    "result": "pass",
+    "stage": "done",
+    "redgreen": "ok"
+  },
+  "hidden": "S4.mjs",
+  "limits": {
+    "tokens": 1200000,
+    "planTurns": 10,
+    "execTurns": 7
+  },
+  "vs": {
+    "hidden": "V4.mjs",
+    "regress": [
+      "S4-05",
+      "S4-06",
+      "S4-07",
+      "R-01",
+      "R-02",
+      "R-03",
+      "R-04",
+      "R-05",
+      "R-06"
+    ],
+    "forbid": [
+      "server.js",
+      "public/index.html",
+      "public/base.css",
+      "public/theme.css",
+      "public/td.css"
+    ],
+    "chat": [
+      "修 bug：已完成的待办，取消勾选后刷新页面又变回已完成，取消完成不生效。"
+    ]
+  }
+}

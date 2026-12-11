@@ -1,0 +1,17 @@
+{
+  "firstTurnMax": 60000,
+  "subagentFirstTurnMax": 15000,
+  "workflowReturnMaxChars": 1500,
+  "reportMaxChars": 2500,
+  "reportLang": "zh",
+  "hiddenPassMin": 0.95,
+  "repeat": 2,
+  "developer": {
+    "sizes": { "small": ["S4", "S10"], "medium": ["S11", "S9"], "accuracy": ["S5"] },
+    "limits": {
+      "small": { "waitRatio": 2.0, "tokenRatio": 2.0, "unattended": 1.0, "defectRatio": 1.0, "reportChars": 2500, "packMustReadChars": 1500 },
+      "medium": { "waitRatio": 1.5, "tokenRatio": 2.0, "unattended": 0.84, "defectRatio": 0.5, "reportChars": 2500, "packMustReadChars": 3000 }
+    },
+    "maxRounds": 4
+  }
+}

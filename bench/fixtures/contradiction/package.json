@@ -1,0 +1,1 @@
+{ "name": "bench-contradiction", "type": "module", "scripts": { "start": "node server.js" } }

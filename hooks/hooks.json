@@ -1,14 +1,40 @@
 {
-  "description": "cc-code Stop hook：经验整理保底提醒（只比时间戳，不调 AI、不联网）",
+  "description": "cc-code 链路守护：会话开始与每次发消息时注入当前阶段；提交确认包前脚本检查、批准后脚本写入需求并推进阶段；执行中 / 检测中不许中途停下（有后台工作流在跑时放行）。全部零 LLM。",
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" session", "timeout": 10 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" prompt", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" plan-check", "timeout": 30 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" plan-approved", "timeout": 30 }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/curator-reminder.sh\"",
-            "timeout": 5
-          }
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" stop", "timeout": 10 }
         ]
       }
     ]

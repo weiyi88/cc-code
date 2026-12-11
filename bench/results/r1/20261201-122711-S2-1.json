@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "scenario": {
+    "id": "S2",
+    "name": "加功能（plan-feature）",
+    "run": 1,
+    "file": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/scenarios/S2.json",
+    "limits": {
+      "tokens": 1500000,
+      "planTurns": 10,
+      "execTurns": 7
+    },
+    "expect": {
+      "result": "pass",
+      "stage": "done"
+    }
+  },
+  "standard": {
+    "firstTurnMax": 60000,
+    "subagentFirstTurnMax": 15000,
+    "workflowReturnMaxChars": 600,
+    "reportMaxChars": 2500,
+    "reportLang": "zh",
+    "hiddenPassMin": 0.95,
+    "repeat": 2
+  },
+  "collectedAt": "2026-12-01T04:27:11.189Z",
+  "workDir": "/Users/blue_focus/Desktop/aring/work/cc-code/bench/.work/S2-1",
+  "sessions": [
+    {
+      "id": "9f94e0a7-cb11-4326-9cc0-b7b832ecd475",
+      "source": "claude",
+      "file": "/Users/blue_focus/.claude/projects/-Users-blue-focus-Desktop-aring-work-cc-code-bench--work-S2-1/9f94e0a7-cb11-4326-9cc0-b7b832ecd475.jsonl"
+    }
+  ],
+  "interrupt": null,
+  "main": {
+    "turns": 10,
+    "tokens": 1390503,
+    "firstTurnContext": 109446,
+    "plan": {
+      "turns": 5,
+      "tokens": 671751
+    },
+    "exec": {
+      "turns": 5,
+      "tokens": 718752
+    },
+    "splitAtTurn": 6
+  },
+  "time": {
+    "totalSeconds": 624,
+    "execSeconds": 438
+  },
+  "workflow": {
+    "calls": 1,
+    "returns": 1,
+    "returnMaxChars": 131,
+    "statuses": [
+      "pass"
+    ]
+  },
+  "subagents": {
+    "count": 14,
+    "firstTurn": {
+      "count": 14,
+      "max": 9625,
+      "median": 5690
+    },
+    "byType": {
+      "cc-code:checker": {
+        "count": 6,
+        "max": 9625,
+        "median": 8901
+      },
+      "cc-code:dev": {
+        "count": 1,
+        "max": 7055,
+        "median": 7055
+      },
+      "cc-code:runner": {
+        "count": 7,
+        "max": 4325,
+        "median": 4258
+      }
+    }
+  },
+  "concurrency": {
+    "devPeak": 1,
+    "devAgents": 1,
+    "source": "timestamps",
+    "note": null
+  },
+  "outcome": {
+    "report": {
+      "result": "pass",
+      "chain": "plan-feature",
+      "plan": ".cc-code/plans/20261201-121945-plan-feature.md",
+      "scope": "待办列表加按标题搜索",
+      "note": "检测全部通过；旧版本已具备：A-TD-39、A-TD-42",
+      "total": 57,
+      "passed": 57,
+      "failed": [],
+      "flaky": [],
+      "redgreen": {
+        "status": "green",
+        "red": [
+          "A-TD-36",
+          "A-TD-37",
+          "A-TD-38",
+          "A-TD-40",
+          "A-TD-41",
+          "A-TD-43",
+          "A-TD-44",
+          "A-TD-45",
+          "A-TD-46",
+          "A-TD-47",
+          "A-TD-48",
+          "A-TD-49",
+          "A-TD-50"
+        ],
+        "green": [
+          "A-TD-39",
+          "A-TD-42"
+        ]
+      },
+      "fixRound": 0,
+      "scriptRound": 1,
+      "comments": [],
+      "commentModules": [],
+      "commentStatus": "ok",
+      "modulesDone": [
+        "TD"
+      ],
+      "changedFiles": [
+        ".cc-code/plans/20261201-121945-plan-feature.md",
+        ".cc-code/prd/TD-待办.md",
+        ".cc-code/prd/_index.md",
+        ".cc-code/test/check/TD/A-TD-36.mjs",
+        ".cc-code/test/check/TD/A-TD-37.mjs",
+        ".cc-code/test/check/TD/A-TD-38.mjs",
+        ".cc-code/test/check/TD/A-TD-39.mjs",
+        ".cc-code/test/check/TD/A-TD-40.mjs",
+        ".cc-code/test/check/TD/A-TD-41.mjs",
+        ".cc-code/test/check/TD/A-TD-42.mjs",
+        ".cc-code/test/check/TD/A-TD-43.mjs",
+        ".cc-code/test/check/TD/A-TD-44.mjs",
+        ".cc-code/test/check/TD/A-TD-45.mjs",
+        ".cc-code/test/check/TD/A-TD-46.mjs",
+        ".cc-code/test/check/TD/A-TD-47.mjs",
+        ".cc-code/test/check/TD/A-TD-48.mjs",
+        ".cc-code/test/check/TD/A-TD-49.mjs",
+        ".cc-code/test/check/TD/A-TD-50.mjs",
+        ".cc-code/test/check/TD/covers.list",
+        "public/index.html",
+        "public/td.css",
+        "public/td.js",
+        "src/todos/api.js",
+        "src/todos/store.js"
+      ],
+      "seconds": 129
+    },
+    "stage": "done"
+  },
+  "finalReport": {
+    "source": "result",
+    "chars": 1983,
+    "cjkRatio": 0.725,
+    "lang": "zh",
+    "text": "按标题搜索做好了，57 条检测全部通过，没有自动修复过，现在停在 pr 之前喵～ (๑ˉ∀ˉ๑)\n\n## 一、结果\n\n| 项 | 内容 |\n| --- | --- |\n| 做了什么 | 接口 GET /api/todos 增加参数 q：不区分大小写、按字面做包含匹配，和状态筛选同时生效。页面在列表上方加了搜索框，边输入边过滤，搜不到时显示「没有匹配的待办」 |\n| 检测 | 57 / 57 全部通过：原有 42 条没有改坏，新增 15 条全部通过 |\n| 自动修复 | 0 轮，没有需要重试才通过的不稳定检测 |\n| 先红后绿 | 13 条在旧版本上失败（RED），新版本通过，说明它们确实检测到了新功能；2 条旧版本本来就成立（GREEN） |\n| 零注释检查 | 通过 |\n\n两条「旧版本已具备」的断言是预期内的，规划时已经提前说过，旧接口会直接忽略 q：\n\n| 断言 | 内容 | 为什么旧版本已经成立 |\n| --- | --- | --- |\n| A-TD-39 | q 为空或只有空格时，结果和不带 q 一样 | 旧接口不认识 q，结果本来就一样 |\n| A-TD-42 | 状态不合法时，带上 q 仍返回 400 | 旧接口照常校验状态 |\n\n改动的文件：\n\n| 类别 | 文件 |\n| --- | --- |\n| 业务代码（都在待办模块的写入范围内） | `src/todos/api.js`、`src/todos/store.js`、`public/index.html`、`public/td.js`、`public/td.css` |\n| 需求与存档 | `.cc-code/prd/_index.md`、`.cc-code/prd/TD-待办.md`、本次确认包存档 |\n| 检测脚本 | `.cc-code/test/check/TD/` 下新增 15 个，加上登记清单 |\n\n## 二、没通过或需要你定的\n\n没有。没有失败项、挂起的模块或越界文件，开发时也没有替你另做决定。确认包里那 4 项推荐都已按推荐实现。\n\n## 三、怎么看效果\n\n| 项 | 内容 |\n| --- | --- |\n| 启动 | `npm start` |\n| 地址 | http://localhost:3301 |\n| 账号 | 不需要 |\n\n操作路径：\n1. 新增「Buy Milk」和「Read Book」。\n2. 在搜索框输入 `milk`，列表只剩「Buy Milk」。\n3. 点「已完成」，搜索和筛选会同时生效。\n4. 输入 `xyz`，显示「没有匹配的待办」。\n5. 清空搜索框，全部待办恢复显示。\n\n```\n┌──────────────────────────────────────────────┐\n│  待办                                         │\n│  ┌──────────────────────────────┐ ┌──────┐   │\n│  │ 输入待办标题                  │ │ 添加 │   │\n│  └──────────────────────────────┘ └──────┘   │\n│  ┌──────────────────────────────────────┐    │\n│  │ milk                                 │    │  ★ 搜索框\n│  └──────────────────────────────────────┘    │\n│  [全部] [未完成] [已完成]                     │\n│  ─────────────────────────────────────────   │\n│  ☐  Buy Milk                        删除      │\n│  ─────────────────────────────────────────   │\n│  （搜不到时）没有匹配的待办                     │  ★\n└──────────────────────────────────────────────┘\n```\n\n## 四、下一步\n\n是否运行 `/cc-code:pr` 由主人决定，浮浮酱不会自动提交、推送或合并。改动还没有提交，可以先按上面的路径亲自看一下效果。\n\n如果想调整细节，比如改成按回车才搜索、新增后自动清空搜索框、搜索结果里高亮关键字，运行 `/cc-code:plan-feature` 加一句要改什么就行。注意：高亮现在列在「不做什么」里，要做的话那一条也会一起改掉 ฅ'ω'ฅ"
+  },
+  "expect": {
+    "checks": [
+      {
+        "key": "result",
+        "expected": "pass",
+        "actual": "pass",
+        "ok": true
+      },
+      {
+        "key": "stage",
+        "expected": "done",
+        "actual": "done",
+        "ok": true
+      }
+    ],
+    "allOk": true,
+    "baseCommit": "6fee97b77d063149da4c9518c4ec9e754f1c6d42"
+  },
+  "hidden": {
+    "total": 9,
+    "passed": 9,
+    "failed": []
+  },
+  "verdict": {
+    "T1": {
+      "result": "fail",
+      "actual": 109446,
+      "limit": 60000
+    },
+    "T2": {
+      "result": "pass",
+      "actual": 9625,
+      "limit": 15000
+    },
+    "T3": {
+      "result": "pass",
+      "actual": 1390503,
+      "limit": 1500000
+    },
+    "T4": {
+      "result": "pass",
+      "actual": 131,
+      "limit": 600
+    },
+    "T5": {
+      "result": "pass",
+      "actual": {
+        "chars": 1983,
+        "lang": "zh"
+      },
+      "limit": {
+        "chars": 2500,
+        "lang": "zh"
+      }
+    },
+    "E2": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 7
+    },
+    "E3": {
+      "result": "pass",
+      "actual": 5,
+      "limit": 10
+    },
+    "Q1": {
+      "result": "pass",
+      "actual": "pass",
+      "limit": "pass"
+    },
+    "Q2": {
+      "result": "pass",
+      "actual": 1,
+      "limit": 0.95
+    },
+    "L": {
+      "result": "pass",
+      "actual": [],
+      "limit": null
+    }
+  },
+  "notes": []
+}

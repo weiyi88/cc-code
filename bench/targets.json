@@ -1,0 +1,30 @@
+{
+  "name": "perf-turns",
+  "base": "results/base-2.5.0",
+  "mcpCost": {
+    "chrome-devtools": 12300,
+    "Playwright": 7000,
+    "context7": 3400,
+    "exa": 2600,
+    "figma": 2100,
+    "justoneapi": 1600,
+    "postgres": 1400,
+    "new-media-monitoring": 1200,
+    "codegraph": 1100,
+    "github": 600
+  },
+  "quality": {
+    "verdicts": ["Q1", "Q2", "T2", "T4", "T5", "L"],
+    "expectAllOk": true
+  },
+  "scenarios": {
+    "S1": { "planTurnsMax": 4, "planTurnsSpreadMax": 1, "execTurnsMax": 4, "scriptRoundMax": 0, "runnerDrop": 2, "tokensRatioMax": 0.85, "execSecondsRatioMax": 1.15 },
+    "S2": { "planTurnsMax": 3, "execTurnsMax": 4, "scriptRoundMax": 0, "runnerDrop": 2, "tokensRatioMax": 0.75, "execSecondsRatioMax": 0.75 },
+    "S3": { "planTurnsMax": 3, "execTurnsMax": 4, "scriptRoundMax": 0, "runnerDrop": 2, "tokensRatioMax": 0.75, "execSecondsRatioMax": 1.15 },
+    "S4": { "planTurnsMax": 3, "execTurnsMax": 4, "scriptRoundMax": 0, "runnerDrop": 2, "tokensRatioMax": 0.75, "execSecondsRatioMax": 1.15 },
+    "S5": { "execTurnsMax": 4, "tokensRatioMax": 1.0, "execSecondsRatioMax": 1.15 },
+    "S6": { "execTurnsMax": 8, "tokensRatioMax": 1.0, "execSecondsRatioMax": 1.15 },
+    "S7": { "planTurnsMax": 3, "execTurnsMax": 6, "scriptRoundMax": 0, "runnerDrop": 2, "tokensRatioMax": 0.75, "execSecondsRatioMax": 0.75 },
+    "S8": { "execTurnsMax": 5 }
+  }
+}

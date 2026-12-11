@@ -1,0 +1,4 @@
+.cc-code/.runtime/
+.cc-code/status.md
+.codegraph/
+node_modules/

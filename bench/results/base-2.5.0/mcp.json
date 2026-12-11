@@ -1,0 +1,133 @@
+{
+ "S1-1": [
+  "codegraph",
+  "context7",
+  "exa",
+  "justoneapi",
+  "new-media-monitoring"
+ ],
+ "S1-2": [
+  "Playwright",
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ],
+ "S2-1": [
+  "codegraph",
+  "context7",
+  "exa",
+  "new-media-monitoring"
+ ],
+ "S2-2": [
+  "Playwright",
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ],
+ "S3-1": [
+  "codegraph",
+  "context7",
+  "exa",
+  "new-media-monitoring"
+ ],
+ "S3-2": [
+  "Playwright",
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ],
+ "S4-1": [
+  "codegraph",
+  "context7",
+  "exa",
+  "justoneapi",
+  "new-media-monitoring"
+ ],
+ "S4-2": [
+  "Playwright",
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ],
+ "S5-1": [
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ],
+ "S5-2": [
+  "Playwright",
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ],
+ "S6-1": [
+  "Playwright",
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ],
+ "S6-2": [
+  "Playwright",
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ],
+ "S7-1": [
+  "codegraph",
+  "context7",
+  "exa",
+  "justoneapi",
+  "new-media-monitoring"
+ ],
+ "S7-2": [
+  "Playwright",
+  "chrome-devtools",
+  "codegraph",
+  "context7",
+  "exa",
+  "figma",
+  "justoneapi",
+  "new-media-monitoring",
+  "postgres"
+ ]
+}

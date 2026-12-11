@@ -1,230 +1,92 @@
 ---
 name: plan-mvp
-description: 做新项目前逐条问清需求，顺手替你定好前端形态与技术栈，画出页面原型，一次确认后写成方案文档
-allowed-tools: Read, Write, Edit, Bash, Agent, SendMessage, AskUserQuestion, EnterPlanMode, ExitPlanMode, Skill
+description: 新项目入口：在规划模式里把想法切成模块、功能点、断言与页面原型，交给开发者确认；批准后自动开发、检测、修复，在 pr 前停下交报告
+allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, ExitPlanMode, Skill, Workflow, Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*), mcp__codegraph__codegraph_explore
 disable-model-invocation: true
 ---
 
-# /cc-code:plan-mvp — MVP 规划编排器（第一动作即 plan 模式）
+# /cc-code:plan-mvp — 新项目
 
-> ⭐⭐⭐ **触发后第一动作 = call `EnterPlanMode` 工具。**
-> ⚙️ 引擎分支（双端同一条规则）：无 `EnterPlanMode` 工具的引擎（如 Codex）→ 第一动作改跑 Bash `mkdir -p .cc-code/.runtime && touch .cc-code/.runtime/plan-lock` 开护栏（此后写盘被 gate.sh 拦）。**一次批准窗口只解锁一次**：每个「主人批准」之后 `rm .cc-code/.runtime/plan-lock`，把这一批该落的全部落完（批准一：先 pm 落 prd、再 uiux 落 ux；批准二：冲突修订先落 prd / ux，再落 L3），落完立刻 `touch` 回锁；进入技术阶段前保持锁定。**规划结束（批准二落完）⛔ 不再回锁**：锁要放开给接下来的执行命令写盘。
-> **本命令的主控只是传话员**：问需求的是 `pm` agent，问界面、布局与交互原型的是 `uiux` agent，问技术的是 `architect` agent。主控不读代码、不读技术文档、不思考需求、不替主人回答。
-> **产出全部规划产物**：prd（pm）+ ux（uiux）+ project / tasks / data / api（architect）。`design.md` 的视觉内容本命令不写（留给 `/cc-code:plan-uiux` 定风格）；仅无前端项目由 uiux 把 §0 状态行改写为「不适用（无前端）」。
-> **主人批准两次**：需求与原型一次、技术方案一次。批准即定稿，落盘后无二次验收；想改直接改对应文件或重跑本命令。
+> 共用规则唯一出处：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`（已在本命令末尾「规划资料」里注入，⛔ 再读）。本文件只写 plan-mvp 独有的步骤。
+> 运行本命令即同意：批准后 agent-mvp 会自动运行，调一次执行工作流，由它用多个子 agent 并发开发、检测、修复与收尾。
 
-## ⛔ 五条铁律（违反即失败）
+> 生效配置（加载时读取 profile，改了下次运行就生效）：
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/profile.mjs inject plan`
 
-### 铁律 1：第一动作 call EnterPlanMode
-触发后，在 call `EnterPlanMode` 之前，**不许做任何动作**：
-- ❌ 不许先 Read 任何文件
-- ❌ 不许先派 agent
-- ❌ 不许先输出任何内容
-- ✅ 唯一允许的第一动作：call `EnterPlanMode` 工具
-
-### 铁律 2：主控只传话
-主控能做 / 不能做的清单单一出处 = `active/Agent.md` §一、§五，本命令不复述；本命令一个字不改 Agent.md。
-
-### 铁律 3：禁批量决策清单，一次一个问题
-⛔ 禁止「全量输出决策清单，可全量接受 / 逐项修订 / 否决某项」。
-pm / uiux / architect 每轮只交回**一个**问题；主控不合并、不拆分、不追加。
-
-### 铁律 4：逐点循环至通顺
-pm 问业务逻辑、uiux 问页面布局与交互、architect 问技术方案，各问自己范围内的事。「通顺」= 本角色本次涉及的每个小节都有具体结论，尺子是项目类型 + 功能模块 + 经验，常见做法用默认不问、只问主人需求特有的；定义唯一出处 = `active/Agent.md` §四第 10 条，本命令不复述。主控只看它交回的是「问题」还是「已通顺」。
-
-> **前端形态不发问卷**：pm 按 `skills/cc-code/references/frontend-forms.md` 从主人的产品雏形推断「有哪几端、每端什么形态」，连同默认技术栈与组件库家族写进需求摘要（格式：我替你选了……原因……想改就说）；真推不出才问一句。
-
-### 铁律 5：严格串行 pm → uiux → architect
-需求（pm）与原型（uiux）都通顺、并在批准一之后落盘，才派 architect。architect 的输入是已落盘的 prd / ux，不是主控的转述；architect ⛔ 不读 `design.md`。
-
-> 两段输入别混：uiux 在**问答期**吃主控原样转交的 pm 待落盘摘要（plan 模式写不了盘，此时 prd 还没落）；在**落盘期**读已落盘的 prd，再写 `ux.md`。
-
----
-
-## 一、流程
+## 步骤
 
 ```
-触发 /cc-code:plan-mvp
-     ↓
-Step0 ⭐ 进入规划模式（第一动作）
-     ↓ ════════ 需求与原型阶段（规划模式内，只读 + 文字）════════
-Step1 派 pm（全新上下文）
-      读：status、prd、三处经验 INDEX ＋ 主人原话
-      推断：有哪几端、每端什么形态、默认技术栈与组件库家族（写进需求摘要）
-      交回：下一个问题（一次一个）
-     ↓
-Step2 问答循环（主控只传话）
-      ┌──────────────────────────────────────────┐
-      │ pm 的问题 ──原样──► 主人                    │
-      │   有明确选项 → 选项卡片；没有 → 直接文字      │
-      │ 主人的话 ──原样──► 同一个 pm（续接，不新派）  │
-      │ pm 交回下一个问题 ─┐                        │
-      └────────────────────┘                       │
-      pm 交回「需求已通顺 + 待落盘摘要」才出循环 ◄─────┘
-      （摘要含：需求摘要 §〇 / 项目逻辑图 / 模块与断言要点，由 pm 出；
-        问答中 pm 可画 ASCII 草图帮主人确认，⛔ 草图不落盘）
-     ↓
-Step2.5 派 uiux（全新上下文；主控把 pm 的待落盘摘要原样转交）
-      读：status、三处经验 INDEX ＋ 主控转交的 pm 摘要（落盘期才读 prd）
-      交回：下一个问题（一次一个，页面 / 布局 / 交互五态层面）
-      uiux 交回「原型已通顺 + 待落盘摘要」才出循环
-      （摘要含：前端形态表、页面清单、每页 ASCII 原型、可交互元素、
-        交互五态要点、断点布局、跨页流转）
-     ↓
-Step3 ⭐ 退出规划模式，两份摘要原样交主人批准【批准一：需求与原型】
-     ├─ 不批 → 回对应循环：需求问题回 pm、页面问题回 uiux，主人原话续接
-     └─ 批准 ↓
-Step4 落盘（同一解锁窗口内按序全部落完）
-      ① 续接同一个 pm 落盘：prd.md（旧版归档）
-      ② 续接同一个 uiux 落盘：ux.md（读①刚落盘的 prd）
-         无前端项目：uiux 同时把 design.md §0 状态写「不适用（无前端）」
-      回报落盘清单 → 主控更新 status.md 坐标与「风格：」行
-     ↓ ════════ 技术阶段 ════════
-Step5 ⭐ 重新进入规划模式
-Step6 派 architect（全新上下文）
-      读：status、prd、ux、三处经验 INDEX（项目 / 个人 / 团队，不存在跳过）、代码索引与代码 ＋ 主人原话
-      （不读 design.md；前端形态只从 ux.md §一 取自）
-      交回：下一个问题（一次一个）
-     ↓
-Step7 问答循环（同 Step2，对象换成 architect）
-      architect 交回「技术方案已通顺 + 待落盘摘要」才出循环
-      （摘要含：差异点表、选型与架构、模块拆分与依赖（落 project.md §六.1 模块归属表）与任务行（落 tasks.md）、§一.1 家族、§六 视觉检查基建）
-      ├─ architect 发现需求冲突 ──► 走「冲突回流」（见第二节）后继续
-          （plan 模式写不了盘：pm / uiux 只交修订摘要，prd / ux 在批准二之后才落）
-     ↓
-Step8 ⭐ 退出规划模式，把摘要原样交主人批准【批准二：技术方案】
-     ├─ 主人不批 → 回 Step7，主人原话续接 architect
-     └─ 批准 ↓
-Step9 落盘（同一解锁窗口内按序，全部落完再回锁）
-      ① 若有冲突回流产生的修订摘要 → 先续接 pm 落 prd、再续接 uiux 落 ux
-      ② 再续接同一个 architect 落 project + tasks + data + api
-      （模块归属表写进 project.md §六.1，MVP 全量任务行写进 tasks.md；
-        architect 落盘后自己跑 tasks-lint.sh，到 LINT=ok 才交回，小结附 LINT 行）
-     ↓
-Step10 主控更新 status.md 坐标（含「风格：」行）→ 按有无前端分流提示
-       有前端 → 提示走 /cc-code:plan-uiux（定风格；定完由它自动接 agent-mvp）
-       无前端 → 直接调用 /cc-code:agent-mvp 自动开工（⛔ 不再停下等主人敲命令；入口检查不过它会自己拒跑；
-               运行中零提问，规格缺口挂起、结尾一次交人，规则见 `../cc-code/references/handoff.md` §九）
+ ① 前置（加载时已运行 plan-pack，看末尾「规划资料」第一行）：
+         PACK=no-project → 告诉开发者先运行 /cc-code:init，结束
+         PACK=refused（上一条链路未结束）→ 原话告诉开发者，结束
+         context 显示已有模块表且模块都已完成 → 建议改用 /cc-code:plan-feature，结束
+ ② PACK=ok 即已运行 state.mjs start plan-mvp，⛔ 再运行
+ ③ 进入规划模式（还没在规划模式就调用 EnterPlanMode；没有这个工具 → 见下文「没有规划模式时」）
+ ④ 资料：已全部在「规划资料」里——chain.md、frontend.md、assertions.md、确认包模板 plan.md、
+        prd-index.md、prd-module.md、design.md 模板全文，spec.mjs context 的概览，项目文件清单与 .gitignore
+        ⛔ 再读这些文件、再跑 context、ls 或读 status.md / check-lib；⛔ 读插件源码（hooks/、scripts/）：要用的命令与输出本文件都写了
+        第一轮回复就开始写（有要问的先问）
+ ⑤ 推断：端与形态、技术栈、组件库、三旋钮（frontend.md），写进「待确认」
+ ⑥ 访谈：只问推断不了、只有开发者知道的；一次问全（最多 4 题，附推荐答案）
+ ⑦ 切分（见下表）
+ ⑧ 写确认包到规划模式指定的计划文件：动笔前先对照「规划资料」plan-rules.md 第一节的自查规则，一次写完整份（脚本生成区那行原样保留）
+        → 同一条回复里先 Write，紧接着跑 node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs summary <计划文件> --write
+          脚本把修改对比表 + 执行预估写进计划并自查：PLAN=ok 即可提交；SUMMARY=fail / PLAN=fail 会一次列全，一次改完再跑
+          design.md 的对比度在写的时候就选达标的颜色（≥4.5:1），⛔ 写完再调色多跑一轮
+ ⑨ 提交（ExitPlanMode；没有规划模式时改用 state.mjs submit，见下文）
+       钩子打回 → 按原因补齐再提交
+       开发者要修改 → 改完只说明改了哪里，再提交
+ ⑩ 批准后钩子写入需求、阶段变为执行中，并提示下一步
+       → 按输出的下一步：本轮立即调用 Workflow（参数已在输出的 ARGS 里，⛔ 再调用 Skill：cc-code:agent-mvp；输出没有 ARGS 时才调用该 Skill）（不等开发者再输入）
 ```
 
-> ⭐ **plan 模式下 agent 写不了文件**：落盘一律放在 ExitPlanMode 之后（Step4、Step9），规划模式内 agent 只问答不写盘。
-> ⭐ **落盘前必过「就地更新 + 搬运归档」**：规则单一出处 = `active/Agent.md` §四第 5 条，本命令不复述；落盘 agent 自己执行。
+## 切分
 
----
-
-## 二、冲突回流（architect → pm / uiux → architect）
-
-architect 在技术阶段发现需求写不通（与已落盘的 prd / ux 矛盾、或需求在技术上无法成立），**不许自行改需求**，按下图走：
-
-```
-architect 交回「需求冲突」（只用业务语言，不带技术细节）
-     ↓
-主控原样问主人（选项卡片 / 文字）
-     ↓
-主人回答
-     ↓
-主人原话 ──原样──► 原来那个 pm（续接，保留它的全部记忆）
-     ↓
-pm 交回「修订摘要」（业务语言；规划模式下写不了盘，此时不改 prd / ux）
-     ↓
-修订涉及页面 / 布局 / 交互五态？
-     ├─ 是 ──► 修订摘要原样续接给原来那个 uiux，uiux 交回页面侧的修订摘要
-     └─ 否 ──► 跳过 uiux
-     ↓
-主控把修订摘要原样续接给 architect，architect 以该摘要为准继续问答
-     ↓
-……批准二之后，才落盘：先续接 pm 落 prd、再续接 uiux 落 ux，最后 architect 落 L3
-```
-
-> 落盘顺序始终是 pm → uiux → architect：修订摘要在批准二之前只是对话内的口径，落盘在批准二之后。
-
----
-
-## 三、任务说明（轮次表）
-
-任务说明的固定格式（读哪些文件 + 主人原话 + 本轮要交回什么，不夹带主控的理解与任何技术内容）单一出处 = `active/Agent.md` §五，本命令不复述，只列各轮「读什么、交回什么」：
-
-| 轮次 | 读哪些文件 | 本轮要交回什么 |
-| --- | --- | --- |
-| 首派 pm | `active/status.md`、`active/prd.md`、三处经验索引（`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`，不存在则跳过；pm ⛔ 不读 `ux.md`、⛔ 不读 `design.md`） | 下一个问题（一次一个；有明确选项就列出选项）；需求摘要（端 / 形态 / 默认栈 / 家族 / 理由 / 想改就说） |
-| 续接 pm | 同上 | 下一个问题；或「需求已通顺 + 待落盘摘要」（含「我替你定了」） |
-| pm 落盘 | 同上 | 落盘 prd.md，回报落盘清单与「采纳经验」一行 |
-| 首派 uiux | `active/status.md`、三处经验索引（同上）、主控原样转交的 pm 摘要（落盘期加读刚落的 `active/prd.md` 与已有 `active/ux.md`） | 下一个问题（一次一个，页面 / 布局 / 五态层面）；或「原型已通顺 + 待落盘摘要」（形态表、页面清单、每页 ASCII 原型、可交互元素、五态要点、断点布局、跨页流转、我替你定了） |
-| 续接 uiux | 同上 | 下一个问题；或「原型已通顺 + 待落盘摘要」 |
-| uiux 落盘 | 同上（读已落盘的 prd） | 落盘 `ux.md`（就地更新；无前端项目同步把 `design.md` §0 写「不适用（无前端）」），回报落盘清单与「采纳经验」一行 |
-| 首派 architect | `active/status.md`、`active/prd.md`、`active/ux.md`、`references/INDEX.md`、`~/.cc-code/lessons/INDEX.md`、`~/.cc-code/team/<仓库名>/INDEX.md`（三处经验索引，不存在则跳过）、代码索引与代码（⛔ 不读 `design.md`） | 下一个问题（一次一个）；发现需求冲突就交回冲突 |
-| 续接 architect | 同上 | 下一个问题；或「技术方案已通顺 + 待落盘摘要」 |
-| architect 落盘 | 同上 | 落盘 project.md、tasks.md、data.md、api.md（project.md 含 §一.1 家族、§六 视觉检查基建、§六.1 模块归属表；tasks.md 写 MVP 全量任务行，一张表：任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态；采纳的跨项目经验写进 project.md §五 特殊约束；落盘后自己跑 tasks-lint.sh 到 LINT=ok 才交回），回报落盘清单、LINT 行与「采纳经验」一行 |
-
-> 经验的读法、转写、「采纳经验」行格式与优先级单一出处 = `active/Agent.md` §四第 7 条，本命令不复述。architect 落盘完成后，主控后台派一次 curator 记采纳，原样转交 pm / uiux / architect 三份落盘小结里的采纳经验行（派发方式见 `Agent.md` §五「派 curator」）。
-
----
-
-## 四、产物（谁写哪个文件见 `active/Agent.md` §二 / §三）
-
-本命令产出三批文件：pm 写 `prd.md`（含 §〇 需求摘要）；uiux 写 `ux.md`（§一 前端形态与页面清单、每页 ASCII 原型 / 组件清单 / 五态矩阵 / 可交互元素 / 断点布局 / 边界 Case、跨页流转）；architect 写 `project.md`（含 §一.1 前端组件库家族、§六 测试基建契约、§六.1 模块归属表、§七 日志契约、§八 部署契约、§九 指向 tasks.md 的指针）、`tasks.md`（MVP 全量任务行，一张表：任务号 / 功能 / 模块 / 内容 / 覆盖断言 / 状态）、`data.md`、`api.md`。主控只写 `status.md`（坐标 / 卡点 / 下一步 / 「风格：」行，业务语言）。
-
-> `design.md` 的视觉内容不在本命令落盘（仅无前端项目由 uiux 把 §0 状态行改写为「不适用（无前端）」）：`/cc-code:plan-uiux` 定风格时由 uiux 写视觉内容并按需锁定（状态四值与 `status.md`「风格：」五值的对应关系以 `templates/design.md` §0.2 为准）。
-> 判据：能脱离界面存在的 → `prd.md`；页面结构、布局与交互五态 → `ux.md`；换一套皮肤就会变的视觉数值与长相 → `design.md`（归 `plan-uiux`）。各文件的章节结构以 `templates/` 下同名模板为准，本命令不复述。
-> uiux ⛔ 不在 `ux.md` 写任何色值、字体、圆角、阴影、样式实现。
-> 角色权限（谁能读什么、写什么）唯一出处 = `active/Agent.md` §三，本命令不复述。
-> 模块归属表并入 `project.md` §六.1、任务行并入 `tasks.md`，**不另建方案文件**；格式与铁律见 `templates/tasks.md`，模块协议见 `skills/cc-code/references/modules.md`。`agent-mvp` 是纯执行器，**不再细化任何规划产物**——缺什么本命令补齐。
-
----
-
-## 五、三件套（谁出什么）
-
-三件套是交谈辅助，**不是 ux.md**；全部由 agent 产出，主控原样展示。
-
-| 件 | 产出者 | 出现阶段 | 内容 |
-| --- | --- | --- | --- |
-| 项目逻辑图（ascii） | pm | 需求阶段，随问题或摘要 | 业务生命周期、数据流向（只讲业务，不讲技术架构） |
-| 页面 ASCII 原型（ascii） | uiux | 需求阶段，随问题或摘要 | 页面结构、布局骨架、主要元素位置与跨页流转（⛔ 不写色值、字体、样式实现） |
-| MVP 差异点表（ascii 框线：模块 / 现状 / 目标 / gap / 风险） | architect | 技术阶段，随摘要 | 现状来自代码探测，gap 与风险为技术判断 |
-
-> pm 在需求问答里也可以画 ASCII 草图帮主人确认，但那只是对话内的辅助、⛔ 不落盘、不进三件套；正式页面原型归 uiux。
-
----
-
-## 六、关键约束
-
-| 约束 | 说明 |
+| 产物 | 要求 |
 | --- | --- |
-| ⭐ 第一动作 call EnterPlanMode | 触发后不许先做别的 |
-| 主控只传话 | 不读代码 / L3，不跑 codegraph，不思考需求，不替主人回答 |
-| 串行顺序 | pm → uiux → architect；两次批准（需求与原型、技术方案） |
-| 前端形态不发问卷 | pm 按 `frontend-forms.md` 推断端与形态，默认栈与家族写进需求摘要；真推不出才问一句 |
-| 续接不新派 | 同一阶段同一个 agent 一直续接，保留全部记忆；⛔ 不另派顶替 |
-| ⛔ 禁批量决策清单 | 一次一个问题 |
-| 任务说明格式 | 单一出处 = `active/Agent.md` §五 |
-| 规划模式内只问答 | 一切写盘等 ExitPlanMode 之后 |
-| 落盘顺序 | prd → ux → L3；同一解锁窗口内落完，Codex 侧落完立即回锁 |
-| 收尾分流 | 有前端（`ux.md` §一 有任一非「无前端」的端）→ 提示 `plan-uiux`；无前端 → 直接调用 `agent-mvp` 自动开工 |
-| 不越界 | 主控只写 `status.md`；不动 Agent.md、gates.md、bugs.md、src/、测试目录 |
-| 对主人说话 | 规则单一出处 = `active/Agent.md` §四第 6 条，本命令不复述 |
-| 不找 bug | bug 走 `/cc-code:plan-debug`（1.21.0：确认 → 诊断 → 自动接 check-fix）；本命令只管 0→1 需求 |
+| 模块表 | 第一个模块是「公共」（模块码 COM）：脚手架、依赖、全局布局、路由注册、主题生成、检测依赖；业务模块按业务边界切，能独立开发、互相依赖少；写入路径互不重叠 |
+| 写入路径 | 有页面（P 小节）的前端模块必须含本模块自己的样式文件（如 `public/td.css`、`src/<模块>/styles/`），「公共」只放令牌与基础样式——实测样式文件归「公共」时业务模块只能写内联样式；项目要改 `.gitignore` 时放进「公共」（init 已补 `node_modules/`） |
+| 模块间约定 | 写进「公共」模块需求（被多个模块用的）或被依赖模块需求：共享函数（名称、入参、返回）、路由约定、数据格式、登录态怎么取；有前端时 design.md 的**全部**令牌（色彩、字号、行高、间距、圆角、阴影）都由「公共」的主题文件定义成变量，变量名逐个写进「公共」需求——业务模块只能引用、改不了公共文件，漏一个就会在开发时卡成疑问。所有模块同时开工，依赖方只照这份约定写 |
+| 功能点与断言 | 每个模块按 chain.md 第四章的格式写；逐模块过一遍五类场景与 assertions.md（文案用「」、写明错误码与状态码；隔离状态前置写「全新实例」） |
+| 「公共」模块的断言 | 至少：应用能启动并打开首页；不存在的地址显示 404；主要页面无控制台报错 |
+| 页面 | 每个页面一个 P 编号：路由、ASCII 原型、元素与 testid |
+| 接口 | 每个模块的接口表：方法 / 路径 / 用途 / 关键入参 / 关键出参 |
+| design.md | 有前端就写完整数值表（模板 design.md），按三旋钮与 frontend.md 第五节去 AI 味清单定值 |
+| 项目命令 | `_index.md` 第七章：安装 / 构建 / 启动 / 地址 / 检测依赖，必须是技术栈对应的真实命令 |
+| 全部模块状态 | 待开发 |
 
----
+## 确认包
 
-## 七、与主线的关系
+按 `templates/plan.md`：头部 `链路：plan-mvp`、`执行：agent-mvp`、`前端改动：有/无`；逻辑图（产品主流程 + 模块依赖图）、原型图（页面原型只写在模块文件的 P 编号下，这一节省略或只放流程级示意）、修改对比表与执行预估（`spec.mjs summary --write` 写入，⛔ 手写数字）、待确认、需求明细（`prd/_index.md`、每个模块文件、有前端时的 `design.md`）。
+
+## 没有规划模式时
+
+无交互模式（如 `claude -p`）等场景没有 EnterPlanMode / ExitPlanMode，也就没有批准界面和批准钩子。改为：
 
 ```
-plan-mvp（规划，人参与）                    cc-code 主线
-────────────────────────                  ──────────────────
-进入规划模式                                /cc-code:plan-uiux（定风格）
-pm 问答 ─┐                                   └─ uiux 写 design.md + 样板板
-uiux 问答 ┴─► 主人批准【需求与原型】             │
-pm 落 prd、uiux 落 ux                          ▼
-architect 问答 ─► 主人批准【技术方案】        /cc-code:agent-mvp（纯执行）
-architect 落 project + tasks + data + api ──►  └─ dev 一次完整实现（「公共」任务 → 编码）
+ 确认包写进项目内的 .cc-code/.runtime/plan-mvp.md（被 git 忽略、每个项目各一份，⛔ 用 /tmp 等共用路径——多个项目同时规划会互相覆盖；⛔ 写进 .cc-code/ 的其它位置）
+   │  同一条回复里 Write 后紧接着跑 spec.mjs summary <文件> --write（写入并自查）
+   ▼
+ 在对话里把要点交给开发者：逻辑图、修改对比表与执行预估、待确认
+   │  提问工具不可用时，访谈也在对话里一次问全
+   ▼
+ 开发者明确批准（如「批准」「可以，开始」）
+   │  ⛔ 没有明确批准就提交；⛔ 去读钩子源码找别的办法；批准后直接 submit，⛔ 先重新核对文件
+   ▼
+ node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs submit <文件>
+   │  与批准钩子做的事完全相同：检查 → 写入需求与存档 → 记下批准前版本 → 推进阶段 → 输出下一步
+   ├─ 退出 1：输出不通过的原因，什么都没改 → 按原因改确认包，再 submit
+   └─ 通过：按输出的下一步：本轮立即调用 Workflow（参数已在输出的 ARGS 里，⛔ 再调用 Skill：cc-code:agent-mvp；输出没有 ARGS 时才调用该 Skill）
 ```
 
-> 功能迭代不走本命令，走 `plan-feature`（规划）→ `agent-feature`（执行）。无前端项目跳过 `plan-uiux`，直接 `agent-mvp`。
+## ⛔
 
----
+- 规划模式里⛔ 写业务代码、⛔ 直接写 `.cc-code/` 下的需求文件（只写计划文件，批准后由脚本写入）。
+- ⛔ 发问卷式提问；⛔ 问能推断的事。
+- ⛔ 读插件源码（hooks、scripts）；⛔ 逐个读需求文件——资料一律从「规划资料」与 `spec.mjs context` 取。
 
-## 八、触发后首步动作
+## 规划资料（加载时运行）
 
-⭐ **第一个动作：call `EnterPlanMode` 工具。不许先做任何其他事。**
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack mvp 1`
 
-进入规划模式后，按 Step1-10 执行。
+!`node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack mvp 2`

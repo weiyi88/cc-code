@@ -1,0 +1,20 @@
+import { WAIT, page, expect, run } from '../check-lib.mjs'
+run(async () => {
+  const p = await page('/')
+  await p.getByTestId('todo-list').waitFor({ state: 'attached', timeout: WAIT })
+  const items = p.getByTestId('todo-item').filter({ has: p.getByTestId('todo-title').getByText('买牛奶', { exact: true }) })
+  const before = await items.count()
+  await p.getByTestId('todo-input').fill('买牛奶')
+  await p.getByTestId('todo-add').click()
+  const deadline = Date.now() + WAIT
+  while ((await items.count()) <= before && Date.now() < deadline) await p.waitForTimeout(100)
+  const after = await items.count()
+  expect(after === before + 1, '新增一条标题为「买牛奶」的条目', `条数 ${before} -> ${after}`)
+  const item = items.nth(after - 1)
+  const title = (await item.getByTestId('todo-title').textContent()).trim()
+  expect(title === '买牛奶', '标题等于「买牛奶」', title)
+  const checked = await item.getByTestId('todo-toggle').isChecked()
+  expect(checked === false, '复选框未勾选', '已勾选')
+  const v = await p.getByTestId('todo-input').inputValue()
+  expect(v === '', '输入框为空', v)
+})

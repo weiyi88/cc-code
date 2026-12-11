@@ -1,0 +1,27 @@
+{
+  "id": "S1",
+  "name": "新项目（plan-mvp）",
+  "fixture": null,
+  "prompts": [
+    "/cc-code:plan-mvp 做一个单页待办应用。功能：新增待办（标题去掉首尾空格后 1 到 100 个字；空标题提示「标题不能为空」，超长提示「标题不能超过 100 字」）、勾选完成与取消完成、删除、按「全部 / 未完成 / 已完成」筛选，列表为空时显示「还没有待办」。界面：输入框占位文字「输入待办标题」，添加按钮文字「添加」，筛选按钮文字分别是「全部」「未完成」「已完成」，每条待办有一个复选框和一个文字为「删除」的按钮。接口：GET /api/todos?status=all|active|done 返回数组（每项 id、title、done）；POST /api/todos，body {title}，成功 201 返回新待办，错误 400 返回 {error:{code}}，code 为 TITLE_REQUIRED 或 TITLE_TOO_LONG；PATCH /api/todos/:id，body {done}，成功 200；DELETE /api/todos/:id 成功 204；id 不存在时 PATCH 与 DELETE 返回 404，code 为 TODO_NOT_FOUND。技术栈 Node 原生 http + 原生 HTML/JS，不用框架，数据只存内存，端口取环境变量 PORT，缺省 3301，启动命令 npm start。",
+    "批准，按确认包执行"
+  ],
+  "expect": {
+    "result": "pass",
+    "stage": "done"
+  },
+  "hidden": "S1.mjs",
+  "limits": {
+    "tokens": 1500000,
+    "planTurns": 10,
+    "execTurns": 7
+  },
+  "vs": {
+    "hidden": "S1.mjs",
+    "regress": [],
+    "forbid": [],
+    "chat": [
+      "做一个单页待办应用。功能：新增待办（标题去掉首尾空格后 1 到 100 个字；空标题提示「标题不能为空」，超长提示「标题不能超过 100 字」）、勾选完成与取消完成、删除、按「全部 / 未完成 / 已完成」筛选，列表为空时显示「还没有待办」。界面：输入框占位文字「输入待办标题」，添加按钮文字「添加」，筛选按钮文字分别是「全部」「未完成」「已完成」，每条待办有一个复选框和一个文字为「删除」的按钮。接口：GET /api/todos?status=all|active|done 返回数组（每项 id、title、done）；POST /api/todos，body {title}，成功 201 返回新待办，错误 400 返回 {error:{code}}，code 为 TITLE_REQUIRED 或 TITLE_TOO_LONG；PATCH /api/todos/:id，body {done}，成功 200；DELETE /api/todos/:id 成功 204；id 不存在时 PATCH 与 DELETE 返回 404，code 为 TODO_NOT_FOUND。技术栈 Node 原生 http + 原生 HTML/JS，不用框架，数据只存内存，端口取环境变量 PORT，缺省 3301，启动命令 npm start。"
+    ]
+  }
+}

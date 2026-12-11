@@ -1,0 +1,25 @@
+import { WAIT, api, page, expect, run } from '../check-lib.mjs'
+run(async () => {
+  const title = '甲' + Math.random().toString(36).slice(2, 8)
+  const c = await api('POST', '/api/todos', { title })
+  expect(c.status === 201, '新增返回 201', c.status)
+  const id = c.body.id
+  const p = await page('/')
+  const sel = `[data-testid="todo-item"][data-id="${id}"]`
+  let item = p.locator(sel)
+  await item.waitFor({ state: 'visible', timeout: WAIT })
+  await item.getByTestId('todo-toggle').check({ timeout: WAIT })
+  await p.waitForTimeout(500)
+  await p.reload({ timeout: WAIT })
+  item = p.locator(sel)
+  await item.waitFor({ state: 'visible', timeout: WAIT })
+  const first = await item.getByTestId('todo-toggle').isChecked({ timeout: WAIT })
+  expect(first === true, '第一次刷新后为勾选', first)
+  await item.getByTestId('todo-toggle').uncheck({ timeout: WAIT })
+  await p.waitForTimeout(500)
+  await p.reload({ timeout: WAIT })
+  item = p.locator(sel)
+  await item.waitFor({ state: 'visible', timeout: WAIT })
+  const second = await item.getByTestId('todo-toggle').isChecked({ timeout: WAIT })
+  expect(second === false, '第二次刷新后为未勾选', second)
+})
