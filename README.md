@@ -97,7 +97,7 @@
 ## 七、安装与开始
 
 ```
-/plugin marketplace add http://git.domob-inc.cn/ai-builder-project/cc-code.git
+/plugin marketplace add https://github.com/weiyi88/cc-code.git
 /plugin install cc-code
 ```
 
