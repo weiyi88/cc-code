@@ -51,7 +51,7 @@ scp .env.production <主机>:<部署目录>/.env && ssh <主机> 'chmod 600 <部
 
 ## 回滚
 
-把 tag 改回 §八「上一可用版本」的提交号 → `docker compose up -d`。数据库不回滚。
+把 tag 改回 第八章「上一可用版本」的提交号 → `docker compose up -d`。数据库不回滚。
 
 ## 日志（冒烟取证）
 
@@ -59,7 +59,7 @@ scp .env.production <主机>:<部署目录>/.env && ssh <主机> 'chmod 600 <部
 ssh <主机> 'cd <部署目录> && docker compose ps && docker compose logs --since 10m <服务>'
 ```
 
-应用按 project.md §七 输出 JSON 到 stdout，可按 `level` / `requestId` 过滤。
+应用按 .cc-code/deploy.md「日志」一节输出 JSON 到 stdout，可按 `level` / `requestId` 过滤。
 
 ## 常见坑
 

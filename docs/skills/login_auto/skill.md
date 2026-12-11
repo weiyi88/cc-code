@@ -1,15 +1,20 @@
 ---
+name: login_auto
 description: 一套现成方案装好登录注册：密码/谷歌/邮箱验证码+改密
 disable-model-invocation: true
 ---
 
 # Supabase Auth 通用登录系统实现指南
 
+> ⛔ **前置判定（先做，再做下面的一切）**：本 skill 只适用于用 Supabase 做认证的项目（`.cc-code/prd/_index.md`「端与形态」或现有代码里是 Supabase）。用的是其它提供方（公司单点登录 / Auth0 / Keycloak / Firebase / 自建）→ **整份不适用**：停下，告诉开发者需要另立方案，⛔ 不把本文件的 Next.js + Supabase 结构硬套到别的认证上。
+
 本 skill 是**与项目无关的通用登录逻辑指南**，适用于任意 Next.js + Supabase 项目。不绑定特定 i18n 框架、不绑定特定语言组合、不绑定特定 UI 库。三大场景全覆盖：
 
 - **登录**：邮箱密码 + OAuth (Google/GitHub)
 - **注册**：邮箱 + 验证码 + 密码 + 确认密码
 - **修改密码**（忘记密码/未登录）：邮箱 + 验证码 + 新密码
+
+> 后台端（shadcn-admin 基座，Vite 栈）只复用浏览器端部分（Supabase 浏览器客户端、校验函数、验证码三步逻辑、界面逻辑）；Next.js 专属的服务端客户端、中间件、Phase 3 回调路由不适用，OAuth 回调改由前端路由承接（规划时核实）；登录成功后把用户与令牌写进基座自带的认证状态仓库；基座的 Clerk 接入不保留。
 
 **邮件通道**：验证码邮件由 Supabase Auth 触发，经 Supabase 自定义 SMTP 接入 **Resend** 投递（不在代码里调 Resend API，不自造验证码存储）。
 
@@ -28,12 +33,12 @@ Step 3  环境盘点 + 询问 key
         检查: 依赖 / Supabase(URL+anon key, service_role可选)
               / Resend(API Key+发件域名) / OAuth(Client ID+Secret)
               / Dashboard(Confirm email关闭? SMTP配Resend? Redirect URLs? Providers?)
-        缺什么列清单 → 询问主人提供
+        缺什么列清单 → 询问开发者提供
 Step 4  整理改动清单
         输出表: 文件 | 现状 | 目标 | 动作
-Step 5  把改动清单交主人, 由主人走 cc-code 工作流落地
-        /cc-code:plan-feature (先 pm 后 architect 规划, 主人批准)
-        → /cc-code:agent-feature (dev 一次完整实现)
+Step 5  把改动清单交开发者, 由开发者走 cc-code 工作流落地
+        /cc-code:plan-feature (把改动清单作为需求, 开发者确认确认包)
+        → 自动开发、检测、修复, 在 pr 前停下
         (本 skill 只整理方案, 不写代码, 不派 agent)
 ```
 
@@ -43,7 +48,7 @@ Step 5  把改动清单交主人, 由主人走 cc-code 工作流落地
 
 ## 实现指南流程
 
-> 以下 Phase 是**给 dev 的实现指南**（经 `/cc-code:plan-feature` → `/cc-code:agent-feature` 由 `dev` 执行）。本 skill 的主控只整理方案，⛔ 不亲自创建 / 修改任何源码、配置或 `.cc-code/active/` 文件。
+> 以下 Phase 是**给 dev 的实现指南**（经 `/cc-code:plan-feature` → `/cc-code:agent-feature` 由 `dev` 执行）。本 skill 只整理方案，⛔ 亲自创建 / 修改任何源码、配置或 `.cc-code/` 下的文件。
 
 ```
 Phase 0 → Phase 1 → Phase 2 → Phase 3 → Phase 4
@@ -327,10 +332,10 @@ export function validateOtp(otp: string): boolean {
 ## Phase 2: 前端 UI
 
 > **视觉约束（本段只做静态扫描也适用，⛔ 不得绕过项目视觉门）：**
-> - Auth 页面的颜色、字号、间距、圆角、阴影只取项目主题与已选家族（数值来自 `.cc-code/active/design.md`，家族与主题入口来自 `.cc-code/active/project.md` §一.1）；⛔ 在主题入口之外写色值、⛔ 混第二套家族或第二套图标。
-> - 无锁定的设计规格（`design.md` 不存在或状态非「已锁定」）→ **停下，交回主控**（先生成或锁定风格，走 `plan-uiux`），⛔ 自行发明风格、⛔ 用示例样式充当项目风格。开工先以 `.cc-code/active/status.md` 的「风格：」为准：`已锁` → 放行（`design.md` §0 仍是「改版待实现」属 `agent-uiux` 收口过渡态，以坐标行为准，对应关系唯一出处 = `design.md` §0.2）；`已定未实现` → 停下交回主控走 `agent-uiux`。
+> - Auth 页面的颜色、字号、间距、圆角、阴影只取项目主题与已选组件库（数值来自 `.cc-code/design.md`）；⛔ 在主题入口之外写色值、⛔ 混第二套组件库或第二套图标。
+> - 项目没有 `.cc-code/design.md` → 先用 `/cc-code:plan-feature` 定视觉数值，⛔ 自行发明风格、⛔ 用示例样式充当项目风格。
 
-> 本 skill 不绑定 UI 库。下方代码用 React + 原生表单示例，项目只按自身已选的单一组件库家族适配（家族与版本见 `project.md` §一.1）。
+> 本 skill 不绑定 UI 库。下方代码用 React + 原生表单示例，项目只按自身已选的单一组件库家族适配（见 `.cc-code/prd/_index.md`「端与形态」）。
 
 ### 2.1 AuthModal 视图状态机
 
@@ -707,7 +712,7 @@ export async function GET(request: NextRequest) {
 
 ## Phase 4: 构建验证
 
-运行项目的构建命令（取自 `project.md` §六 测试基建契约；无契约则用项目现有的构建脚本）。
+运行项目的构建命令（取自 `.cc-code/prd/_index.md`「项目命令」；没有则用项目现有的构建脚本）。
 
 验证清单:
 - [ ] 构建通过，无 TypeScript 错误

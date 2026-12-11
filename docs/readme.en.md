@@ -1,34 +1,49 @@
 # cc-code
 
-> Version: **1.23.0** ｜ English ｜ [简体中文](./README.md)
+> [简体中文](./README.md) ｜ English
 
-> A minimalist development workflow system — puts the LLM into a "cognitive sandbox" so it becomes a precise, stable, traceable automated software machine.
+A development workflow plugin for Claude Code. **You only run three commands**: `plan-mvp`, `plan-feature`, `plan-debug`. Planning happens in plan mode with a single context that splits the request into modules, features and testable assertions; you approve once. Development, checking and fixing then run automatically and stop before the pull request with a final report.
 
-## What it is
+## Flow
 
-cc-code is a Claude Code plugin that turns AI coding into an exact, spec-driven pipeline: memory, state and rules live in static files under `.cc-code/` (never in model memory), and a strict role chain — **pm → uiux → architect → dev** — is orchestrated by a controller that only relays. Work is split by the module codes of the prd module list and executed dependency-driven: one Workflow call per feature, a module starts as soon as its prerequisites finish, and check scripts are organized per module and reused across runs. Everything is planned as requirement assertions, executed in one complete pass, and gated by `/cc-code:check-fix`, which accepts only machine verdicts from real scripts. The constitution: **only results matter** — generated code carries zero comments, because no human will review it.
+```
+ init (once per project)
+   │
+ plan-mvp / plan-feature / plan-debug     plan mode, read-only; one command gathers the context; write the package
+   │  hook: script validates the package, rejects it if incomplete
+   ▼
+ you approve: logic diagram / ASCII prototypes / change table   ("Yes, and use auto mode")
+   │  hook (or state.mjs submit after explicit approval when there is no plan mode): specs → .cc-code/
+   ▼
+ agent-* (automatic)   Workflow: all modules built in parallel against written contracts,
+   │                   checkers write scripts alongside (≤4 assertions each); shared pool min(16, CPU-2), devs first
+   ▼
+ check-fix (automatic) one gate command: install → register & lint scripts → vacuity check
+   │                   → build → start → run scripts → red-then-green (plan-feature / plan-debug:
+   │                   new assertions must fail on the old version); on failure triage → fix, ≤3 rounds
+   ▼
+ final report, stops before /cc-code:pr
+```
+
+## What gets stored
+
+Only what the code cannot tell: requirements with assertions, page prototypes with test ids, endpoint list, key decisions, project commands, design tokens, approved plans and the check scripts. Implementation details stay in the code.
+
+## Why it holds together
+
+| Goal | Mechanism |
+| --- | --- |
+| Fast | One planning context, no role relay; dependency-driven parallel builds; checkers only write scripts (one shared check-lib), the whole check stage is one gate command, halving main-session turns (the main session is 99% of tokens); reruns need no LLM |
+| Stable | Chain stage changes only through a state script; hooks inject the stage at session start, on every prompt and after compaction, and block stopping mid-chain |
+| Correct | Module → feature → assertion split enforced by script; independent checker writes scripts before seeing the code and never relaxes an assertion; a lint verifies each script really checks the test ids, quoted copy, error codes and status codes; scripts that still pass with no app running are rejected as vacuous; new assertions must fail on the pre-change version (red-then-green) |
 
 ## Install
 
-```bash
-/plugin marketplace add https://github.com/weiyi88/cc-code
+```
+/plugin marketplace add http://git.domob-inc.cn/ai-builder-project/cc-code.git
 /plugin install cc-code
-```
-
-## Quick start
-
-In any project root:
-
-```
 /cc-code:init
+/cc-code:plan-mvp <your idea>
 ```
 
-## Command lifecycle
-
-`plan-mvp` → `plan-uiux` (frontend) → `agent-mvp` (common module first, then modules dependency-driven) → `check-fix` → `pr` → `deploy`; iterations: `plan-feature` ⇄ `agent-feature`; restyling: `plan-uiux` ⇄ `agent-uiux`; bugs: `plan-debug` → (auto) `check-fix`.
-
-**Full documentation is maintained in the [Chinese README](./README.md).**
-
-## License
-
-MIT
+Current version: 2.2.0. The previous multi-role architecture is kept at tag `v1.27.8-final`. License: MIT.

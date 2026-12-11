@@ -1,4 +1,5 @@
 ---
+name: short
 description: 简单问题只回一句话（≤50 字），绝不啰嗦
 disable-model-invocation: true
 ---
