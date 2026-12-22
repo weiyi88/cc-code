@@ -1,6 +1,6 @@
 # cc-code 3.0.0 架构说明
 
-[返回 README](README.md) | [English README](README.en.md)
+[返回 README](../README.md) | [English README](../README.en.md)
 
 本文说明 3.0.0 的边界、状态、脚本职责与维护规则。它只描述本地工作区中已有的结构和行为；不给出未经实测的性能或基准数字。
 
