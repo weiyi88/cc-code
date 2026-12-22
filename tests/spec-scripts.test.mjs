@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { tempProject, seedPrd, node, write, INDEX, MODULE, plan } from './helpers.mjs';
+import { applyConfirmed, tempProject, seedPrd, node, write, INDEX, MODULE, plan } from './helpers.mjs';
 
 const TD = `# TD 待办
 
@@ -144,7 +144,7 @@ test('apply-plan 写 base.json：commit 为写入前 HEAD，asserts 为新增与
   assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/base.json')), false);
   const next = MODULE('LG', '登录', [['正常'], ['出错'], ['边界']]).replace('期望1', '期望一');
   const good = write(d, 'good.md', plan({ blocks: { 'prd/LG-登录.md': next } }));
-  const r = node('spec.mjs', ['apply-plan', good], d);
+  const r = applyConfirmed(d, good);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, new RegExp(`^BASE=${head}$`, 'm'));
   assert.match(r.out, /^BASE_ASSERTS=A-LG-1,A-LG-3$/m);
@@ -155,7 +155,7 @@ test('apply-plan 写 base.json：非 git 仓库与无提交时 commit 为 null�
   const blocks = { 'prd/_index.md': INDEX(), 'prd/COM-公共.md': MODULE('COM', '公共'), 'prd/LG-登录.md': MODULE('LG', '登录') };
   const d = tempProject({ git: false });
   const f = write(d, 'p.md', plan({ chain: 'plan-mvp', exec: 'agent-mvp', blocks }));
-  let r = node('spec.mjs', ['apply-plan', f], d);
+  let r = applyConfirmed(d, f, 'plan-mvp');
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /^BASE=null$/m);
   assert.deepEqual(base(d), { commit: null, asserts: ['A-COM-1', 'A-COM-2', 'A-LG-1', 'A-LG-2'] });
@@ -163,7 +163,7 @@ test('apply-plan 写 base.json：非 git 仓库与无提交时 commit 为 null�
   const e = tempProject({ git: false });
   execFileSync('git', ['init', '-q'], { cwd: e });
   const g = write(e, 'p.md', plan({ chain: 'plan-mvp', exec: 'agent-mvp', blocks }));
-  r = node('spec.mjs', ['apply-plan', g], e);
+  r = applyConfirmed(e, g, 'plan-mvp');
   assert.equal(r.code, 0, r.out);
   assert.equal(base(e).commit, null);
 });

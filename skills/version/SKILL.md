@@ -2,10 +2,11 @@
 name: version
 description: 核对插件、项目、线上三处版本，告诉你该不该更新（只读，不改任何文件）
 allowed-tools: Read, Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/version.sh)
-disable-model-invocation: true
 ---
 
 # /cc-code:version — 版本核对（只读，只升不降）
+
+> **调用不视为授权**：本命令只做只读核对并给建议；⛔ 自动升级插件、⛔ 自动运行 init、⛔ 修改任何文件。建议是否执行由开发者另行明确确认。
 
 运行：
 

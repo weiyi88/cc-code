@@ -2,11 +2,11 @@
 name: deploy
 description: 按部署契约把各组件发上线，上线冒烟验过才算数，出事一键回滚
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, WebFetch
-disable-model-invocation: true
 ---
 
 # /cc-code:deploy — 上线
 
+> **调用不视为授权**：先展示部署契约、目标环境与本次变更清单，取得开发者明确确认后才执行；调用本命令、选择本命令或泛泛同意方案都不等于授权。生产发布、生产迁移、改 DNS、删除资源、回滚逐项确认。
 > 事实来源：`.cc-code/deploy.md`（部署契约：组件 × 平台 × 密钥名 × 健康检查 × 回滚方式）。本命令只读它；缺了就和开发者逐项补齐后写入（这是本命令唯一会写的 `.cc-code/` 文件）。
 > 平台知识：`references/<平台>.md`，契约用到哪个平台只读哪一份；加平台 = 加一份文档。命令以官方文档为准，执行前有 Context7 就先查。
 

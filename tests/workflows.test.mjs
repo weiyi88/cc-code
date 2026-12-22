@@ -51,6 +51,24 @@ const okAnswer = label => (label.startsWith('开发:')
   : { module: label.slice(5), written: ['x'] });
 const noop = () => {};
 
+test('build：只为已完成且无待答问题的受管模块保存交接点', async () => {
+  const run = load('build.workflow.js');
+  const h = harness(label => {
+    if (label.startsWith('交接:')) return { out: 'CHECKPOINT=ok A' };
+    if (label === '开发:B') return { module: 'B', complete: false, files: [] };
+    if (label === '开发:C') return { ...okAnswer(label), questions: [{ implemented: false }] };
+    return okAnswer(label);
+  });
+  const modules = ['A', 'B', 'C'].map(c => mod(c));
+  const taskId = 'task-20261223-111111-1234abcd';
+  const r = await run({ modules, taskId }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.deepEqual(r.done, ['A']);
+  const receipts = h.calls.filter(c => c.opts.agentType === 'cc-code:runner');
+  assert.equal(receipts.length, 1);
+  assert.ok(receipts[0].prompt.includes(`checkpoint ${taskId} A`));
+  assert.ok(h.events.indexOf('end:开发:A') < h.events.indexOf('start:交接:A'));
+});
+
 test('build：契约先行，所有模块不等依赖同时开工', async () => {
   const run = load('build.workflow.js');
   const h = harness(okAnswer, () => 20);
@@ -300,6 +318,46 @@ test('fix diagnose：只派检测员诊断，不派 dev', async () => {
   const res = await run({ mode: 'diagnose', modules: [{ code: 'A', file: 'a.md', failures: [{ id: 'A-A-1', output: 'x' }] }] }, h.agent, h.parallel, h.pipeline, () => {}, () => {});
   assert.equal(res.mode, 'diagnose');
   assert.deepEqual(Object.keys(h.byLabel), ['诊断:A']);
+});
+
+test('build：检测员未返回、漏报或 blocked 都落进 scriptReports.blocked，原因不丢', async () => {
+  const run = load('build.workflow.js');
+  const scriptWork = [part('A', 1, ['A-A-1', 'A-A-2', 'A-A-3'])];
+  let h = harness(label => (label.startsWith('检测脚本:') ? null : okAnswer(label)));
+  let res = await run({ modules: [], scriptWork }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.deepEqual(res.scriptReports[0].written, []);
+  assert.deepEqual(res.scriptReports[0].blocked.map(b => b.id), ['A-A-1', 'A-A-2', 'A-A-3']);
+  assert.ok(res.scriptReports[0].blocked.every(b => /没有返回结果/.test(b.reason)));
+
+  h = harness(label => (label.startsWith('检测脚本:')
+    ? { module: 'A', written: ['A-A-1', 'A-A-1', 'OTHER', '', null], blocked: [{ id: 'A-A-2', reason: '写不成：缺路由' }] }
+    : okAnswer(label)));
+  res = await run({ modules: [], scriptWork }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.deepEqual(res.scriptReports[0].written, ['A-A-1', 'OTHER']);
+  assert.deepEqual(res.scriptReports[0].blocked.map(b => b.id), ['A-A-2', 'A-A-3']);
+  assert.equal(res.scriptReports[0].blocked[0].reason, '写不成：缺路由');
+  assert.match(res.scriptReports[0].blocked[1].reason, /漏报/);
+
+  h = harness(label => (label.startsWith('检测脚本:')
+    ? { module: 'A', written: [], blocked: ['A-A-1', 'A-A-2', 'A-A-3'] }
+    : okAnswer(label)));
+  res = await run({ modules: [], scriptWork }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.deepEqual(res.scriptReports[0].blocked.map(b => b.id), ['A-A-1', 'A-A-2', 'A-A-3']);
+  assert.ok(res.scriptReports[0].blocked.every(b => /写不成/.test(b.reason)));
+});
+
+test('build：检测员返回非对象或报告缺字段时按漏报补齐 blocked，不丢预期断言', async () => {
+  const run = load('build.workflow.js');
+  const scriptWork = [part('A', 1, ['A-A-1']), part('A', 2, ['A-A-2'])];
+  const h = harness(label => (label.startsWith('检测脚本:')
+    ? (label.includes('#1') ? ['bad'] : { module: 'A' })
+    : okAnswer(label)));
+  const res = await run({ modules: [], scriptWork }, h.agent, h.parallel, h.pipeline, noop, noop);
+  assert.deepEqual(res.scriptReports.map(r => r.part), [1, 2]);
+  assert.deepEqual(res.scriptReports[0].blocked.map(b => b.id), ['A-A-1']);
+  assert.match(res.scriptReports[0].blocked[0].reason, /没有返回结果/);
+  assert.deepEqual(res.scriptReports[1].blocked.map(b => b.id), ['A-A-2']);
+  assert.match(res.scriptReports[1].blocked[0].reason, /漏报/);
 });
 
 test('工作流脚本不用 Date.now / Math.random / new Date()（会破坏续跑）', () => {

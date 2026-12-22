@@ -1,10 +1,11 @@
 ---
 name: project_resume
-description: 扫描代码库，替你写一段项目介绍文案
-disable-model-invocation: true
+description: 扫描代码库，替你写一段项目介绍文案（只读，不写文件、不执行）
 ---
 
 # 项目介绍生成指南
+
+> **只读、调用不视为授权**：只读取项目文件并输出文案；可运行只读事实索引 `node ${CLAUDE_PLUGIN_ROOT}/scripts/facts.mjs` 获取文件与模块归属；⛔ 写文件、修改代码、进入规划或执行其它命令性操作。
 
 ## 目标
 
@@ -20,6 +21,15 @@ disable-model-invocation: true
 2. `prisma/schema.prisma` — 获取数据模型、数据库类型
 3. `CLAUDE.md` 或 `README.md` — 获取项目描述和功能说明
 4. `app/` 目录结构 — 了解主要功能模块
+
+需要精简文件清单、目录归属或已有模块时，按需运行只读事实索引（只取当前相关范围，⛔ 常驻全文）：
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/facts.mjs --path <相关目录或文件>
+node ${CLAUDE_PLUGIN_ROOT}/scripts/facts.mjs --module <模块码...>
+```
+
+它实时列出 Git 跟踪与未忽略文件名、prd 模块与写入归属，并明确 total / shown / truncated 与排除计数；不读业务内容、不写文件、不触发执行。结果只作线索，技术栈与功能仍以 `package.json`、README 等原文为准。
 
 同时从项目配置中获取：
 - 项目域名/URL（从 NEXTAUTH_URL、vercel 配置、或 CLAUDE.md 中提取）

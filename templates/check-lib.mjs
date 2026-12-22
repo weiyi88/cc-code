@@ -5,6 +5,7 @@ export const BASE = process.env.CC_BASE_URL || 'http://localhost:3000';
 export const WAIT = /^\d+$/.test(process.env.CC_WAIT_MS || '') && Number(process.env.CC_WAIT_MS) > 0 ? Number(process.env.CC_WAIT_MS) : 10000;
 
 class CheckError extends Error {}
+class AssertionFailure extends CheckError {}
 
 const apps = [];
 let browser = null;
@@ -33,7 +34,7 @@ function url(path, base) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export function expect(cond, want, got) {
-  if (!cond) throw new CheckError(oneLine(`期望 ${show(want)}，实际 ${show(got)}`));
+  if (!cond) throw new AssertionFailure(oneLine(`期望 ${show(want)}，实际 ${show(got)}`));
 }
 
 export async function api(method, path, body, opts = {}) {
@@ -76,7 +77,7 @@ export async function page(path = '/', opts = {}) {
     const chromium = await loadChromium();
     browser = await chromium.launch({ channel: process.env.CC_BROWSER_CHANNEL || undefined });
   }
-  const p = await browser.newPage();
+  const p = await browser.newPage(opts.viewport ? { viewport: opts.viewport } : {});
   p.setDefaultTimeout(WAIT);
   p.setDefaultNavigationTimeout(WAIT);
   await p.goto(url(path, opts.base));
@@ -183,7 +184,7 @@ export async function run(fn) {
   try {
     await Promise.race([Promise.resolve().then(fn), failed]);
   } catch (e) {
-    code = 1;
+    code = process.env.CC_VERIFY_RED === '1' && e instanceof AssertionFailure ? 42 : 1;
     line = e instanceof CheckError ? e.message : oneLine(`期望 操作成功，实际 ${String((e && e.message) || e).split('\n')[0]}`);
   }
   clearTimeout(timer);

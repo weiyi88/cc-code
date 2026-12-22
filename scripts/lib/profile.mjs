@@ -10,9 +10,10 @@ import path from 'node:path';
 
 export const SCHEMA = [
   { key: 'workflow.concurrency', default: 'auto', type: 'auto-int', min: 1, max: 16, env: 'CC_CONCURRENCY', desc: '开发与检测员共用的槽位数；auto = min(16, CPU 核数 − 2)' },
-  { key: 'workflow.fixRounds', default: 3, type: 'int', min: 1, max: 10, env: 'CC_FIX_ROUNDS', desc: 'check-fix 修复最多几轮' },
-  { key: 'workflow.scriptRounds', default: 2, type: 'int', min: 1, max: 5, env: 'CC_SCRIPT_ROUNDS', desc: '检测脚本不合格时最多重写几次' },
+  { key: 'workflow.fixRounds', default: 3, type: 'int', min: 1, max: 10, env: 'CC_FIX_ROUNDS', desc: '累计失败上限（旧值超过 3 按 3 执行，含首次失败）' },
+  { key: 'workflow.scriptRounds', default: 2, type: 'int', min: 1, max: 5, env: 'CC_SCRIPT_ROUNDS', desc: '旧版兼容项；脚本重写共用任务失败上限，不另计轮数' },
   { key: 'check.timeoutSeconds', default: 60, type: 'int', min: 1, max: 600, env: 'CC_CHECK_TIMEOUT', desc: '单个检测脚本硬超时（秒）' },
+  { key: 'check.parallelism', default: 1, type: 'int', min: 1, max: 16, env: 'CC_CHECK_PARALLELISM', desc: '同一模块内并行运行的检测脚本数（1 = 串行）' },
   { key: 'check.startTimeoutSeconds', default: 120, type: 'int', min: 1, max: 900, env: 'CC_START_TIMEOUT', desc: '等待应用启动的上限（秒）' },
   { key: 'check.waitMs', default: 10000, type: 'int', min: 1000, max: 60000, env: 'CC_WAIT_MS', desc: '检测脚本每次等待的上限（毫秒）' },
   { key: 'check.browserChannel', default: 'auto', type: 'option', options: ['auto', 'chrome', 'msedge', 'bundled'], env: 'CC_BROWSER_CHANNEL', desc: '浏览器：auto 自动探测系统 Chrome；bundled = playwright 自带 chromium' },

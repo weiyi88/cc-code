@@ -54,7 +54,13 @@ test('rerun：失败行带断言号与原因；首次失败重试通过标 FLAKY
   assert.match(r.out, /FAIL A-LG-2 期望 \/dashboard，实际 \/login/);
   assert.match(r.out, /FLAKY A-LG-3/);
   assert.match(r.out, /RERUN modules=1 failed=1/);
-  assert.match(bash('check-scope.sh', ['rerun', 'XX'], d).out, /RERUN modules=0 failed=0/);
+  const empty = bash('check-scope.sh', ['rerun', 'XX'], d);
+  assert.equal(empty.code, 2, empty.out);
+  assert.match(empty.out, /^MISSING XX\/modules$/m);
+  assert.match(empty.out, /^INCOMPLETE XX 覆盖为空$/m);
+  assert.match(empty.out, /^RUNMOD XX MISSING /m);
+  assert.match(empty.out, /^RERUN modules=1 failed=1$/m);
+  assert.doesNotMatch(empty.out, /=== XX PASS/);
 });
 
 test('assertions：无远端时取全部断言；有远端时只取本次改动', () => {
@@ -113,7 +119,7 @@ test('covers-write：同一模块 8 个并发登记，covers.list 恰好 8 行�
   assert.equal(fs.existsSync(path.join(d, '.cc-code/test/check/LG/.covers.lock')), false);
 });
 
-test('rerun：脚本超时连同子进程一起杀掉，报超时并照常重试', () => {
+test('rerun：脚本超时连同子进程一起杀掉，归为 INCOMPLETE 而非业务失败', () => {
   const d = tempProject();
   tenAsserts(d);
   const secs = `300.${process.pid}${Date.now() % 1000}`;
@@ -126,8 +132,12 @@ test('rerun：脚本超时连同子进程一起杀掉，报超时并照常重试
   const left = spawnSync('pgrep', ['-f', tag], { encoding: 'utf8' }).stdout.trim();
   if (left) spawnSync('pkill', ['-KILL', '-f', tag]);
   assert.ok(elapsed < 15000, `rerun 用时 ${elapsed}ms`);
-  assert.equal(r.status, 1);
-  assert.match(r.stdout, /FAIL A-LG-1 超时（>2 秒）/);
+  assert.equal(r.status, 2, r.stdout);
+  assert.match(r.stdout, /^=== LG INCOMPLETE$/m);
+  assert.match(r.stdout, /^INCOMPLETE LG 脚本故障或未运行$/m);
+  assert.match(r.stdout, /^OUT FAIL A-LG-1 超时（>2 秒）$/m);
+  assert.match(r.stdout, /^RUNMOD LG INCOMPLETE total=1 failed=1 expected=1$/m);
+  assert.doesNotMatch(r.stdout, /=== LG PASS/);
   assert.equal(left, '');
 });
 
@@ -266,7 +276,29 @@ test('redgreen：旧版本上新断言失败记 RED、两版都过记 GREEN（�
   assert.match(r2.out, /^REDGREEN=ok$/m);
 });
 
-test('redgreen：启动命令取项目命令「启动」行；旧版本起不来 → 全部 RED + old-app-down', () => {
+test('redgreen：操作异常和带输出的非零退出不是业务断言失败', () => {
+  const { d, c1 } = redgreenRepo();
+  write(d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: c1, asserts: ['A-LG-1', 'A-LG-2'] }));
+  write(d, '.cc-code/test/check/LG/A-LG-1.mjs', "import { run } from '../check-lib.mjs'; run(async () => { throw new Error('启动异常'); });");
+  write(d, '.cc-code/test/check/LG/A-LG-2.mjs', "console.log('期望 成功，实际 故障'); process.exit(1);");
+  const r = runEnv(['redgreen'], d, { CC_START_CMD: 'node server.js' });
+  assert.equal(r.code, 1, r.out);
+  for (const n of [1, 2]) assert.match(r.out, new RegExp(`^UNVERIFIED A-LG-${n} 脚本故障`, 'm'));
+  assert.doesNotMatch(r.out, /^RED /m);
+});
+
+test('redgreen：双确认后的修复必须有可复现断言，功能变更新增断言必须有旧版', () => {
+  const d = tempProject();
+  for (const [chain, asserts] of [['plan-debug', []], ['plan-feature', ['A-LG-1']]]) {
+    write(d, '.cc-code/.runtime/state.json', JSON.stringify({ taskId: 't', chain, pendingApplied: true }));
+    write(d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: null, asserts }));
+    const r = bash('check-scope.sh', ['redgreen'], d);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /^REDGREEN=unverified$/m);
+  }
+});
+
+test('redgreen：启动命令取项目命令「启动」行；旧版本起不来 → UNVERIFIED + REDGREEN=unverified，不算 RED', () => {
   const { d, c1, git } = redgreenRepo();
   write(d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: c1, asserts: ['A-LG-1', 'A-LG-2'] }));
   const idx = path.join(d, '.cc-code/prd/_index.md');
@@ -278,15 +310,15 @@ test('redgreen：启动命令取项目命令「启动」行；旧版本起不来
   assert.equal(r.status, 1, r.stdout);
   assert.match(r.stdout, /^GREEN A-LG-2$/m);
   r = spawnSync('bash', [S('check-scope.sh'), 'redgreen'], { cwd: d, encoding: 'utf8', env: { ...clean, ...env, CC_START_CMD: 'exit 3' } });
-  assert.equal(r.status, 0, r.stdout);
-  assert.match(r.stdout, /^RED A-LG-1$/m);
-  assert.match(r.stdout, /^RED A-LG-2$/m);
-  assert.match(r.stdout, /^REDGREEN=old-app-down$/m);
-  assert.match(r.stdout, /^REDGREEN=ok$/m);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /^UNVERIFIED A-LG-1 旧版应用未启动$/m);
+  assert.match(r.stdout, /^UNVERIFIED A-LG-2 旧版应用未启动$/m);
+  assert.match(r.stdout, /^REDGREEN=unverified$/m);
+  assert.doesNotMatch(r.stdout, /^RED /m);
   assert.equal(git('worktree', 'list').split('\n').length, 1);
 });
 
-test('redgreen：没有 base.json / commit 为 null / 断言为空 / 提交不存在 → skip', () => {
+test('redgreen：没有 base.json / commit 为 null / 断言为空 → skip；提交不存在 → UNVERIFIED 阻止通过', () => {
   const d = tempProject();
   tenAsserts(d);
   const skip = () => {
@@ -300,5 +332,103 @@ test('redgreen：没有 base.json / commit 为 null / 断言为空 / 提交不�
   write(d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: 'abc', asserts: [] }));
   skip();
   write(d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: 'deadbeefdeadbeef', asserts: ['A-LG-1'] }));
-  skip();
+  const r = bash('check-scope.sh', ['redgreen'], d);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^UNVERIFIED A-LG-1 基线提交不存在$/m);
+  assert.match(r.out, /^REDGREEN=unverified$/m);
+  assert.doesNotMatch(r.out, /REDGREEN=skip/);
+});
+
+test('redgreen：只有缺脚本 → MISSING + REDGREEN=missing，不算 RED；脚本抛错 / 超时 → UNVERIFIED；worktree 建不起来 → UNVERIFIED', () => {
+  const a = redgreenRepo();
+  write(a.d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: a.c1, asserts: ['A-LG-3'] }));
+  let r = runEnv(['redgreen'], a.d, { CC_START_CMD: 'node server.js', CC_CHECK_TIMEOUT: '20' });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^MISSING A-LG-3$/m);
+  assert.match(r.out, /^REDGREEN=missing 1$/m);
+  assert.doesNotMatch(r.out, /^RED /m);
+
+  const b = redgreenRepo();
+  write(b.d, '.cc-code/test/check/LG/A-LG-1.mjs', 'throw new Error("boom")\n');
+  assert.equal(bash('check-scope.sh', ['covers-write', 'LG', 'A-LG-1', '.cc-code/test/check/LG/A-LG-1.mjs'], b.d).code, 0);
+  write(b.d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: b.c1, asserts: ['A-LG-1'] }));
+  r = runEnv(['redgreen'], b.d, { CC_START_CMD: 'node server.js', CC_CHECK_TIMEOUT: '20' });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^UNVERIFIED A-LG-1 脚本故障$/m);
+  assert.match(r.out, /^REDGREEN=unverified$/m);
+  assert.doesNotMatch(r.out, /^RED /m);
+
+  const c = redgreenRepo();
+  write(c.d, '.cc-code/test/check/LG/A-LG-1.mjs', 'setInterval(() => {}, 1000)\n');
+  assert.equal(bash('check-scope.sh', ['covers-write', 'LG', 'A-LG-1', '.cc-code/test/check/LG/A-LG-1.mjs'], c.d).code, 0);
+  write(c.d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: c.c1, asserts: ['A-LG-1'] }));
+  r = runEnv(['redgreen'], c.d, { CC_START_CMD: 'node server.js', CC_CHECK_TIMEOUT: '2' });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^UNVERIFIED A-LG-1 断言脚本超时$/m);
+  assert.match(r.out, /^REDGREEN=unverified$/m);
+  assert.doesNotMatch(r.out, /^RED /m);
+
+  const e = redgreenRepo();
+  write(e.d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: e.c1, asserts: ['A-LG-1', 'A-LG-2'] }));
+  write(e.d, '.git/worktrees', 'block\n');
+  try {
+    r = runEnv(['redgreen'], e.d, { CC_START_CMD: 'node server.js', CC_CHECK_TIMEOUT: '20' });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /^UNVERIFIED A-LG-1 无法建立旧版本工作区$/m);
+    assert.match(r.out, /^UNVERIFIED A-LG-2 无法建立旧版本工作区$/m);
+    assert.match(r.out, /^REDGREEN=unverified$/m);
+    assert.equal(r.out.split('\n').filter(l => l.startsWith('RED ')).length, 0);
+  } finally {
+    try { fs.unlinkSync(path.join(e.d, '.git/worktrees')); } catch {}
+  }
+});
+
+test('rerun：缺 run.sh、脚本被删、输出结构异常（漏跑 / 0 失败 / 失败行不符 / 无 TOTAL / 异常退出）都不能算通过', () => {
+  const d = tempProject();
+  tenAsserts(d);
+  write(d, '.cc-code/test/check/LG/A-LG-1.mjs', 'process.exit(0)\n');
+  bash('check-scope.sh', ['covers-write', 'LG', 'A-LG-1', '.cc-code/test/check/LG/A-LG-1.mjs'], d);
+  const runSh = path.join(d, '.cc-code/test/check/LG/run.sh');
+  const script = path.join(d, '.cc-code/test/check/LG/A-LG-1.mjs');
+  const cases = [
+    { body: 'echo "FAIL A-LG-1 bad"; echo "TOTAL=1 FAILED=0"; exit 0\n', expect: /INCOMPLETE LG 退出码 0 但存在失败/ },
+    { body: 'echo "TOTAL=0 FAILED=0"; exit 0\n', expect: /INCOMPLETE LG 实际检测 0 项，覆盖 1 项/ },
+    { body: 'echo "TOTAL=1 FAILED=0"; exit 1\n', expect: /INCOMPLETE LG 退出码 1 但失败数为 0/ },
+    { body: 'echo "TOTAL=1 FAILED=1"; exit 1\n', expect: /INCOMPLETE LG 失败行 0 与 FAILED=1 不一致/ },
+    { body: 'echo "FAIL A-LG-1 bad"; echo "TOTAL=1 FAILED=1"; exit 1\n', expect: null },
+    { body: 'echo "FAIL A-LG-1 bad"; exit 1\n', expect: /INCOMPLETE LG 检测输出缺少 TOTAL/ },
+    { body: 'echo "TOTAL=0 FAILED=0"; exit 0\n', expect: /INCOMPLETE LG 实际检测 0 项，覆盖 1 项/ },
+    { body: 'echo "TOTAL=1 FAILED=0"; exit 2\n', expect: /INCOMPLETE LG 异常退出码 2/ },
+  ];
+  try {
+    for (const c of cases) {
+      write(d, '.cc-code/test/check/LG/run.sh', c.body);
+      const r = bash('check-scope.sh', ['rerun', 'LG'], d);
+      if (c.expect) {
+        assert.equal(r.code, 2, r.out);
+        assert.match(r.out, c.expect);
+        assert.doesNotMatch(r.out, /=== LG PASS/);
+        assert.match(r.out, /^RERUN modules=1 failed=1$/m);
+      } else {
+        assert.equal(r.code, 1, r.out);
+        assert.match(r.out, /^=== LG FAIL$/m);
+        assert.match(r.out, /^FAIL A-LG-1 bad$/m);
+        assert.match(r.out, /^RUNMOD LG FAIL total=1 failed=1 expected=1$/m);
+      }
+    }
+    fs.unlinkSync(runSh);
+    let r = bash('check-scope.sh', ['rerun', 'LG'], d);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /^MISSING LG\/run$/m);
+    assert.match(r.out, /^RUNMOD LG MISSING /m);
+    bash('check-scope.sh', ['covers-write', 'LG', 'A-LG-1', '.cc-code/test/check/LG/A-LG-1.mjs'], d);
+    fs.unlinkSync(script);
+    r = bash('check-scope.sh', ['rerun', 'LG'], d);
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.out, /^MISSING A-LG-1$/m);
+    assert.match(r.out, /^INCOMPLETE LG 脚本缺失或未登记$/m);
+    assert.doesNotMatch(r.out, /=== LG PASS/);
+  } finally {
+    if (!fs.existsSync(runSh)) write(d, '.cc-code/test/check/LG/run.sh', '#!/usr/bin/env bash\necho "TOTAL=0 FAILED=0"\n');
+  }
 });

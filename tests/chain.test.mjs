@@ -11,7 +11,21 @@ const chain = new AsyncFunction('args', 'agent', 'parallel', 'pipeline', 'phase'
 
 const MODS_JSON = JSON.stringify([{ code: 'TD', file: '.cc-code/prd/TD-x.md', write: ['src/td/'] }, { code: 'COM', file: '.cc-code/prd/COM-x.md', write: ['src/'] }]);
 
-function harness({ gates = [], build, fix = () => ({ mode: 'round', results: [] }), diag = () => ({ mode: 'diagnose', results: [{ module: 'TD', items: [{ id: 'A-TD-2', cause: 'c', fix: 'f' }] }] }), green, owners = [] } = {}) {
+function scriptOK(a) {
+  const list = (Array.isArray(a.scriptWork) ? a.scriptWork : []).filter(w => Array.isArray(w.ids) && w.ids.length);
+  return { done: [], suspended: [], devReports: [], scriptReports: list.map(w => ({ module: w.code, part: w.part, written: w.ids, blocked: [] })) };
+}
+
+function defaultBuild(a) {
+  if (Array.isArray(a.scriptWork) && a.scriptWork.length) return scriptOK(a);
+  return { done: ['TD'], suspended: [], devReports: [{ module: 'TD', files: ['f'], complete: true, questions: [] }], scriptReports: [] };
+}
+
+function devOnly(fn) {
+  return (a, stage) => (stage === 'script' ? scriptOK(a) : fn(a));
+}
+
+function harness({ gates = [], build, fix = () => ({ mode: 'round', results: [] }), diag = () => ({ mode: 'diagnose', results: [{ module: 'TD', items: [{ id: 'A-TD-2', cause: 'c', fix: 'f' }] }] }), green, owners = [], preflight = ['PREFLIGHT=ok'], events = [] } = {}) {
   const cmds = [];
   const agents = [];
   const flows = [];
@@ -21,48 +35,74 @@ function harness({ gates = [], build, fix = () => ({ mode: 'round', results: [] 
     if (opts.agentType === 'cc-code:runner') {
       const cmd = prompt.split('\n').pop();
       cmds.push(cmd);
-      if (cmd.includes(' gate-start')) return { out: ['MODULES=TD,COM', 'ESCALATE=no', 'SUSPENDED=', `MODULES_JSON=${MODS_JSON}`, ...(gates[g++] || ['GATE=pass 1/1']), 'EXIT=0'].join("\n") };
+      if (cmd.includes(' preflight')) { events.push('preflight'); return { out: [...preflight, 'EXIT=0'].join("\n") }; }
+      if (cmd.includes(' gate-start')) { events.push('gate-start'); return { out: ['MODULES=TD,COM', 'ESCALATE=no', 'SUSPENDED=', `MODULES_JSON=${MODS_JSON}`, ...(gates[g++] || ['GATE=pass 1/1']), 'EXIT=0'].join("\n") }; }
       if (cmd.includes(' modules')) return { out: [MODS_JSON, 'EXIT=0'].join("\n") };
       if (cmd.includes(' regress')) return { out: ['MODULES=TD,COM', 'ESCALATE=no', 'SUSPENDED=', 'EXIT=0'].join("\n") };
-      if (cmd.includes('gate --stage')) return { out: [...(gates[g++] || ['GATE=pass 1/1']), 'EXIT=0'].join("\n") };
+      if (cmd.includes('gate --stage')) { events.push('gate-stage'); return { out: [...(gates[g++] || ['GATE=pass 1/1']), 'EXIT=0'].join("\n") }; }
       if (cmd.includes('OWNER')) return { out: [...owners, 'EXIT=0'].join("\n") };
       if (cmd.includes(' finish pass')) return { out: ['FINISH=pass report=.cc-code/.runtime/report.json', 'EXIT=0'].join("\n") };
       if (cmd.includes(' finish fail')) return { out: ['FINISH=fail report=.cc-code/.runtime/report.json', 'EXIT=1'].join("\n") };
       return { out: ['EXIT=0'].join("\n") };
     }
+    events.push(`agent:${opts.label || ''}`);
     if (opts.label === '诊断:GREEN') return green ? green() : { items: [] };
     return { files: ['x'] };
   }
   async function workflow(ref, a) {
     flows.push({ ref: ref.scriptPath, args: a });
-    if (ref.scriptPath.endsWith('build.workflow.js')) return build ? build(a) : { done: ['TD'], suspended: [], devReports: [{ module: 'TD', files: ['f'], complete: true, questions: [] }], scriptReports: [] };
+    if (ref.scriptPath.endsWith('build.workflow.js')) {
+      const stage = (!Array.isArray(a.modules) || !a.modules.length) && Array.isArray(a.scriptWork) && a.scriptWork.length ? 'script' : 'dev';
+      events.push(`build:${stage}`);
+      return build ? build(a, stage) : defaultBuild(a);
+    }
     return a.mode === 'diagnose' ? diag(a) : fix(a);
   }
   const parallel = thunks => Promise.all(thunks.map(t => t().catch(() => null)));
-  return { agent, workflow, parallel, cmds, agents, flows };
+  return { agent, workflow, parallel, cmds, agents, flows, events };
 }
 
 const base = { projectRoot: '/p', pluginRoot: '/plug', modules: [{ code: 'TD', name: '待办', deps: ['COM'], write: ['src/td/'], file: '.cc-code/prd/TD-x.md' }], scriptWork: [{ code: 'TD', part: 1, ids: ['A-TD-9'] }], concurrency: 4, waitMs: 10000 };
 const go = (h, extra = {}) => chain({ ...base, mode: 'feature', ...extra }, h.agent, h.parallel, null, () => {}, () => {}, h.workflow);
 
-test('chain：开发 → 推进阶段 → gate 两段 → 通过 → finish pass 只标本次开发的模块；返回小对象', async () => {
+test('chain：先写脚本并 preflight，再开发 → 推进阶段 → gate 两段 → 通过 → finish pass 只标本次开发的模块；返回小对象', async () => {
   const h = harness({ gates: [['GATE=prepared 3'], ['GATE=pass 3/3']] });
   const r = await go(h);
   assert.equal(r.status, 'pass');
   assert.equal(r.report, '.cc-code/.runtime/report.json');
-  assert.equal(h.flows[0].ref, '/p/.cc-code/.runtime/workflows/build.workflow.js');
-  assert.match(h.cmds[0], /spec\.mjs" gate-start --advance 2>/);
+  const builds = h.flows.filter(f => f.ref.endsWith('build.workflow.js'));
+  assert.equal(builds.length, 2);
+  assert.deepEqual(builds[0].args.modules, []);
+  assert.deepEqual(builds[0].args.scriptWork, base.scriptWork);
+  assert.deepEqual(builds[1].args.scriptWork, []);
+  assert.deepEqual(builds[1].args.modules, base.modules);
+  assert.match(h.cmds[0], /spec\.mjs" preflight 2>/);
+  assert.match(h.cmds[1], /spec\.mjs" gate-start --advance 2>/);
+  const order = ['build:script', 'preflight', 'build:dev', 'gate-start', 'gate-stage'];
+  assert.deepEqual(h.events.filter(e => order.includes(e)), order);
   const gates = h.cmds.filter(c => c.includes('gate --stage'));
   assert.equal(gates.length, 1);
   assert.match(gates[0], /gate --stage run TD COM 2>/);
-  assert.equal(h.agents.filter(x => x.opts.agentType === 'cc-code:runner').length, 3);
+  assert.equal(h.agents.filter(x => x.opts.agentType === 'cc-code:runner').length, 4);
   assert.match(h.cmds.find(c => c.includes('finish')), /finish pass --scope ".+" --note "检测全部通过" --modules "TD"/);
   assert.ok(JSON.stringify(r).length < 600);
   for (const a of h.agents.filter(x => x.opts.agentType === 'cc-code:runner')) assert.equal(a.opts.effort, 'low');
 });
 
+test('chain：受管任务部分或全部交接后，预检与回归仍覆盖全任务，收尾不局限于续派模块', async () => {
+  for (const modules of [base.modules, []]) {
+    const h = harness({ gates: [['GATE=prepared 3'], ['GATE=pass 3/3']] });
+    const r = await go(h, { taskId: 'task-20261223-111111-1234abcd', modules, scriptWork: [] });
+    assert.equal(r.status, 'pass');
+    assert.deepEqual(h.events, ['preflight', ...(modules.length ? ['build:dev'] : []), 'gate-start', 'gate-stage']);
+    assert.ok(h.cmds.some(c => c.includes('gate-start --advance')));
+    assert.ok(h.cmds.some(c => c.includes('gate --stage run TD COM')));
+    assert.doesNotMatch(h.cmds.find(c => c.includes('finish pass')), /--modules/);
+  }
+});
+
 test('chain：dev 有没实现的疑问 → 提前返回 questions，不进检测', async () => {
-  const h = harness({ build: () => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: [], complete: false, questions: [{ question: 'q', recommend: 'r', implemented: false }, { question: 'q2', recommend: 'r2', implemented: true }] }], scriptReports: [] }) });
+  const h = harness({ build: devOnly(() => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: [], complete: false, questions: [{ question: 'q', recommend: 'r', implemented: false }, { question: 'q2', recommend: 'r2', implemented: true }] }], scriptReports: [] })) });
   const r = await go(h);
   assert.equal(r.status, 'questions');
   assert.equal(r.questions.length, 1);
@@ -75,7 +115,7 @@ test('chain：失败 → fix；失败集合相同 → 先诊断再修（带方�
   const h = harness({ gates: [['GATE=prepared 3'], fail('fix 1/2'), ['GATE=prepared 3'], fail('diagnose 2/2'), ['GATE=prepared 3'], fail('stop 2/2')] });
   const r = await go(h);
   assert.equal(r.status, 'fail');
-  assert.match(r.reason, /修复轮数用完.*A-TD-2/);
+  assert.match(r.reason, /HUMAN_REQUIRED NEXT=stop 2\/2.*A-TD-2/);
   const fx = h.flows.filter(f => f.ref.endsWith('fix.workflow.js'));
   assert.deepEqual(fx.map(f => f.args.mode), ['round', 'diagnose', 'round']);
   assert.equal(fx[0].args.baseUrl, 'http://localhost:9');
@@ -104,7 +144,7 @@ test('chain：有注释 → 按 gate.json 的归属模块交修复', async () =>
   assert.equal(fx.args.modules[0].code, 'TD');
 });
 
-test('chain：GREEN 脚本太松 → 收紧重写一次；仍 GREEN → fail；旧版本已具备 → pass 并列出', async () => {
+test('chain：GREEN 脚本太松 → 收紧重写一次；仍 GREEN → fail；旧版本已具备 → 列出但不替代验收', async () => {
   let h = harness({ gates: [['GATE=prepared 2'], ['RED A-TD-1', 'GREEN A-TD-2', 'GATE=green 1'], ['GATE=prepared 2'], ['GREEN A-TD-2', 'GATE=green 1']], green: () => ({ items: [{ id: 'A-TD-2', verdict: 'loose' }] }) });
   let r = await go(h);
   assert.equal(r.status, 'fail');
@@ -112,7 +152,8 @@ test('chain：GREEN 脚本太松 → 收紧重写一次；仍 GREEN → fail；�
   assert.match(h.flows.find(f => f.ref.endsWith('fix.workflow.js')).args.modules[0].failures[0].output, /^WEAK A-TD-2/);
   h = harness({ gates: [['GATE=prepared 2'], ['GREEN A-TD-2', 'GATE=green 1']], green: () => ({ items: [{ id: 'A-TD-2', verdict: 'existed' }] }) });
   r = await go(h);
-  assert.equal(r.status, 'pass');
+  assert.equal(r.status, 'fail');
+  assert.match(r.reason, /HUMAN_REQUIRED.*旧版本已具备/);
   assert.deepEqual(r.existed, ['A-TD-2']);
 });
 
@@ -124,17 +165,23 @@ test('chain：plan-debug 的修复断言 GREEN → 模块挂起、fail，不派�
   assert.ok(!h.agents.some(a => a.opts.label === '诊断:GREEN'));
 });
 
-test('chain：debug / check 模式不跑开发；补脚本与按方案修同时进行；不推进阶段', async () => {
+test('chain：debug / check 模式不跑开发；debug 先脚本与 preflight 再按方案修；不推进阶段', async () => {
   const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']] });
   const r = await go(h, { mode: 'debug', planArchive: '.cc-code/plans/x.md' });
   assert.equal(r.status, 'pass');
   const b = h.flows.find(f => f.ref.endsWith('build.workflow.js'));
+  assert.equal(h.flows.filter(f => f.ref.endsWith('build.workflow.js')).length, 1);
   assert.deepEqual(b.args.modules, []);
   assert.ok(h.agents.some(a => a.opts.label === '修复:确认包方案' && a.prompt.includes('/p/.cc-code/plans/x.md')));
+  const order = ['build:script', 'preflight', 'agent:修复:确认包方案', 'gate-start', 'gate-stage'];
+  assert.deepEqual(h.events.filter(e => order.includes(e)), order);
   assert.ok(!h.cmds.some(c => c.includes('advance checking')));
-  const h2 = harness();
-  await go(h2, { mode: 'check', scriptWork: [] });
+  const h2 = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']] });
+  const r2 = await go(h2, { mode: 'check', scriptWork: [] });
+  assert.equal(r2.status, 'pass');
   assert.equal(h2.flows.length, 0);
+  assert.ok(h2.cmds.some(c => c.includes(' preflight')));
+  assert.deepEqual(h2.events.filter(e => ['preflight', 'gate-start', 'gate-stage'].includes(e)), ['preflight', 'gate-start', 'gate-stage']);
 });
 
 test('chain：构建失败 → dev 按日志修（计入轮数）；端口被占 → 直接 fail', async () => {
@@ -155,12 +202,23 @@ test('chain：收尾参数做 shell 转义，说明里的引号与 $ 不会被 b
   assert.ok(!/\$\(|`/.test(f.split('--scope')[1]), f);
 });
 
-test('chain：skipBuild → 不开发，直接推进阶段进检测', async () => {
+test('chain：skipBuild → 仍先写脚本并 preflight，不开发，直接推进阶段进检测', async () => {
   const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']] });
   const r = await go(h, { skipBuild: true });
   assert.equal(r.status, 'pass');
-  assert.equal(h.flows.length, 0);
+  const builds = h.flows.filter(f => f.ref.endsWith('build.workflow.js'));
+  assert.equal(builds.length, 1);
+  assert.deepEqual(builds[0].args.modules, []);
+  assert.deepEqual(builds[0].args.scriptWork, base.scriptWork);
+  assert.ok(!h.events.includes('build:dev'));
+  assert.deepEqual(h.events.filter(e => ['build:script', 'preflight', 'gate-start'].includes(e)), ['build:script', 'preflight', 'gate-start']);
   assert.ok(h.cmds.some(c => c.includes('gate-start --advance')));
+  const h2 = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']] });
+  const r2 = await go(h2, { skipBuild: true, scriptWork: [] });
+  assert.equal(r2.status, 'pass');
+  assert.equal(h2.flows.length, 0);
+  assert.ok(h2.cmds.some(c => c.includes(' preflight')));
+  assert.ok(h2.cmds.some(c => c.includes('gate-start --advance')));
 });
 
 test('chain：返回只带非空字段，文字截短；pass 只剩 status / report / reason', async () => {
@@ -168,7 +226,7 @@ test('chain：返回只带非空字段，文字截短；pass 只剩 status / rep
   let r = await go(h);
   assert.deepEqual(Object.keys(r), ['status', 'report', 'reason']);
   const long = '很长的疑问'.repeat(60);
-  h = harness({ build: () => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: [], complete: false, questions: [{ question: long, recommend: long, implemented: false }, { question: long, recommend: long, implemented: true }], outOfScope: [{ file: 'a/'.repeat(50), reason: long }] }], scriptReports: [] }) });
+  h = harness({ build: devOnly(() => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: [], complete: false, questions: [{ question: long, recommend: long, implemented: false }, { question: long, recommend: long, implemented: true }], outOfScope: [{ file: 'a/'.repeat(50), reason: long }] }], scriptReports: [] })) });
   r = await go(h);
   assert.equal(r.status, 'questions');
   assert.ok(r.questions[0].question.length <= 141 && r.questions[0].recommend.length <= 91);
@@ -178,7 +236,7 @@ test('chain：返回只带非空字段，文字截短；pass 只剩 status / rep
 });
 
 test('chain：模块没做完却没有疑问（要改写入路径外的文件）→ 挂起它、照常检测，收尾 fail 并写明原因', async () => {
-  const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']], build: () => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: ['a'], complete: false, questions: [], outOfScope: [{ file: 'server.js', reason: '属于公共模块' }] }], scriptReports: [] }) });
+  const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']], build: devOnly(() => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: ['a'], complete: false, questions: [], outOfScope: [{ file: 'server.js', reason: '属于公共模块' }] }], scriptReports: [] })) });
   const r = await go(h);
   assert.equal(r.status, 'fail');
   assert.match(r.reason, /TD 没做完已挂起.*server\.js/);
@@ -228,7 +286,7 @@ test('chain：先攻前提判定需求矛盾 → 不再消耗修复轮数，停�
 
 test('chain：收尾输出带报告正文 → report 是排好的四段，第二段填入挂起与越界，返回不再重复这些字段', async () => {
   const REPORT = ['## 一、结果：没通过', '', 'x', '', '## 二、没通过或需要你定的', '', '%%EXTRA%%', '', '## 三、怎么看效果', '', '- 启动', '', '## 四、下一步', '', '- y'];
-  const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']], build: () => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: [], complete: false, questions: [], outOfScope: [{ file: 'server.js', reason: '要加路由' }] }], scriptReports: [] }) });
+  const h = harness({ gates: [['GATE=prepared 1'], ['GATE=pass 1/1']], build: devOnly(() => ({ done: [], suspended: ['TD'], devReports: [{ module: 'TD', files: [], complete: false, questions: [], outOfScope: [{ file: 'server.js', reason: '要加路由' }] }], scriptReports: [] })) });
   const orig = h.agent;
   h.agent = async (prompt, opts = {}) => {
     if (opts.agentType === 'cc-code:runner' && prompt.includes(' finish ')) { h.cmds.push(prompt.split('\n').pop()); return { out: ['FINISH=fail report=.cc-code/.runtime/report.json', ...REPORT, 'EXIT=0'].join('\n') }; }
