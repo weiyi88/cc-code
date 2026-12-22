@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { S, tempProject, seedPrd, write, INDEX, MODULE } from './helpers.mjs';
+import { S, tempProject, seedPrd, write, INDEX, MODULE, plan, node } from './helpers.mjs';
+
+for (const key of ['CC_START_CMD', 'CC_BASE_URL', 'CC_CHECK_TIMEOUT', 'CC_PROFILE_LOADED', 'CC_PROFILE_ERRORS', 'CC_VERIFY_RED']) delete process.env[key];
 
 const LIB = "import { api, expect, freshApp, run } from '../check-lib.mjs';\n";
 const HEALTH = `${LIB}run(async () => { const r = await api('GET', '/health'); expect(r.status === 200, 200, r.status); });\n`;
@@ -65,10 +67,7 @@ async function project({ start, install = '-', build = '-', scripts = { 'A-LG-1'
 }
 
 function gate(d, args = [], env = {}) {
-  const clean = { ...process.env };
-  delete clean.CC_START_CMD;
-  delete clean.CC_BASE_URL;
-  const r = spawnSync('bash', [S('check-scope.sh'), 'gate', ...args], { cwd: d, encoding: 'utf8', env: { ...clean, CC_CHECK_TIMEOUT: '20', ...env }, timeout: 240000 });
+  const r = spawnSync('bash', [S('check-scope.sh'), 'gate', ...args], { cwd: d, encoding: 'utf8', env: { ...process.env, CC_CHECK_TIMEOUT: '20', ...env }, timeout: 240000 });
   return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
 }
 
@@ -86,7 +85,7 @@ async function up(port) {
 
 test('gate：全过 → GATE=pass，stdout 只有结果行，应用已停，gate.json 与 status.md 最近结果写入', async () => {
   const { d, port, tag } = await project();
-  execFileSync('node', [S('state.mjs'), 'start', 'plan-mvp'], { cwd: d });
+  setState(d);
   const r = gate(d);
   assert.equal(r.code, 0, r.out + r.err);
   assert.deepEqual(r.out.trim().split('\n'), ['GATE=pass 2/2']);
@@ -109,10 +108,11 @@ test('gate：永远通过的脚本 → VACUOUS + GATE=scripts；用 freshApp 的
   const { d, tag } = await project({ scripts: { 'A-LG-1': EMPTY, 'A-LG-2': FRESH, 'A-LG-3': HEALTH } });
   const r = gate(d, ['--chain', 'plan-mvp', 'LG']);
   assert.equal(r.code, 1, r.out + r.err);
-  assert.deepEqual(r.out.trim().split('\n'), ['VACUOUS A-LG-1', 'NEXT=rewrite 1/2', 'GATE=scripts']);
+  assert.deepEqual(r.out.trim().split('\n'), ['VACUOUS A-LG-1', 'NEXT=rewrite 1/3', 'GATE=scripts']);
   assert.equal(alive(tag), false);
   const j = json(d, 'gate.json');
   assert.equal(j.result, 'scripts');
+  assert.equal(j.measured, 0);
   assert.deepEqual(j.vacuous, ['A-LG-1']);
   assert.equal(j.total, 3);
 });
@@ -167,11 +167,14 @@ test('gate：地址端口被占 → GATE=port-busy', async () => {
   try {
     const r = gate(d, ['--chain', 'plan-mvp']);
     assert.equal(r.code, 1, r.out + r.err);
-    assert.equal(r.out.trim(), `GATE=port-busy ${port}`);
-    assert.equal(json(d, 'gate.json').result, 'port-busy');
+    assert.equal(r.out.trim(), `NEXT=fix 1/3\nGATE=port-busy ${port}`);
+    const j = json(d, 'gate.json');
+    assert.equal(j.result, 'port-busy');
+    assert.equal(j.failureRound, 1);
+    assert.equal(j.humanRequired, false);
     assert.equal(alive(tag), false);
   } finally {
-    srv.close();
+    await new Promise(r => srv.close(r));
   }
 });
 
@@ -195,22 +198,27 @@ test('gate：端口被本项目遗留的进程占着 → 清掉它照常检测�
   spawnSync('bash', [S('check-scope.sh'), 'stop'], { cwd: d, encoding: 'utf8' });
 });
 
-test('gate：修复轮数只剩 1 轮时，同一断言连续失败仍先诊断再停（fix → diagnose → stop）', async () => {
-  const { d, port } = await project({ scripts: { 'A-LG-1': HEALTH, 'A-LG-2': MISSING } });
+test('gate：修复轮数只剩 1 轮时，首次失败即 stop 1/1 并 HUMAN_REQUIRED，续跑拒绝且不启动应用', async () => {
+  const { d, port, tag } = await project({ scripts: { 'A-LG-1': HEALTH, 'A-LG-2': MISSING } });
   write(d, '.cc-code/profile.json', '{"workflow":{"fixRounds":1}}\n');
   write(d, '.cc-code/.runtime/state.json', JSON.stringify({ chain: 'plan-debug', stage: 'checking', plan: 'p1' }));
   let r = gate(d, ['--chain', 'plan-debug']);
+  assert.equal(r.code, 1, r.out + r.err);
   let lines = r.out.trim().split('\n');
-  assert.deepEqual(lines.slice(-3, -1), ['NEXT=fix 1/1', `CC_BASE_URL=http://localhost:${port}`]);
-  assert.equal(lines.at(-1), 'GATE=fail 1/2');
-  r = gate(d, ['--chain', 'plan-debug']);
-  lines = r.out.trim().split('\n');
-  assert.deepEqual(lines.slice(-4, -2), ['NEXT=diagnose 2/1', 'PREMISE A-LG-2']);
-  r = gate(d, ['--chain', 'plan-debug']);
-  lines = r.out.trim().split('\n');
-  assert.deepEqual(lines.slice(-2), ['NEXT=stop 1/1', 'GATE=fail 1/2']);
+  assert.deepEqual(lines.slice(-3), ['NEXT=stop 1/1', 'HUMAN_REQUIRED', 'GATE=fail 1/2']);
   assert.equal(await up(port), false);
-  assert.equal(json(d, 'gate.json').diagnosed, 'A-LG-2');
+  let j = json(d, 'gate.json');
+  assert.equal(j.result, 'fail');
+  assert.equal(j.fixRound, 1);
+  assert.equal(j.failureRound, 1);
+  assert.equal(j.humanRequired, true);
+  const before = fs.readFileSync(path.join(d, '.cc-code/.runtime/gate.json'), 'utf8');
+  r = gate(d, ['--chain', 'plan-debug']);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.deepEqual(r.out.trim().split('\n'), ['NEXT=stop 1/1', 'HUMAN_REQUIRED', 'GATE=human-required']);
+  assert.equal(fs.readFileSync(path.join(d, '.cc-code/.runtime/gate.json'), 'utf8'), before);
+  assert.equal(await up(port), false);
+  assert.equal(alive(tag), false);
 });
 
 test('gate：启动命令出错 → GATE=app-down + 日志末尾，不残留进程', async () => {
@@ -249,7 +257,7 @@ test('gate：plan-feature 跑先红后绿 → RED 通过；新断言旧版也过
   write(d, 'server.js', SERVER(true));
   git('add', '-A');
   git('commit', '-qm', 'v2');
-  execFileSync('node', [S('state.mjs'), 'start', 'plan-feature'], { cwd: d });
+  setState(d, { chain: 'plan-feature' });
   write(d, '.cc-code/.runtime/base.json', JSON.stringify({ commit: c1, asserts: ['A-LG-1'] }));
   let r = gate(d);
   assert.equal(r.code, 0, r.out + r.err);
@@ -301,48 +309,68 @@ test('gate：profile 写错 → BAD 行 + GATE=profile-bad，不安装不启动'
   assert.equal(json(d, 'gate.json').result, 'profile-bad');
 });
 
-test('gate：修复轮数按 plan 累计、上限取 profile → fix / diagnose / stop，换 plan 重新计数', async () => {
+test('gate：修复轮数按任务累计且上限取 profile，达上限 stop 并 HUMAN_REQUIRED；同 taskId 换 plan 不重置，换 taskId 新任务且 >3 钳制到 3', async () => {
   const { d, port } = await project({ scripts: { 'A-LG-1': HEALTH, 'A-LG-2': MISSING } });
   write(d, '.cc-code/profile.json', '{"workflow":{"fixRounds":2}}\n');
-  const st = plan => write(d, '.cc-code/.runtime/state.json', JSON.stringify({ chain: 'plan-mvp', stage: 'checking', plan }));
-  st('p1');
+  const st = (plan, taskId) => write(d, '.cc-code/.runtime/state.json', JSON.stringify({ chain: 'plan-mvp', stage: 'checking', plan, ...(taskId ? { taskId } : {}) }));
+  st('p1', 't1');
   let r = gate(d);
   let lines = r.out.trim().split('\n');
   assert.deepEqual(lines.slice(-3), ['NEXT=fix 1/2', `CC_BASE_URL=http://localhost:${port}`, 'GATE=fail 1/2']);
   r = gate(d);
   lines = r.out.trim().split('\n');
-  assert.deepEqual(lines.slice(-4, -2), ['NEXT=diagnose 2/2', 'PREMISE A-LG-2']);
-  r = gate(d);
-  lines = r.out.trim().split('\n');
-  assert.deepEqual(lines.slice(-2), ['NEXT=stop 2/2', 'GATE=fail 1/2']);
+  assert.deepEqual(lines.slice(-3), ['NEXT=stop 2/2', 'HUMAN_REQUIRED', 'GATE=fail 1/2']);
+  assert.doesNotMatch(r.out, /PREMISE|diagnose|CC_BASE_URL/);
   assert.equal(await up(port), false);
   assert.equal(fs.existsSync(pidFile(d)), false);
   const j = json(d, 'gate.json');
   assert.equal(j.plan, 'p1');
   assert.equal(j.fixRound, 2);
+  assert.equal(j.failureRound, 2);
+  assert.equal(j.humanRequired, true);
   assert.deepEqual(j.lastFailed, ['A-LG-2']);
-  st('p2');
+  r = gate(d);
+  assert.deepEqual(r.out.trim().split('\n'), ['NEXT=stop 2/2', 'HUMAN_REQUIRED', 'GATE=human-required']);
+  st('p2', 't1');
+  r = gate(d);
+  assert.deepEqual(r.out.trim().split('\n'), ['NEXT=stop 2/2', 'HUMAN_REQUIRED', 'GATE=human-required']);
+  st('p2', 't2');
   r = gate(d, [], { CC_FIX_ROUNDS: '5' });
-  assert.match(r.out, /NEXT=fix 1\/5\n/);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.deepEqual(r.out.trim().split('\n').slice(-3), ['NEXT=fix 1/3', `CC_BASE_URL=http://localhost:${port}`, 'GATE=fail 1/2']);
   spawnSync('bash', [S('check-scope.sh'), 'stop'], { cwd: d });
 });
 
-test('gate：代码有注释 → COMMENT + NEXT=fix 1/1 + GATE=comments，不启动应用；机会用完后记 WARN 继续检测', async () => {
+test('gate：代码有注释 → COMMENT + NEXT=fix 1/3 + GATE=comments，不启动应用；再次失败不降级，第三次 stop 3/3 + HUMAN_REQUIRED', async () => {
   const { d, tag } = await project();
   write(d, 'src/x.js', 'const a = 1 // note\nmodule.exports = { a, url: "http://x/y" }\n');
   let r = gate(d, ['--chain', 'plan-mvp']);
   assert.equal(r.code, 1, r.out + r.err);
-  assert.deepEqual(r.out.trim().split('\n'), ['COMMENT src/x.js:1 const a = 1 // note', 'NEXT=fix 1/1', 'GATE=comments 1']);
+  assert.deepEqual(r.out.trim().split('\n'), ['COMMENT src/x.js:1 const a = 1 // note', 'NEXT=fix 1/3', 'GATE=comments 1']);
   assert.equal(alive(tag), false);
   let j = json(d, 'gate.json');
   assert.equal(j.result, 'comments');
   assert.deepEqual(j.comments, ['src/x.js:1']);
   assert.equal(j.commentTries, 1);
+  assert.equal(j.failureRound, 1);
+  assert.equal(j.humanRequired, false);
   r = gate(d, ['--chain', 'plan-mvp']);
-  assert.equal(r.code, 0, r.out + r.err);
-  assert.deepEqual(r.out.trim().split('\n'), ['WARN COMMENT src/x.js:1 const a = 1 // note', 'GATE=pass 2/2']);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.deepEqual(r.out.trim().split('\n'), ['COMMENT src/x.js:1 const a = 1 // note', 'NEXT=fix 2/3', 'GATE=comments 1']);
   j = json(d, 'gate.json');
-  assert.equal(j.commentStatus, 'warn');
+  assert.equal(j.result, 'comments');
+  assert.equal(j.commentTries, 2);
+  assert.equal(j.failureRound, 2);
+  assert.equal(j.humanRequired, false);
+  r = gate(d, ['--chain', 'plan-mvp']);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.deepEqual(r.out.trim().split('\n'), ['COMMENT src/x.js:1 const a = 1 // note', 'NEXT=stop 3/3', 'HUMAN_REQUIRED', 'GATE=comments 1']);
+  j = json(d, 'gate.json');
+  assert.equal(j.result, 'comments');
+  assert.equal(j.commentTries, 3);
+  assert.equal(j.failureRound, 3);
+  assert.equal(j.humanRequired, true);
+  assert.equal(alive(tag), false);
 });
 
 test('gate：plan-feature 只查 base.json 之后的新增行，旧注释不拦', async () => {
@@ -461,11 +489,11 @@ test('gate --stage prepare：中途失败与整段相同（NEXT 与计数），�
   setState(d2);
   r = gate(d2, ['--stage', 'prepare']);
   assert.equal(r.code, 1);
-  assert.deepEqual(r.out.trim().split('\n'), ['VACUOUS A-LG-1', 'NEXT=rewrite 1/2', 'GATE=scripts']);
+  assert.deepEqual(r.out.trim().split('\n'), ['VACUOUS A-LG-1', 'NEXT=rewrite 1/3', 'GATE=scripts']);
   assert.equal(json(d2, 'gate.json').scriptRound, 1);
 });
 
-test('gate：commentModules 与 comments 等长，按 owners 归模块；检测脚本目录取模块码；归不到写 -；两段跑时 WARN 结果带到 run', async () => {
+test('gate：commentModules 与 comments 等长，按 owners 归模块；检测脚本目录取模块码；归不到写 -；连续失败不降级且共用轮数', async () => {
   const { d } = await project({ scripts: { 'A-LG-1': `${HEALTH}// note in check\n`, 'A-LG-2': FRESH } });
   setState(d);
   write(d, 'src/x.js', 'const a = 1 // note\n');
@@ -473,22 +501,238 @@ test('gate：commentModules 与 comments 等长，按 owners 归模块；检测�
   let r = gate(d, ['--stage', 'prepare']);
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(r.out, /^COMMENT src\/x\.js:1 const a = 1 \/\/ note$/m);
-  assert.match(r.out, /NEXT=fix 1\/1\nGATE=comments 3\n$/);
+  assert.match(r.out, /NEXT=fix 1\/3\nGATE=comments 3\n$/);
   let j = json(d, 'gate.json');
   assert.equal(j.comments.length, 3);
   assert.equal(j.commentModules.length, 3);
   const map = Object.fromEntries(j.comments.map((c, i) => [c, j.commentModules[i]]));
   assert.deepEqual(map, { 'src/x.js:1': 'LG', 'lib/y.js:1': '-', '.cc-code/test/check/LG/A-LG-1.mjs:3': 'LG' });
+  assert.equal(j.failureRound, 1);
+  assert.equal(j.humanRequired, false);
   r = gate(d, ['--stage', 'prepare']);
-  assert.equal(r.code, 0, r.out + r.err);
-  const lines = r.out.trim().split('\n');
-  assert.equal(lines.filter(l => l.startsWith('WARN COMMENT ')).length, 3);
-  assert.equal(lines.at(-1), 'GATE=prepared 2');
-  r = gate(d, ['--stage', 'run']);
-  assert.deepEqual(r.out.trim().split('\n'), ['GATE=pass 2/2']);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.equal(r.out.trim().split('\n').filter(l => l.startsWith('WARN ')).length, 0);
+  assert.match(r.out, /NEXT=fix 2\/3\nGATE=comments 3\n$/);
   j = json(d, 'gate.json');
-  assert.equal(j.commentStatus, 'warn');
+  assert.equal(j.failureRound, 2);
+  assert.equal(j.humanRequired, false);
   assert.deepEqual(Object.fromEntries(j.comments.map((c, i) => [c, j.commentModules[i]])), map);
+  r = gate(d);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, /NEXT=stop 3\/3\nHUMAN_REQUIRED\nGATE=comments 3\n$/);
+  j = json(d, 'gate.json');
+  assert.equal(j.failureRound, 3);
+  assert.equal(j.humanRequired, true);
+  assert.equal(j.commentStatus, 'blocked');
+});
+
+async function visualProject() {
+  const d = tempProject();
+  const port = await freePort();
+  const idx = INDEX([['LG', '登录', '-', 'src/', '待开发']]).replace('| 地址 | http://localhost:3000 |',
+    `| 启动 | \`node src/server.js ${tagOf()}\` |\n| 地址 | http://localhost:${port} |`);
+  const draft = write(d, 'draft.md', plan({ chain: 'plan-mvp', exec: 'agent-mvp', frontend: '有', blocks: {
+    'prd/_index.md': idx, 'design.md': '# 按钮宽 100px，文字颜色 #123456',
+    'prd/LG-登录.md': MODULE('LG', '登录') + '\n### P-LG-1 登录 路由：/login\n\n```\n[昵称] [提交]\n```\n',
+  } }));
+  write(d, '.cc-code/profile.json', JSON.stringify({ check: { timeoutSeconds: 20 } }));
+  const state = (...a) => node('state.mjs', a, d);
+  const spec = (...a) => node('spec.mjs', a, d);
+  assert.equal(state('start', 'plan-mvp').code, 0);
+  const first = state('submit', draft);
+  assert.equal(first.code, 0, first.out);
+  assert.match(first.out, /390×844 和 1440×900/);
+  assert.match(first.out, /#123456/);
+  const standards = '.cc-code/.runtime/standards.md';
+  const original = fs.readFileSync(path.join(d, standards), 'utf8');
+  write(d, '.cc-code/.runtime/changed.md', original.replace('#123456', '#000000'));
+  assert.notEqual(state('submit', '.cc-code/.runtime/changed.md').code, 0);
+  const confirm = state('submit', standards);
+  assert.equal(confirm.code, 0, confirm.out);
+  const { visualPlan } = json(d, 'approved.json');
+  assert.match(visualPlan, /^visual-task-[\w-]+\.json$/);
+  assert.equal(json(d, 'build-args.json').visualPlan, visualPlan);
+  for (const n of [1, 2]) write(d, `.cc-code/test/check/LG/A-LG-${n}.mjs`, HEALTH);
+  const file = `.cc-code/.runtime/${visualPlan}`;
+  const cases = JSON.stringify([390, 1440].map(width => ({ path: '/login', width,
+    actions: [{ fill: 'input', value: 'test' }, { click: 'button' }],
+    targets: [{ selector: 'button.done', box: { width: 100 }, styles: { color: 'rgb(18, 52, 86)' }, above: 'footer' },
+      { selector: 'input', leftOf: 'button' }],
+  })));
+  return { d, spec, file, cases };
+}
+
+test('前端批准后只准检测员制定方案；静态路由遗漏、预检后反复改动均拒绝', async () => {
+  const { d, spec, file, cases } = await visualProject();
+  const canWrite = role => spec('check-write', file, role).code === 0;
+  assert.ok(canWrite('cc-code:checker'));
+  for (const role of ['', 'cc-code:dev', 'cc-code:runner']) assert.ok(!canWrite(role));
+  assert.match(spec('preflight').out, /VISUAL 缺少视觉检测方案/);
+  write(d, file, cases.replaceAll('/login', '/wrong'));
+  assert.match(spec('preflight').out, /VISUAL 缺少页面：\/login/);
+  write(d, file, cases);
+  assert.match(spec('preflight').out, /PREFLIGHT=ok/);
+  assert.ok(!canWrite('cc-code:checker'));
+  write(d, file, cases.replaceAll('100', '110'));
+  assert.notEqual(spec('check-write', 'src/server.js', 'cc-code:dev').code, 0);
+  for (let i = 0; i < 2; i++) assert.match(spec('preflight').out, /视觉方案发生漂移/);
+  assert.ok(!canWrite('cc-code:checker'));
+});
+
+if (process.env.CC_VISUAL_TEST_PLAYWRIGHT) for (const reject of [false, true]) {
+  test(`系统 Chrome 双视口实测：${reject ? '改色失败与独立拒绝共享账本' : '逐图校验，缺回执和证据漂移拒绝交付'}`, async () => {
+    const { d, spec, file, cases } = await visualProject();
+    const browser = spawnSync('bash', [S('check-scope.sh'), 'browser'], { cwd: d, encoding: 'utf8' });
+    assert.match(browser.stdout, /CC_BROWSER_CHANNEL=chrome/);
+    fs.mkdirSync(path.join(d, 'node_modules'), { recursive: true });
+    fs.symlinkSync(process.env.CC_VISUAL_TEST_PLAYWRIGHT, path.join(d, 'node_modules/playwright'), 'dir');
+    write(d, file, cases);
+    assert.match(spec('preflight').out, /PREFLIGHT=ok/);
+    const html = `<input><button style="width:100px;color:#123456" onclick="if(document.querySelector('input').value==='test')this.className='done'">OK</button><footer>test</footer>`;
+    const server = SERVER(true).replace('res.writeHead(404)', `if (req.url === '/login') { res.writeHead(200, {'Content-Type':'text/html'}); res.end(${JSON.stringify(html)}); return; }\n  res.writeHead(404)`);
+    write(d, 'src/server.js', reject ? server.replace('#123456', '#ff0000') : server);
+    const prepare = spec('gate-start', '--advance');
+    assert.match(prepare.out, /GATE=prepared 2/, prepare.out);
+    const run = () => gate(d, ['--stage', 'run', 'LG']);
+    if (reject) {
+      const mismatch = run();
+      assert.match(mismatch.out, /GATE=unverified/, mismatch.out + mismatch.err);
+      assert.equal(json(d, 'gate.json').visual?.passed, false, mismatch.out + mismatch.err);
+      write(d, 'src/server.js', server);
+      assert.equal(gate(d, ['--stage', 'prepare', 'LG']).code, 0);
+    }
+    const actual = run();
+    assert.equal(actual.code, 0, actual.out + actual.err);
+    const { folder, count, passed } = json(d, 'gate.json').visual;
+    assert.ok(actual.out.includes(`VISUAL=${folder}`));
+    assert.equal(count, 2);
+    assert.equal(passed, true);
+    const index = json(d, `${folder}/index.json`);
+    assert.deepEqual(index.shots.map(s => s.viewport.width), [390, 1440]);
+    for (const shot of index.shots) {
+      const png = fs.readFileSync(path.join(d, '.cc-code/.runtime', folder, shot.file));
+      assert.equal(png.toString('ascii', 1, 4), 'PNG');
+      assert.equal(png.readUInt32BE(16), shot.viewport.width);
+      assert.equal(png.readUInt32BE(20), shot.viewport.height);
+    }
+    if (reject) {
+      const failed = finish(d, ['fail', '--visual', 'reject', '--note', 'HUMAN_REQUIRED 审图未通过']);
+      assert.match(failed.out, /FINISH=fail/, failed.out + failed.err);
+      const report = json(d, 'report.json');
+      assert.deepEqual(report.failureHistory.map(h => h.result), ['unverified', 'visual-rejected']);
+      assert.equal(report.humanRequired, true);
+      assert.equal(json(d, 'state.json').stage, 'blocked');
+      assert.notEqual(finish(d, ['pass', '--visual', index.receipt]).code, 0);
+      return;
+    }
+    const pass = () => finish(d, ['pass', '--visual', index.receipt]);
+    assert.notEqual(finish(d, ['pass']).code, 0);
+    assert.notEqual(finish(d, ['pass', '--visual', 'f'.repeat(64)]).code, 0);
+    const idx = path.join(d, '.cc-code/.runtime', folder, 'index.json');
+    const body = fs.readFileSync(idx);
+    fs.appendFileSync(idx, '\n');
+    assert.notEqual(pass().code, 0);
+    fs.writeFileSync(idx, body);
+    const done = pass();
+    assert.equal(done.code, 0, done.out + done.err);
+    assert.match(spec('report-text').out, /实测及独立复核通过，2 张截图/);
+    assert.equal(spec('gate-proof', 'delivery').code, 0);
+    fs.appendFileSync(path.join(d, '.cc-code/.runtime', folder, '2.png'), 'changed');
+    assert.match(spec('gate-proof', 'delivery').out, /截图已变化/);
+  });
+}
+
+test('双确认到真实交付：拦截未授权执行、跨阶段改动和过期结果，预测命中仍然实测', async () => {
+  const d = tempProject();
+  const port = await freePort();
+  const idx = INDEX([['LG', '登录', '-', 'src/', '待开发']]).replace('| 地址 | http://localhost:3000 |',
+    `| 启动 | \`node src/server.js ${tagOf()}\` |\n| 地址 | http://localhost:${port} |`);
+  const draft = write(d, 'draft.md', plan({ chain: 'plan-mvp', exec: 'agent-mvp', blocks: {
+    'prd/_index.md': idx, 'prd/LG-登录.md': MODULE('LG', '登录'),
+  } }));
+  write(d, '.cc-code/profile.json', JSON.stringify({ check: { timeoutSeconds: 20 } }));
+  const state = (...a) => node('state.mjs', a, d);
+  const spec = (...a) => node('spec.mjs', a, d);
+  assert.equal(state('start', 'plan-mvp').code, 0);
+  assert.equal(state('submit', draft).code, 0);
+  assert.notEqual(gate(d, ['LG']).code, 0);
+  const confirm = state('submit', '.cc-code/.runtime/standards.md');
+  assert.equal(confirm.code, 0, confirm.out);
+  for (const n of [1, 2]) write(d, `.cc-code/test/check/LG/A-LG-${n}.mjs`, HEALTH);
+  const pf = spec('preflight');
+  assert.equal(pf.code, 0, pf.out);
+  write(d, 'src/server.js', SERVER(true));
+  assert.notEqual(spec('set-status', 'LG', '已完成').code, 0);
+  const check = '.cc-code/test/check/LG';
+  write(d, `${check}/A-LG-99.mjs`, EMPTY);
+  const prepare = spec('gate-start', '--advance');
+  assert.match(prepare.out, /GATE=prepared 2/, prepare.out);
+  const covers = fs.readFileSync(path.join(d, check, 'covers.list'), 'utf8');
+  assert.doesNotMatch(covers, /A-LG-99/);
+  assert.ok(fs.existsSync(path.join(d, check, 'A-LG-99.mjs')));
+  write(d, `${check}/covers.list`, covers.replace('A-LG-2.mjs', 'A-LG-1.mjs'));
+  assert.notEqual(spec('gate-proof', 'run', 'plan-mvp', 'LG').code, 0);
+  write(d, `${check}/covers.list`, covers);
+  const runner = fs.readFileSync(path.join(d, check, 'run.sh'), 'utf8');
+  write(d, `${check}/run.sh`, `${runner}\n`);
+  assert.notEqual(spec('gate-proof', 'run', 'plan-mvp', 'LG').code, 0);
+  write(d, `${check}/run.sh`, runner);
+  assert.equal(spec('gate-proof', 'run', 'plan-mvp', 'LG').code, 0);
+  write(d, 'src/server.js', SERVER(false));
+  assert.notEqual(gate(d, ['--stage', 'run', 'LG']).code, 0);
+  assert.equal(json(d, 'gate.json').result, 'unverified');
+  assert.equal(gate(d, ['--stage', 'prepare', 'LG']).code, 0);
+  const actual = gate(d, ['--stage', 'run', 'LG']);
+  assert.equal(actual.code, 0, actual.out + actual.err);
+  const first = json(d, 'gate.json');
+  assert.equal(first.shadow.predicted, false);
+  assert.equal(first.shadow.actual, 'pass');
+  write(d, '.cc-code/profile.json', JSON.stringify({ check: { timeoutSeconds: 21 } }));
+  assert.notEqual(finish(d, ['pass']).code, 0);
+  write(d, '.cc-code/profile.json', JSON.stringify({ check: { timeoutSeconds: 20 } }));
+  write(d, 'src/server.js', SERVER(true));
+  assert.notEqual(finish(d, ['pass']).code, 0);
+  assert.equal(statusOf(d, 'LG'), '待开发');
+  write(d, 'src/server.js', SERVER(false));
+  assert.equal(gate(d, ['LG']).code, 0);
+  const passed = json(d, 'gate.json');
+  assert.equal(passed.shadow.predicted, true);
+  assert.equal(passed.passed, 2);
+  write(d, '.cc-code/.runtime/gate.json', JSON.stringify({ ...passed, total: 1, passed: 1 }));
+  assert.notEqual(finish(d, ['pass']).code, 0);
+  assert.equal(gate(d, ['LG']).code, 0);
+  const done = finish(d, ['pass', '--note', '2/2 通过']);
+  assert.equal(done.code, 0, done.out + done.err);
+  assert.equal(json(d, 'state.json').stage, 'done');
+  assert.equal(statusOf(d, 'LG'), '已完成');
+  assert.equal(json(d, 'report.json').failureRound, 1);
+  const stop = spawnSync('node', [S('../hooks/chain.mjs'), 'stop'], {
+    cwd: d, input: JSON.stringify({ cwd: d, background_tasks: [] }), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' },
+  });
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.equal(stop.stdout, '');
+  assert.equal(json(d, 'report.json').measured, 2);
+  assert.equal(json(d, 'report.json').shadow.predicted, true);
+  const report = json(d, 'report.json');
+  assert.match(report.inputHash, /^[0-9a-f]{64}$/);
+  assert.deepEqual(report.checks, ['A-LG-1', 'A-LG-2'].map(id => ({ id, status: 'pass' })));
+  assert.deepEqual(report.failureHistory.map(h => h.result), ['unverified']);
+  const text = spec('report-text').out;
+  assert.match(text, /实测 2.*复用 0/);
+  assert.ok(text.includes(`| 验收指纹 | ${report.inputHash.slice(0, 12)} |`));
+  assert.match(text, /失败记录 .*第 1 轮 unverified → /);
+  const verify = () => spawnSync('bash', [S('check-scope.sh'), 'verify'], { cwd: d, encoding: 'utf8' });
+  assert.equal(verify().status, 0);
+  assert.notEqual(spec('exec-args').code, 0);
+  for (const file of ['profile.json', 'test/check/LG/A-LG-1.mjs', 'test/check/check-lib.mjs', 'test/check/LG/run.sh', '.runtime/gate.json', '.runtime/approved.json']) {
+    const p = path.join(d, '.cc-code', file);
+    const original = fs.readFileSync(p, 'utf8');
+    fs.writeFileSync(p, original + '\n');
+    assert.equal(verify().status, 3, file);
+    fs.writeFileSync(p, original);
+  }
+  assert.equal(verify().status, 0);
+  assert.match(fs.readFileSync(path.join(d, '.cc-code/status.md'), 'utf8'), /待 pr[\s\S]*2\/2 通过/);
 });
 
 test('finish pass：模块变已完成、基线符合、阶段 done、report.json 字段齐全、changedFiles 相对 base.json', async () => {
@@ -511,8 +755,11 @@ test('finish pass：模块变已完成、基线符合、阶段 done、report.jso
   assert.equal(s.note, '检测全过');
   assert.equal(spawnSync('bash', [S('check-scope.sh'), 'verify'], { cwd: d }).status, 0);
   const rep = json(d, 'report.json');
-  assert.deepEqual(Object.keys(rep).sort(), ['chain', 'changedFiles', 'commentModules', 'commentStatus', 'comments', 'failed', 'fixRound', 'flaky', 'modulesDone', 'note', 'passed', 'plan', 'redgreen', 'result', 'scope', 'scriptRound', 'seconds', 'total'].sort());
+  assert.deepEqual(Object.keys(rep).sort(), ['baseCommit', 'chain', 'changedFiles', 'checks', 'commentModules', 'commentStatus', 'comments', 'failed', 'failureHistory', 'failureRound', 'fixRound', 'flaky', 'humanRequired', 'inputHash', 'measured', 'modulesDone', 'note', 'passed', 'plan', 'redgreen', 'result', 'scope', 'scriptRound', 'seconds', 'shadow', 'taskId', 'total', 'visual'].sort());
+  assert.equal(rep.visual, null);
   assert.equal(rep.result, 'pass');
+  assert.equal(rep.failureRound, 0);
+  assert.equal(rep.humanRequired, false);
   assert.equal(rep.chain, 'plan-mvp');
   assert.equal(rep.plan, 'p1');
   assert.equal(rep.scope, '全部模块');
@@ -555,6 +802,8 @@ test('finish fail：停掉 gate 留下的应用、记不符合、阶段 blocked�
   assert.equal(rep.note, '还差一条');
   assert.deepEqual(rep.failed, ['A-LG-2']);
   assert.equal(rep.fixRound, 1);
+  assert.equal(rep.failureRound, 1);
+  assert.equal(rep.humanRequired, false);
   assert.deepEqual(rep.modulesDone, []);
   const { d: d2 } = await project();
   setState(d2);
@@ -572,7 +821,7 @@ test('finish fail：停掉 gate 留下的应用、记不符合、阶段 blocked�
 test('gate：构建一栏写「无（说明）」「—」或括号说明 → 当作没有构建命令，不去跑它', async () => {
   for (const build of ['无（原生 Node，不需要构建）', '—', '（不需要）']) {
     const { d } = await project({ build });
-    execFileSync('node', [S('state.mjs'), 'start', 'plan-mvp'], { cwd: d });
+    setState(d);
     const r = gate(d);
     assert.equal(r.code, 0, build + r.out + r.err);
     assert.match(r.err, /没有构建命令，跳过构建/, build);

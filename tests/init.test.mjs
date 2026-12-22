@@ -98,3 +98,88 @@ test('init.sh 零删除', () => {
   const src = fs.readFileSync(path.join(PLUGIN, 'scripts/init.sh'), 'utf8');
   assert.doesNotMatch(src, /(^|[\s;|&])rm\s/m);
 });
+
+test('--dry-run 新项目只读预览，不创建或修改任何文件', () => {
+  const d = tempProject({ git: false, init: false });
+  const r = bash('init.sh', ['--dry-run', d], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^INIT=dry-run$/m);
+  assert.match(r.out, /^MODE=new$/m);
+  assert.match(r.out, /^ROOT_CLAUDE=create$/m);
+  assert.match(r.out, /^GITIGNORE_ADDED=4$/m);
+  assert.match(r.out, /^SETTINGS=add 4$/m);
+  assert.match(r.out, /^PROFILE_INIT=create$/m);
+  assert.deepEqual(fs.readdirSync(d), []);
+});
+
+test('--dry-run 已有项目增量预览且不写入；安装时只补缺失权限并兼容现有规则', () => {
+  const d = tempProject({ git: false, init: false });
+  fs.mkdirSync(path.join(d, '.cc-code'));
+  fs.mkdirSync(path.join(d, '.claude'));
+  fs.writeFileSync(path.join(d, '.cc-code/.cc-code_version'), '1.0.0\n');
+  fs.writeFileSync(path.join(d, '.cc-code/profile.json'), '{"workflow":{"fixRounds":5}}\n');
+  fs.writeFileSync(path.join(d, 'CLAUDE.md'), '# 我的项目\n\n原有规则\n');
+  fs.writeFileSync(path.join(d, '.gitignore'), 'node_modules/\n.codegraph/\n');
+  const settings = {
+    model: 'x',
+    permissions: {
+      allow: ['Bash(npm test)', 'Skill(cc-code:agent-mvp)'],
+      deny: ['Skill(cc-code:agent-feature)'],
+      ask: ['Skill(cc-code:check-fix)']
+    }
+  };
+  fs.writeFileSync(path.join(d, '.claude/settings.json'), JSON.stringify(settings));
+  const before = {
+    claude: fs.readFileSync(path.join(d, 'CLAUDE.md'), 'utf8'),
+    gitignore: fs.readFileSync(path.join(d, '.gitignore'), 'utf8'),
+    settings: fs.readFileSync(path.join(d, '.claude/settings.json'), 'utf8'),
+    profile: fs.readFileSync(path.join(d, '.cc-code/profile.json'), 'utf8')
+  };
+
+  const r = bash('init.sh', ['--dry-run', d], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^INIT=dry-run$/m);
+  assert.match(r.out, /^MODE=upgrade$/m);
+  assert.match(r.out, /^ROOT_CLAUDE=append$/m);
+  assert.match(r.out, /^GITIGNORE_ADDED=2$/m);
+  assert.match(r.out, /^SETTINGS=add 1$/m);
+  assert.match(r.out, /^PROFILE_INIT=exists$/m);
+  assert.equal(fs.readFileSync(path.join(d, 'CLAUDE.md'), 'utf8'), before.claude);
+  assert.equal(fs.readFileSync(path.join(d, '.gitignore'), 'utf8'), before.gitignore);
+  assert.equal(fs.readFileSync(path.join(d, '.claude/settings.json'), 'utf8'), before.settings);
+  assert.equal(fs.readFileSync(path.join(d, '.cc-code/profile.json'), 'utf8'), before.profile);
+  for (const p of ['prd', 'test', 'plans', '.runtime', 'CLAUDE.md', 'status.md']) {
+    assert.ok(!fs.existsSync(path.join(d, '.cc-code', p)), `预览不应创建 .cc-code/${p}`);
+  }
+
+  const a = bash('init.sh', [d], d);
+  assert.equal(a.code, 0, a.out);
+  assert.match(a.out, /SETTINGS=added 1/);
+  const cfg = JSON.parse(fs.readFileSync(path.join(d, '.claude/settings.json'), 'utf8'));
+  assert.equal(cfg.model, 'x');
+  assert.deepEqual(cfg.permissions.allow, ['Bash(npm test)', 'Skill(cc-code:agent-mvp)', 'Skill(cc-code:agent-uiux)']);
+  assert.deepEqual(cfg.permissions.deny, ['Skill(cc-code:agent-feature)']);
+  assert.deepEqual(cfg.permissions.ask, ['Skill(cc-code:check-fix)']);
+  assert.equal(fs.readFileSync(path.join(d, 'CLAUDE.md'), 'utf8'), '# 我的项目\n\n原有规则\n\n@.cc-code/CLAUDE.md\n');
+  assert.equal(fs.readFileSync(path.join(d, '.cc-code/profile.json'), 'utf8'), '{"workflow":{"fixRounds":5}}\n');
+});
+
+test('已有通配允许规则时不再重复添加 Skill 权限', () => {
+  const d = tempProject({ git: false, init: false });
+  fs.mkdirSync(path.join(d, '.claude'));
+  fs.writeFileSync(path.join(d, '.claude/settings.json'), JSON.stringify({ permissions: { allow: ['Skill(cc-code:*)'] } }));
+  const r = bash('init.sh', ['--dry-run', d], d);
+  assert.match(r.out, /^SETTINGS=kept$/m);
+  bash('init.sh', [d], d);
+  const allow = JSON.parse(fs.readFileSync(path.join(d, '.claude/settings.json'), 'utf8')).permissions.allow;
+  assert.deepEqual(allow, ['Skill(cc-code:*)']);
+});
+
+test('--dry-run 遇到项目版本比插件新时拒绝且不写文件', () => {
+  const d = tempProject({ git: false, init: false });
+  fs.mkdirSync(path.join(d, '.cc-code'));
+  fs.writeFileSync(path.join(d, '.cc-code/.cc-code_version'), '99.0.0\n');
+  const r = bash('init.sh', ['--dry-run', d], d);
+  assert.equal(r.code, 3);
+  assert.deepEqual(fs.readdirSync(d), ['.cc-code']);
+});

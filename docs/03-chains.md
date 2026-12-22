@@ -4,302 +4,537 @@
 
 ### 一张图看懂三条链路
 
-三条主链路共享同一套地基：状态机、钩子、断言尺子、检测脚本库。
+三条主链路共享同一套地基：两次确认、状态机、钩子、断言尺子、全任务失败账本、检测脚本库、只读事实索引与派发去重。
 
-```
-                          共同地基：状态机 · 钩子 · 断言尺子 · 检测脚本库
- ┌───────────────────────────────────────────────────────────────────────┐
- │  链路一  MVP          plan-mvp      → agent-mvp        → check-fix     │
- │  链路二  功能 / 改版   plan-feature  → agent-feature     → check-fix     │
- │                       （只改视觉）    → agent-uiux        → check-fix     │
- │  链路三  修错          plan-debug    → check-fix（直接）  →             │
- └───────────────────────────────────────────────────────────────────────┘
+```text
+                       共同地基：两次确认 · 状态机 · 钩子 · 断言尺子 · 失败账本 · 检测脚本库
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │  链路一  新项目        规划入口（新项目）→ 执行入口（全模块）→ 验收      │
+ │  链路二  功能 / 视觉   规划入口（功能）  → 执行入口（功能或界面）→ 验收  │
+ │  链路三  修错          规划入口（修错）  → 检测修复入口（直接）→ 验收    │
+ └───────────────────────────────────────────────────────────────────────────┘
                                     │
                                     ▼
                          全部通过 → 最终报告（PR 前停下）
                                     │
                                     ▼
-                          /cc-code:pr → /cc-code:deploy
+                         开发者另行确认：PR → 部署
 ```
 
-三条链路的分岔只在「规划做什么」和「执行派谁」，**检测与交付是同一套**。
+三条链路的分岔只在「规划做什么」和「执行派谁」，**两次确认、先测后写、门禁、独立验收与失败账本共用**。
 
-### 链路一：MVP（新项目）
+### 每条链路共有的顺序
+
+```text
+ 规划（只读）：访谈 → 切分 → 逻辑图 / 原型 / 范围表 → 确认包 → 自检
+   │  三要素：逻辑 ASCII、原型 ASCII、范围表；纯视觉改动也必须给受影响页面原型或改前/改后示意
+   ▼
+ 第一次确认：业务需求
+   │  冻结草案与哈希，完整展示全部精确检测标准
+   ▼
+ 第二次确认：检测标准并执行
+   │  核对原文、哈希、项目与链路；写入需求、任务号、批准基线
+   ▼
+ 启动工作流：检测员按标准制定全部检测脚本与适用视觉方案
+   │  前端方案核对静态路由与每页 390×844、1440×900 两视口
+   ▼
+ 工作流内静态预检（不运行测试、不启动应用）
+   │  受管任务先预检再开发；预检凭证绑定任务号
+   │  不通过 → 撤销开发资格，停止交人；已冻结视觉方案保留摘要防替换，不删除全部凭证
+   ▼
+ 派发前校验与独占领取（同一任务只允许一个会话；其他会话重复派发被拒绝）
+   │
+   ▼
+ 开发或修复（只改批准范围内的业务代码）
+   │
+   ▼
+ 门禁（安装 → 登记与覆盖 → 空环境反证 → 零注释 → 构建 → 启动 → 跑脚本 → 先红后绿）
+   │  失败 → 计入任务失败账本 → 最多 2 次修复 → 第 3 次失败停止交人
+   ▼
+ 独立验收与收尾（前端在功能通过后真实浏览器实测并逐图审阅）→ 交付前复核（复校图片）→ 报告 → 待 PR
+   │  交付前复核：检测符合时核对当前任务与实测证据，不一致判过期
+```
+
+### 链路一：新项目（MVP）
 
 **什么时候用**：从零开始，或项目还没有 cc-code 需求文件。
 
-```
- /cc-code:plan-mvp
+```text
+ 新项目规划入口
    │
    ▼
  规划（只读，规划模式完成）
    │  访谈：一次问全，能推断的不问
-   │  推断：端与形态 / 技术栈 / 组件库 / 视觉三旋钮
+   │  推断：端与形态 / 技术栈 / 组件库 / 视觉方向
    │  切分：模块表 → 功能点 → 断言
-   │        每个功能点至少一条「正常」，每个模块至少一条非正常
-   │  页面：ASCII 原型 + 元素 testid；接口表；视觉数值
+   │  页面：ASCII 原型 + 元素测试标识；接口表；视觉数值
    │  写确认包 → 自检（格式、依赖成环、每功能点有断言、页面有原型）
    ▼
- 开发者批准（看逻辑图 / 原型 / 修改对比表）
-   │  脚本写入需求与存档，记下批准前版本，阶段 → 执行中
+ 开发者第一次确认（看逻辑图 / 原型 / 范围表 / 待确认项）
+   │  冻结草案，输出全部精确检测标准
    ▼
- agent-mvp（自动）
-   │  开发：全部模块按契约并发开工，不等依赖模块完成
-   │  检测员：同时按断言写检测脚本（每份份额有上限）
+ 开发者第二次确认（明确确认检测标准并执行）
+   │  写入需求与设计，记录任务号与批准基线
    ▼
- check-fix（自动）
-   │  检测：安装 → 登记并核对脚本 → 空环境反证 → 零注释 → 构建
-   │        启动 → 跑全部脚本
-   │        失败 → 判定（代码错 / 脚本错 / 需求矛盾）→ 修 → 再检测
+ 工作流内生成全部检测脚本 → 静态预检
    ▼
- 最终报告（全部通过才标记完成；在 PR 前停下）
+ 执行入口（新项目）：按模块契约并行开发全部模块
+   │  检测角色按标准写脚本，开发角色只写业务代码
+   ▼
+ 门禁与独立验收
+   │  安装、登记、覆盖、空环境反证、零注释、构建、启动、跑全部脚本
+   │  没有旧版本，明确跳过先红后绿
+   │  失败 → 判定（代码错 / 脚本错 / 需求矛盾）→ 修复或重写 → 再检测
+   ▼
+ 最终报告（证据齐全才标记通过；在 PR 前停下）
    │
    ▼
- /cc-code:pr → /cc-code:deploy
+ 开发者另行确认：PR → 部署
 ```
 
-### 链路二：功能 / 改版（已有项目）
+### 链路二：功能 / 视觉改动（已有项目）
 
 **什么时候用**：加功能、改功能、改视觉；项目已有需求文件。
 
-```
- /cc-code:plan-feature
+```text
+ 功能规划入口
    │
    ▼
  规划（只读）
-   │  读现有代码（可并发派探索子 agent）
+   │  读现有代码，整理模块表
    │  找冲突：新需求与旧断言矛盾？代码与需求不一致？是否波及其它模块？
    │        有冲突用业务语言问开发者
    │  只改受影响模块：新增/改功能点与断言，受影响模块标「待开发」
    │  写补丁 → 拼装确认包 → 自检
    ▼
- 开发者批准
-   │  脚本写入需求，记下批准前版本 + 本次新增/改动的断言
+ 开发者第一次确认（业务需求）
+   │  冻结草案，输出全部精确检测标准
+   ▼
+ 开发者第二次确认（确认检测标准并执行）
+   │  写入需求，记录批准前提交位置与新增/改动的断言编号
+   ▼
+ 启动工作流：生成检测脚本（全量标准；新增/改动断言逐条有脚本）→ 工作流内静态预检
    ▼
  本次只改视觉？
-   ├─ 是 → agent-uiux：按新视觉数值重新生成主题，只调受影响页面的长相
-   └─ 否 → agent-feature：只开发受影响模块
-            检测员：只为新增/改动的断言写脚本
+   ├─ 是 → 界面执行入口：确认包须有受影响页面原型或改前/改后示意；第二次标准列视觉规格；
+   │        检测员先写声明式视觉方案，工作流内预检核对静态路由与两视口，通过后才按新视觉数值重生成主题，
+   │        只调受影响页面的长相，不改功能与测试标识；功能通过后真实浏览器实测并逐图审阅
+   └─ 否 → 功能执行入口：只开发受影响模块
    ▼
- check-fix（自动）
-   │  回归：受影响模块的旧检测脚本全部重跑
-   │  新断言：在批准前的旧版本上必须失败（先红后绿）
-   │  失败 → 判定 → 修 → 再检测
+ 门禁与独立验收
+   │  回归：按反向依赖找出受影响模块，旧检测脚本全部重跑
+   │  新断言：在批准前旧版本上必须失败（先红后绿）
+   │  旧版本通过（绿）→ 检测角色诊断：脚本太松则重写；功能原本存在则记入报告，不能由模型直接豁免
+   │  旧版本无法启动 / 缺提交 / 超时 / 脚本故障 → 未核实，不等于业务失败的红
+   │  失败 → 判定 → 修复 → 再检测
    ▼
- 报告 → /cc-code:pr → /cc-code:deploy
+ 报告 → 开发者另行确认：PR → 部署
 ```
 
-> 回归是链路二的关键：改动只波及部分模块，但**受影响的旧脚本必须重跑**，改 B 弄坏 A 会在这里被抓住。
+> 回归是链路二的关键：改动只波及部分模块，但**受影响模块的旧脚本必须重跑**，改 B 弄坏 A 会在这里被抓住。公共模块改动或影响面无法判断时，升级为全部未挂起模块回归。
 
 ### 链路三：修错（已有项目）
 
 **什么时候用**：修一个具体错误；项目已有需求文件。
 
-```
- /cc-code:plan-debug
+```text
+ 修错规划入口
    │
    ▼
  规划（只读）
    │  访谈三要素：问题在哪 / 怎么出现 / 想要什么效果
    │  定位：找候选代码与调用方 → 定案「文件:行，期望 X，实际 Y」
    │  影响范围：要回归哪些模块
-   │  写一条修复断言：必须能在修复前的旧版本上复现问题
+   │  写修复断言：必须能在修复前的旧版本上复现问题
    │  写修复方案：问题在哪、原因、改法、影响范围、回归断言
    ▼
- 开发者批准
-   │  脚本写入，阶段直接 → 检测中（跳过开发阶段）
+ 开发者第一次确认（业务需求与修复方案）
+   │  冻结草案，输出全部精确检测标准
    ▼
- check-fix（自动）
-   │  补检测脚本 + 按修复方案修
-   │  检测全过后，在旧版本上跑修复断言的当前脚本：
-   │      旧版本失败（红）   + 新版本通过 = 复现了，也修好了
-   │      旧版本也通过（绿） = 没复现问题 → 模块挂起，交开发者
+ 开发者第二次确认（确认检测标准并执行）
+   │  写入需求，阶段直接进入检测中
    ▼
- 报告 → /cc-code:pr → /cc-code:deploy
+ 工作流内生成检测脚本 → 静态预检
+   ▼
+ 检测修复入口
+   │  按修复方案修业务代码，检测角色独立判定与验收
+   ▼
+ 门禁与独立验收
+   │  检测全过后，在旧版本上运行修复断言的当前脚本：
+   │      旧版本失败（红）+ 新版本通过 = 复现了，也修好了
+   │      旧版本通过（绿）= 需诊断；确认功能原本存在则模块挂起交开发者
+   │      旧版本无法启动 / 缺提交 / 超时 / 脚本故障 = 未核实，不当作红
+   ▼
+ 报告 → 开发者另行确认：PR → 部署
 ```
 
 > 修错链路不做「修前单独复现」：旧版本红 + 新版本绿，同时证明了复现与修好，少跑一遍。
 
 ### 共用阶段：状态机
 
-```
- 空闲 ──开始规划──► 规划中 ──批准──► 执行中 ──开发完成──► 检测中 ──通过──► 待 PR
-   ▲                   │                 │                  │
-   │                   │ 修错链路批准      │ 整体失败          │ 未通过
-   │                   └─────────────────┴──────────────────┴──► 待处理
-   └──────────────── 开发者明确放弃（重置）
+```text
+ 空闲 ──开始规划──► 规划中 ──第一次确认──► 检测标准确认中 ──第二次确认──► 执行中 ──开发完成──► 检测中 ──通过──► 待 PR
+   ▲                                         │                              │                      │
+   │                                         │ 修错链路第二次确认            │ 启动门禁              │ 未通过 / 未核实
+   │                                         └──────────────► 检测中 ◄──────┘                      │
+   │                                                                                              ▼
+   └──────────────────────── 开发者明确复位 ◄──────────────── 待处理 ◄── 第 3 次失败 / 停止交人 / 需要人
 ```
 
-| 阶段 | 谁能推进 | 含义 |
-| --- | --- | --- |
-| 空闲 / 待 PR / 待处理 | 开发者 | 可以开始新的规划 |
-| 规划中 | 规划命令 + 批准动作 | 只读；不改代码、不写需求文件 |
-| 执行中 | 执行工作流 | 开发与写脚本并行 |
-| 检测中 | 检测工作流 | 检测、修复、先红后绿 |
-| 待 PR | 收尾脚本 | 全部通过，等开发者决定是否交付 |
+| 阶段 | 进入条件 | 谁能推进 | 含义 |
+| --- | --- | --- | --- |
+| 空闲 | 未开始或明确复位 | 开发者 | 没有进行中任务 |
+| 规划中 | 明确规划意图并建立确认包 | 规划入口 + 第一次确认 | 只读；不改代码、不写需求文件 |
+| 检测标准确认中 | 第一次确认通过 | 第二次确认 | 草案已冻结；可重印完整标准；不改业务、不执行 |
+| 执行中 | 第二次确认通过（修错链路以外的执行入口） | 执行工作流 | 启动工作流，检测员制定脚本与适用视觉方案，工作流内预检后开发/修复 |
+| 检测中 | 修错链路第二次确认，或开发后启动门禁 | 检测工作流 | 门禁、独立验收、修复轮次 |
+| 待 PR | 门禁与验收通过、证据齐全 | 收尾动作 | 等开发者决定是否交付 |
+| 待处理 | 预算用尽、阻塞或人工要求 | 开发者明确处理 | 停止并交还，不是可自动覆盖的警告 |
 
 - 阶段只由**状态脚本**改，不许手改。
-- 钩子在会话开始、每次消息、压缩后注入阶段；执行中 / 检测中会拦住中途停下。
+- 另有一个独立的「需要人」标记；标记后门禁不再启动应用或改写结果，后续入口只报告停止状态，不另开预算。
+- 钩子在会话开始、每次消息、压缩后注入阶段；执行中 / 检测中会拦住中途停下（有等待中的后台工作流或子任务时放行）。
+- 续跑按阶段：同会话可按运行号恢复；跨会话时执行中由原 `agent-*` 恢复，仅重派未交接或交接失效的模块，检测中用 `/cc-code:check-fix`，失败账本不重置。
+
+### 全任务失败账本
+
+```text
+ 第 1 次失败 ──► 第 1 次修复
+ 第 2 次失败 ──► 第 2 次修复
+ 第 3 次失败 ──► 立即停止 · 标记需要人 · 交还开发者
+                  ❌ 不再尝试  ❌ 不再派修复  ❌ 不新开预算
+```
+
+| 规则 | 说明 |
+| --- | --- |
+| 共享范围 | 以任务号为键，跨模块、跨入口、跨阶段、跨会话共用 |
+| 是否复位 | 普通重试、续跑、重新进入都不复位；只有开发者明确复位任务才清空 |
+| 上限 | 全任务最多 2 次修复，硬上限 3 次失败；配置只能把有效上限调低，不能调高 |
+| 计入项 | 业务检测失败、脚本问题、零注释、安装 / 构建 / 启动失败、需要修复才能变绿、未核实等 |
+| 不计入 | 先红后绿中的预期失败（红），它是证明旧版本失败的证据 |
+| 存储 | 运行目录内的账本文件，读改写加锁并原子替换，避免并行或中断丢计数 |
+
+### 只读事实索引与派发去重
+
+```text
+ 改动模块/路径 → 只读文件名与模块表 → 反向依赖 → 受影响模块
+ 任务派发 → 核对批准契约与执行参数 → 原子独占领取 → 其他会话拒绝重复派发
+ 会话正常结束 → 自动释放；异常或记录损坏 → 人工核对后再释放（不按时间抢占活任务）
+```
+
+| 能力 | 行为与边界 |
+| --- | --- |
+| 事实索引 `facts.mjs` | 只读、实时重建；只用 Git 文件名与 `.cc-code/prd` 模块表；排除点文件/点目录、`.cc-code`、`AGENTS.md`、敏感路径；不读业务文件内容、不写文件、不缓存、不触发执行；输出模块码、依赖、写入路径、文件归属与反向影响 `SEEDS` / `AFFECTED` / `ESCALATE` / `SUSPENDED` |
+| 派发去重 `dispatch.mjs` | 派发前核对已批准契约、任务、基线、需求/设计/标准漂移、执行参数与 `mode` / `taskId` / `standardsHash`；同一任务用原子独占领取记录只允许一个会话，同会话可重入，其他会话拒绝；不按时间抢占活任务；正常结束自动释放，异常或记录损坏保守拒绝并需人工 `inspect` / `release` |
+
+### 确认回退、文件边界与前端视觉验收
+
+```text
+ 普通对话回退 → 同会话 + 同任务 + 当前稿件原文 → 第一份确认需求 / 第二份确认标准
+ 文件工具写入 → 阶段 / 路径 / 角色 / 符号链接检查 → 仅文件工具（不是 Bash 或 OS 隔离）
+ 前端含纯视觉 → 第二份标准列视觉规格 → 检测员写声明式方案 → 预检静态路由与两视口
+               → 开发 → 功能通过 → 真实浏览器实测 + 逐图审阅 → 交付复校图片
+```
+
+| 机制 | 行为与边界 |
+| --- | --- |
+| 普通对话回退 | 只认同会话、同任务、当前稿件原文；第一份明确「确认需求」或「需求没问题」，第二份明确「确认检测标准并执行」；换会话、换任务或稿件变化不沿用旧回复 |
+| 文件工具边界 | `Write` / `Edit` / `NotebookEdit` 按阶段、批准路径、角色与符号链接检查写入；不是 Bash 或 OS 级隔离 |
+| 前端视觉方案与预检 | 第二次确认的完整标准列出视觉规格；确认后工作流启动，独立检测员先写声明式 JSON；工作流内预检核对静态路由及每条路径 390×844、1440×900 两视口，通过后才开发；预检失败撤销开发资格，已冻结方案保留摘要防替换，不删除全部凭证；动态路由与语义覆盖由检测员核对 |
+| 视觉实测与复核 | 功能通过后真实浏览器核对 CSS 计算值、坐标与尺寸（允许 1 CSS px）、相对布局、点击或填表与 PNG；检测员逐图独立审阅，缺证据或拒绝不放行；回执绑定证据，不是身份认证；截图用安全测试数据，留在忽略的本地运行目录；视觉失败记任务失败账本，可提前交人；交付时复校图片 |
+
+### 先红后绿的结果判定
+
+| 结果 | 含义 | 是否算失败 |
+| --- | --- | --- |
+| RED | 旧版业务断言明确失败，符合预期 | 不算，证明断言能区分改动 |
+| GREEN | 旧版本已经通过 | 检测员诊断：脚本太松要重写；功能原本已存在则记入报告并交人核对，不判通过 |
+| MISSING | 找不到新断言脚本 | 不通过 |
+| UNVERIFIED | 旧版本无法启动、缺少旧提交、超时或脚本故障 | 不等于 RED，也不通过，绝不能冒充 RED |
+
+优先级为 GREEN > UNVERIFIED > MISSING > 通过；只有通过或明确跳过才能收尾。
 
 ### 三条链路差异
 
-| 维度 | 链路一 MVP | 链路二 功能 / 改版 | 链路三 修错 |
+| 维度 | 链路一 新项目 | 链路二 功能 / 视觉 | 链路三 修错 |
 | --- | --- | --- | --- |
-| 入口 | `plan-mvp` | `plan-feature` | `plan-debug` |
+| 规划入口 | `plan-mvp` | `plan-feature` | `plan-debug` |
 | 前提 | 新项目或无需求 | 已有需求文件 | 已有需求文件 |
 | 规划重点 | 全量切分 | 找冲突、只改受影响模块 | 定位 + 修复方案 |
-| 执行 | `agent-mvp` 全模块 | `agent-feature` / `agent-uiux` 受影响模块 | `check-fix` 直接修 |
+| 执行入口 | `agent-mvp` 全模块 | `agent-feature` / `agent-uiux` 受影响模块 | `check-fix` 直接修复 |
+| 第二次确认后阶段 | 执行中 | 执行中 | 检测中 |
 | 检测重点 | 全部脚本 | 旧脚本回归 + 新断言先红后绿 | 修复断言先红后绿 |
-| 阶段路径 | 执行中 → 检测中 | 执行中 → 检测中 | 批准即检测中 |
+| 先红后绿 | 明确跳过（无旧版本） | 新增/改动断言执行 | 修复断言执行 |
+
+---
 
 ## English
 
 ### Three chains at a glance
 
-All three main chains share the same foundation: the state machine, hooks, assertions as the ruler, and the check-script library.
+All three mainlines share the same foundation: two confirmations, the state machine, hooks, assertions as the ruler, the task-wide failure ledger, the check-script library, the read-only fact index and dispatch de-duplication.
 
-```
-                     Shared foundation: state machine · hooks · assertion ruler · check-script library
- ┌───────────────────────────────────────────────────────────────────────┐
- │  Chain 1  MVP            plan-mvp      → agent-mvp        → check-fix  │
- │  Chain 2  Feature / UIUX plan-feature  → agent-feature     → check-fix  │
- │                          (visual only)  → agent-uiux        → check-fix  │
- │  Chain 3  Bug fix        plan-debug    → check-fix (direct) →           │
- └───────────────────────────────────────────────────────────────────────┘
+```text
+                       Shared foundation: two confirmations · state machine · hooks · assertion ruler · failure ledger · check-script library
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │  Chain 1  New project    Plan entry (new project) → Execute entry (all modules) → Acceptance │
+ │  Chain 2  Feature / UI   Plan entry (feature)     → Execute entry (feature or UI) → Acceptance │
+ │  Chain 3  Bug fix        Plan entry (bug fix)     → Check-fix entry (direct) → Acceptance     │
+ └───────────────────────────────────────────────────────────────────────────┘
                                     │
                                     ▼
                          all pass → final report (stop before PR)
                                     │
                                     ▼
-                         /cc-code:pr → /cc-code:deploy
+                         developer separately confirms: PR → deploy
 ```
 
-The chains differ only in "what planning does" and "which executor is dispatched"; **checking and delivery are shared**.
+The chains differ only in "what planning does" and "which executor is dispatched"; **two confirmations, tests before code, gate, independent acceptance and the failure ledger are shared**.
 
-### Chain 1: MVP (new project)
+### Order shared by every chain
+
+```text
+ Plan (read-only): interview → split → logic / prototypes / scope table → approval package → self-check
+   │  Three elements: logic ASCII, prototype ASCII, scope table; visual-only changes also need affected-page prototypes or before/after mockups
+   ▼
+ First confirmation: business requirements
+   │  Freeze the draft and hashes; print all exact check standards in full
+   ▼
+ Second confirmation: check standards and execute
+   │  Verify text, hashes, project and chain; write requirements, task id and approval baseline
+   ▼
+ Start the workflow: the checker drafts all check scripts and any applicable visual plan from the standards
+   │  For frontend work, the plan checks static routes and both 390×844 and 1440×900 viewports per page
+   ▼
+ Static preflight inside the workflow (does not run tests or start the app)
+   │  Managed tasks preflight before development; the voucher is bound to the task id
+   │  Fails → revoke development qualification, stop and hand back; the frozen visual plan keeps its digest to prevent substitution rather than deleting all vouchers
+   ▼
+ Pre-dispatch verification and exclusive claim (one session per task; other sessions' duplicate dispatch is denied)
+   │
+   ▼
+ Develop or repair (only business code within approved paths)
+   │
+   ▼
+ Gate (install → register and coverage → vacuity check → zero comments → build → start → run scripts → red-then-green)
+   │  Failure → counts in the task ledger → at most 2 repairs → failure 3 stops and hands back
+   ▼
+ Independent acceptance and finish (frontend: after functional passing, real-browser measurement and per-image review) → pre-delivery verification (rechecks images) → report → ready for PR
+   │  Pre-delivery verification: when compliant, reconcile the current task with measured evidence; a mismatch is stale
+```
+
+### Chain 1: New project (MVP)
 
 **When**: starting from zero, or the project has no cc-code requirement files yet.
 
-```
- /cc-code:plan-mvp
+```text
+ New-project planning entry
    │
    ▼
  Plan (read-only, in plan mode)
    │  Interview: ask everything at once; do not ask what can be inferred
-   │  Infer: platform / stack / component library / visual knobs
+   │  Infer: platform / stack / component library / visual direction
    │  Split: module table → features → assertions
-   │         at least one "normal" case per feature, one abnormal case per module
-   │  Pages: ASCII prototypes + element test ids; endpoint tables; design tokens
+   │  Pages: ASCII prototypes + element test ids; endpoint tables; visual tokens
    │  Write the approval package → self-check (format, dependency cycles, every feature has assertions, every page has a prototype)
    ▼
- Developer approves (logic diagram / prototypes / change table)
-   │  A script writes the requirements and archive, records the pre-approval version, stage → executing
+ Developer confirms first (logic diagram / prototypes / scope table / open questions)
+   │  Freeze the draft; print all exact check standards
    ▼
- agent-mvp (automatic)
-   │  Build: all modules start in parallel against contracts, without waiting for dependencies
-   │  Checkers: write check scripts from assertions at the same time (bounded per task)
+ Developer confirms second (explicitly confirm check standards and execute)
+   │  Write requirements and design; record task id and approval baseline
    ▼
- check-fix (automatic)
-   │  Check: install → register and lint scripts → vacuity check → zero-comment scan → build
-   │         start → run all scripts
-   │         on failure → triage (code bug / script bug / requirement conflict) → fix → check again
+ Generate all check scripts inside the workflow → static preflight
    ▼
- Final report (mark complete only when everything passes; stop before PR)
+ Execute entry (new project): develop all modules in parallel against contracts
+   │  Checkers write scripts from standards; developers write business code only
+   ▼
+ Gate and independent acceptance
+   │  Install, register, coverage, vacuity check, zero comments, build, start, run all scripts
+   │  No old version, so red-then-green is explicitly skipped
+   │  Failure → triage (code bug / script bug / requirement conflict) → repair or rewrite → check again
+   ▼
+ Final report (mark passed only with complete evidence; stop before PR)
    │
    ▼
- /cc-code:pr → /cc-code:deploy
+ Developer separately confirms: PR → deploy
 ```
 
 ### Chain 2: Feature / visual change (existing project)
 
 **When**: adding a feature, changing a feature, or changing the visual design; the project already has requirement files.
 
-```
- /cc-code:plan-feature
+```text
+ Feature planning entry
    │
    ▼
  Plan (read-only)
-   │  Read the existing code (may fan out exploration subagents)
+   │  Read the existing code; build the module table
    │  Find conflicts: new requirement vs old assertion? code vs requirement? impact on other modules?
    │        ask the developer in business language when there is a conflict
-   │  Change only the affected modules: add/change features and assertions, mark them "to build"
+   │  Change only affected modules: add/change features and assertions; mark affected modules "to build"
    │  Write a patch → assemble the approval package → self-check
    ▼
- Developer approves
-   │  A script writes the requirements, records the pre-approval version + the new/changed assertions
+ Developer confirms first (business requirements)
+   │  Freeze the draft; print all exact check standards
+   ▼
+ Developer confirms second (confirm check standards and execute)
+   │  Write requirements; record the pre-approval commit and the ids of new/changed assertions
+   ▼
+ Start the workflow: generate check scripts (full standards; every new/changed assertion has a script) → static preflight inside the workflow
    ▼
  Visual only this time?
-   ├─ Yes → agent-uiux: regenerate the theme from the new tokens, adjust only the affected pages
-   └─ No  → agent-feature: build only the affected modules
-              checkers: write scripts only for the new/changed assertions
+   ├─ Yes → UI execution entry: the approval package must include affected-page prototypes or before/after mockups; the second standards list visual specs;
+   │        the checker first writes a declarative visual plan, preflight inside the workflow checks static routes and both viewports, then the theme is regenerated from new tokens;
+   │        adjust only affected pages' look, not features or test ids; after functional passing, real-browser measurement and per-image review
+   └─ No  → Feature execution entry: develop only affected modules
    ▼
- check-fix (automatic)
-   │  Regression: rerun all old scripts of the affected modules
-   │  New assertions: must fail on the pre-approval version (red-then-green)
-   │  On failure → triage → fix → check again
+ Gate and independent acceptance
+   │  Regression: reverse dependencies find affected modules; rerun all their old check scripts
+   │  New assertions: must fail on the pre-approval old version (red-then-green)
+   │  Old version passes (green) → checker diagnoses: weak script gets rewritten; pre-existing feature is recorded in the report, never waived directly by the model
+   │  Old version cannot start / missing commit / timeout / script fault → unverified, not a business RED
+   │  Failure → triage → fix → check again
    ▼
- Report → /cc-code:pr → /cc-code:deploy
+ Report → developer separately confirms: PR → deploy
 ```
 
-> Regression is the point of chain 2: only some modules change, but **all old scripts of the affected modules must rerun**, so "changing B breaks A" is caught here.
+> Regression is the point of chain 2: only some modules change, but **all old scripts of affected modules must rerun**, so "changing B breaks A" is caught here. Public-module changes or unknown impact escalate to regression of all non-suspended modules.
 
 ### Chain 3: Bug fix (existing project)
 
 **When**: fixing a specific bug; the project already has requirement files.
 
-```
- /cc-code:plan-debug
+```text
+ Bug-fix planning entry
    │
    ▼
  Plan (read-only)
    │  Interview: where is the problem / how does it appear / what is expected
    │  Locate: find candidate code and callers → settle on "file:line, expected X, actual Y"
    │  Impact: which modules must be regressed
-   │  Write a fix assertion that must reproduce the bug on the pre-fix version
+   │  Write a fix assertion that must reproduce the bug on the pre-fix old version
    │  Write the fix plan: where, cause, approach, impact, regression assertion
    ▼
- Developer approves
-   │  A script writes it; stage goes directly to checking (build stage skipped)
+ Developer confirms first (business requirements and fix plan)
+   │  Freeze the draft; print all exact check standards
    ▼
- check-fix (automatic)
-   │  Add check scripts + apply the fix plan
+ Developer confirms second (confirm check standards and execute)
+   │  Write requirements; stage goes directly to checking
+   ▼
+ Generate check scripts inside the workflow → static preflight
+   ▼
+ Check-fix entry
+   │  Fix business code per the fix plan; checker judges and accepts independently
+   ▼
+ Gate and independent acceptance
    │  After all checks pass, run the fix assertion's current script on the old version:
-   │      old version fails (red)  + new version passes = reproduced and fixed
-   │      old version passes (green) = not reproduced → module suspended for the developer
+   │      old version fails (red) + new version passes = reproduced and fixed
+   │      old version passes (green) = needs diagnosis; if confirmed pre-existing, the module is suspended for the developer
+   │      old version cannot start / missing commit / timeout / script fault = unverified, not RED
    ▼
- Report → /cc-code:pr → /cc-code:deploy
+ Report → developer separately confirms: PR → deploy
 ```
 
 > The bug-fix chain skips a separate pre-fix reproduction: red on the old version + green on the new one proves both reproduction and the fix at once.
 
 ### Shared stage: the state machine
 
-```
- Idle ──start planning──► Planning ──approve──► Executing ──build done──► Checking ──pass──► Ready for PR
-   ▲                        │                    │                        │
-   │                        │ bug-fix approval   │ overall failure        │ not passed
-   │                        └────────────────────┴────────────────────────┴──► Needs attention
-   └──────────────── developer explicitly abandons (reset)
+```text
+ Idle ──start planning──► Planning ──first confirmation──► Standards confirmation ──second confirmation──► Executing ──build done──► Checking ──pass──► Ready for PR
+   ▲                                      │                                  │                      │
+   │                                      │ bug-fix second confirmation      │ gate start           │ not passed / unverified
+   │                                      └──────────────► Checking ◄─────────┘                      │
+   │                                                                                                ▼
+   └──────────────────────── developer explicitly resets ◄──────────────── Needs attention ◄── 3rd failure / stop / human required
 ```
 
-| Stage | Who advances it | Meaning |
-| --- | --- | --- |
-| Idle / ready for PR / needs attention | Developer | A new planning run may start |
-| Planning | Planning command + approval | Read-only; no code edits, no requirement writes |
-| Executing | Execution workflow | Building and script writing in parallel |
-| Checking | Check workflow | Checking, fixing, red-then-green |
-| Ready for PR | Finish script | Everything passed; the developer decides delivery |
+| Stage | Entry condition | Who advances it | Meaning |
+| --- | --- | --- | --- |
+| Idle | Not started or explicitly reset | Developer | No active task |
+| Planning | Explicit planning intent and approval package created | Planning entry + first confirmation | Read-only; no code edits, no requirement writes |
+| Standards confirmation | First confirmation passed | Second confirmation | Draft frozen; full standards can be reprinted; no business edits or execution |
+| Executing | Second confirmation passed (execution entries other than bug fix) | Execution workflow | Start the workflow; the checker drafts scripts and any applicable visual plan; develop/repair after preflight inside the workflow |
+| Checking | Bug-fix second confirmation, or gate start after development | Check workflow | Gate, independent acceptance, repair rounds |
+| Ready for PR | Gate and acceptance passed with complete evidence | Finish action | Developer decides delivery |
+| Needs attention | Budget exhausted, blocked, or human requested | Developer handles explicitly | Stopped and handed back; not a warning that auto-retries |
 
 - Only the **state script** changes the stage; manual edits are forbidden.
-- Hooks inject the stage at session start, on every message and after compaction; during executing / checking they block stopping mid-chain.
+- A separate "human required" flag exists; once set, the gate does not start the app or rewrite results, and later entries only report the stopped state without opening a new budget.
+- Hooks inject the stage at session start, on every message and after compaction; during executing / checking they block stopping mid-chain (allowed while a background workflow or subtask is pending).
+- Resume follows the stage: the same session can resume by run id; across sessions, executing resumes through the original `agent-*` and re-dispatches only modules not handed over or with an invalid handoff, while checking uses `/cc-code:check-fix`; the failure ledger is never reset.
+
+### Task-wide failure ledger
+
+```text
+ Failure 1 ──► Repair 1
+ Failure 2 ──► Repair 2
+ Failure 3 ──► stop immediately · mark human required · hand back to developer
+                  no more tries  no more repair dispatch  no new budget
+```
+
+| Rule | Explanation |
+| --- | --- |
+| Shared scope | Keyed by task id; shared across modules, entries, stages and sessions |
+| Reset | Ordinary retry, resume and re-entry never reset it; only an explicit developer reset clears it |
+| Limit | At most 2 repairs per task and a hard cap of 3 failures; config can lower the effective limit, never raise the hard cap |
+| Counted | Business check failures, script issues, zero comments, install / build / start failures, passing only after repair, unverified, etc. |
+| Not counted | Expected failures (RED) in red-then-green, which are evidence that the old version fails |
+| Storage | A ledger file in the runtime directory, read-modify-write under a lock with atomic replacement, so parallel work or interruption cannot lose counts |
+
+### Read-only fact index and dispatch de-duplication
+
+```text
+ Changed module/path → read file names and module table only → reverse dependencies → affected modules
+ Task dispatch → check approved contract and arguments → atomic exclusive claim → other sessions denied
+ Normal session end → auto release; abnormal or corrupt record → manual check before release (never preempt by time)
+```
+
+| Capability | Behavior and boundary |
+| --- | --- |
+| Fact index `facts.mjs` | Read-only and rebuilt live; uses only Git file names and the `.cc-code/prd` module table; excludes dotfiles/dot-directories, `.cc-code`, `AGENTS.md` and sensitive paths; reads no business file content, writes no file, caches nothing and triggers no execution; outputs module codes, dependencies, write paths, file ownership and reverse impact `SEEDS` / `AFFECTED` / `ESCALATE` / `SUSPENDED` |
+| Dispatch de-duplication `dispatch.mjs` | Before dispatch, verifies the approved contract, task, baseline, requirement/design/standard drift, execution arguments and `mode` / `taskId` / `standardsHash`; one atomic exclusive claim record allows only one session for a task, the same session may re-enter and other sessions are denied; never preempts live tasks by time; auto-releases on a normal end, while abnormal or corrupt records are denied conservatively and need manual `inspect` / `release` |
+
+### Fallback confirmation, file boundary and frontend visual acceptance
+
+```text
+ Plain-chat fallback → same session + same task + original draft text → first confirms requirements / second confirms standards
+ File-tool writes → stage / path / role / symlink checks → file tools only (not Bash or OS isolation)
+ Frontend including visual-only → second standards list visual specs → checker writes declarative cases
+                                → preflight checks static routes and both viewports → develop → after functional passing
+                                → real-browser measurement + per-image review → delivery rechecks images
+```
+
+| Mechanism | Behavior and boundary |
+| --- | --- |
+| Plain-chat fallback | Accepts only the same session, same task and original draft text; first explicitly says "confirm requirements" or "requirements are fine", second says "confirm check standards and execute"; old replies do not carry over across sessions, tasks or changed drafts |
+| File-tool boundary | `Write` / `Edit` / `NotebookEdit` writes are checked by stage, approved path, role and symlink; not Bash-level or OS-level isolation |
+| Frontend visual plan and preflight | The second confirmation's full standards list visual specifications; after confirmation the workflow starts and the independent checker first writes declarative JSON; preflight inside the workflow checks static routes and both 390×844 and 1440×900 viewports for every path before development starts; a failed preflight revokes development qualification, while the frozen plan keeps its digest to prevent substitution rather than deleting all vouchers; dynamic routes and semantic coverage are checked by the checker |
+| Visual measurement and review | After functional passing, a real browser checks computed CSS values, coordinates and sizes (1 CSS px tolerance), relative layout, click or form actions and PNG images; the checker independently reviews every image, and missing evidence or rejection blocks passing; receipts bind evidence, not identity authentication; screenshots use safe test data and stay in an ignored local runtime directory; visual failures count in the task failure ledger and may hand back early; delivery rechecks images |
+
+### Red-then-green verdicts
+
+| Result | Meaning | Counts as failure? |
+| --- | --- | --- |
+| RED | A business assertion explicitly fails on the old version | No; proves the assertion distinguishes the change |
+| GREEN | Old version already passes | The checker tightens a weak script or records pre-existing behavior for human review. Neither is a pass. |
+| MISSING | New assertion script not found | Not passing |
+| UNVERIFIED | Old version cannot start, missing old commit, timeout or script fault | Not RED and not passing; must never pose as RED |
+
+Priority is GREEN > UNVERIFIED > MISSING > pass; only pass or explicit skip can finish.
 
 ### How the chains differ
 
-| Dimension | Chain 1 MVP | Chain 2 Feature / UIUX | Chain 3 Bug fix |
+| Dimension | Chain 1 New project | Chain 2 Feature / UI | Chain 3 Bug fix |
 | --- | --- | --- | --- |
-| Entry | `plan-mvp` | `plan-feature` | `plan-debug` |
+| Plan entry | `plan-mvp` | `plan-feature` | `plan-debug` |
 | Prerequisite | New project or no requirements | Existing requirement files | Existing requirement files |
 | Planning focus | Full split | Find conflicts, change only affected modules | Locate + fix plan |
-| Execution | `agent-mvp`, all modules | `agent-feature` / `agent-uiux`, affected modules | `check-fix` fixes directly |
+| Execution entry | `agent-mvp`, all modules | `agent-feature` / `agent-uiux`, affected modules | `check-fix` fixes directly |
+| Stage after second confirmation | Executing | Executing | Checking |
 | Check focus | All scripts | Old regression + new assertions red-then-green | Fix assertion red-then-green |
-| Stage path | Executing → Checking | Executing → Checking | Checking right after approval |
+| Red-then-green | Explicitly skipped (no old version) | Runs for new/changed assertions | Runs for the fix assertion |
+
+---
+
+[← 上一页：为什么用它](02-why.md) | [返回目录](README.md) | [下一页：实现方式 →](04-implementation.md)

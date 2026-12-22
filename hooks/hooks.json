@@ -1,5 +1,5 @@
 {
-  "description": "cc-code 链路守护：会话开始与每次发消息时注入当前阶段；提交确认包前脚本检查、批准后脚本写入需求并推进阶段；执行中 / 检测中不许中途停下（有后台工作流在跑时放行）。全部零 LLM。",
+  "description": "cc-code 链路守护：会话开始与每次发消息时注入当前阶段；两次确认——第一次批准只冻结草案并返回第二份检测标准，第二次原样批准后才写入需求并推进阶段；执行中 / 检测中不许中途停下（有后台工作流在跑时放行）；本插件 chain.workflow.js 的 Workflow 派发按会话原子独占领取，未批准或锁定任务禁止派发，会话结束释放。普通对话提交核对人工回复和稿件指纹；文件工具按阶段、角色与路径核对写入。全部零 LLM。",
   "hooks": {
     "SessionStart": [
       {
@@ -21,6 +21,24 @@
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" plan-check", "timeout": 30 }
         ]
+      },
+      {
+        "matcher": "Workflow",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" workflow-dispatch", "timeout": 30 }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" write-check", "timeout": 15 }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" submission", "timeout": 10 }
+        ]
       }
     ],
     "PostToolUse": [
@@ -35,6 +53,13 @@
       {
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" stop", "timeout": 10 }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/chain.mjs\" session-end", "timeout": 10 }
         ]
       }
     ]

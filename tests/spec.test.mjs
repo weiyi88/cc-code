@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { tempProject, seedPrd, node, bash, write, INDEX, MODULE, plan } from './helpers.mjs';
+import { applyConfirmed, tempProject, seedPrd, node, bash, write, INDEX, MODULE, plan } from './helpers.mjs';
 
 const SCENE9 = ['正常', '出错', '边界', '空数据', '权限', '正常', '出错', '边界', '正常'].map(x => [x]);
 
@@ -126,7 +126,7 @@ test('apply-plan：写入文件、存档计划、输出执行命令；失败时�
   assert.equal(node('spec.mjs', ['apply-plan', bad], d).code, 1);
   assert.equal(fs.existsSync(path.join(d, '.cc-code/prd/_index.md')), false);
   const good = write(d, 'good.md', plan({ chain: 'plan-mvp', exec: 'agent-mvp', blocks: { 'prd/_index.md': INDEX(), 'prd/COM-公共.md': MODULE('COM', '公共'), 'prd/LG-登录.md': MODULE('LG', '登录') } }));
-  const r = node('spec.mjs', ['apply-plan', good], d);
+  const r = applyConfirmed(d, good, 'plan-mvp');
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /EXEC=agent-mvp/);
   assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/LG-登录.md')));

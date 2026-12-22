@@ -2,12 +2,11 @@
 name: pr
 description: 把检测通过的改动按规范交付：规范 commit、推送功能分支、带描述建合并请求
 allowed-tools: Read, Bash, Glob, Grep, AskUserQuestion
-disable-model-invocation: true
 ---
 
 # /cc-code:pr — 交付
 
-> 链路在 pr 前停下；开发者看完最终报告、决定交付时运行本命令。点击即授权本命令里的开分支、提交、推送、建合并请求；⛔ 碰主干、强推、合并。
+> 链路在 pr 前停下；开发者看完最终报告、决定交付时运行本命令。**调用本命令不视为授权**：先做前置检查，并展示将要执行的分支、commit、push、合并请求动作清单，开发者明确确认后再执行；⛔ 碰主干、强推、合并。
 > 格式唯一出处：`references/mr-template.md`；仓库自带合并请求模板（`.gitlab/merge_request_templates/Default.md` 或 `.github/pull_request_template.md`）时以仓库为准。
 
 ## 前置检查（任一不过即停，说清缺什么）
@@ -15,7 +14,7 @@ disable-model-invocation: true
 | 检查 | 不过时 |
 | --- | --- |
 | 检测闸：`bash ${CLAUDE_PLUGIN_ROOT}/scripts/check-scope.sh verify` 退出码 0（只改文档的交付免检；退出码 4 = 非 cc-code 项目，放行） | 1 未检测 / 2 不符合 / 3 过期 → 拒绝，说明原因；过期说明检测后又改过代码或需求，用 plan-feature 或 plan-debug 走一遍链路 |
-| 链路状态：`node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs get` 的阶段不是「执行中 / 检测中 / 规划中」 | 拒绝：链路还没结束 |
+| 链路状态：`node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs get` 的阶段不是「规划中 / standards / 执行中 / 检测中」 | 拒绝：链路还没结束，先完成第二次确认与执行 |
 | 有可提交的改动（未提交改动，或当前分支有未推送的提交） | 说「没有可交付的改动」 |
 | 有远端仓库 | 请开发者先配置远端 |
 | 改动里没有密钥与环境文件（`.env` 系列、私钥、证书、凭据文件，或正文里像真实凭据的长串） | 列出文件，停；⛔ 读值、⛔ 替开发者删 |
@@ -25,14 +24,16 @@ disable-model-invocation: true
 ```
  ① 前置检查
  ② 判类型：只有文档 → 文档；最近的确认包是 plan-debug → 修复；其余 → 功能
- ③ 整理描述（按 mr-template.md）：读 .cc-code/plans/ 里本分支新增的确认包、相关模块需求文件、_index.md 关键决策
+ ③ 整理描述（按 mr-template.md）：读 .cc-code/plans/ 里本分支新增的确认包（`state.plan`）、相关模块需求文件、_index.md 关键决策
       改动碰到高风险区域（迁移、认证与权限、支付、删除、外部回调、依赖与构建链、密钥；
       仓库有 review.md 时以它的清单为准）→ 带决策日志
       取不到的字段一次只问开发者一项
- ④ 在主干上 → 先开功能分支；已在功能分支 → 沿用
- ⑤ 提交 → 推送功能分支
- ⑥ 建合并请求（下表）；该分支已有合并请求 → 只推送
- ⑦ 报告：合并请求链接、待补项
+ ④ 向开发者展示动作清单：当前/目标分支、将提交的文件与 commit 标题、push 目标、合并请求标题与目标分支
+      开发者明确确认后才继续；没有确认 → 停下
+ ⑤ 在主干上 → 先开功能分支；已在功能分支 → 沿用
+ ⑥ 提交 → 推送功能分支
+ ⑦ 建合并请求（下表）；该分支已有合并请求 → 只推送
+ ⑧ 报告：合并请求链接、待补项
 ```
 
 ### 分支命名（仅在主干上直接运行时）

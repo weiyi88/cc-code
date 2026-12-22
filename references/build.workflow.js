@@ -1,9 +1,9 @@
 export const meta = {
   name: 'cc-code-build',
-  description: 'cc-code 开发：契约先行，所有模块同时开工；dev 与检测员共用一个槽位池，dev 优先，空槽再派检测员按断言写检测脚本',
+  description: 'cc-code 开发工作流：执行链路分两次调用它——第一次只写检测脚本，spec.mjs preflight 通过后第二次才开发业务；模块按契约并行开工，dev 与检测员共用槽位池、dev 优先',
   phases: [
-    { title: '开发', detail: '所有模块一开始就可开工，按依赖模块的需求文件（约定）写，⛔ 等依赖' },
-    { title: '检测脚本', detail: '每份（一小批断言，条数由 build-args 定）一个检测员，按提示里的断言原文与页面元素表、基于 check-lib 一轮写完；没有 dev 可派时才占槽位' },
+    { title: '检测脚本', detail: '链路第一次调用时开展：每份（一小批断言，条数由 build-args 定）一个检测员，按提示里的断言原文与页面元素表、基于 check-lib 一轮写完；写完由 spec.mjs preflight 核对，通过后才进入第二次调用的业务开发' },
+    { title: '开发', detail: '链路第二次调用（preflight 通过后）时开展：所有模块按契约并行开工，按依赖模块的需求文件（约定）写，⛔ 等依赖' },
   ],
 }
 
@@ -27,7 +27,10 @@ const cfg = args || {}
 const ROOT = cfg.projectRoot || '.'
 const P = cfg.pluginRoot || '${CLAUDE_PLUGIN_ROOT}'
 const MODULES = Array.isArray(cfg.modules) ? cfg.modules : []
-const idsOf = w => (Array.isArray(w.asserts) ? w.asserts.map(a => a.id) : Array.isArray(w.ids) ? w.ids : [])
+const idsOf = w => {
+  const list = Array.isArray(w.asserts) ? w.asserts.map(a => (a && typeof a === 'object' ? a.id : a)) : Array.isArray(w.ids) ? w.ids : []
+  return list.map(x => String(x === undefined || x === null ? '' : x).trim()).filter(Boolean)
+}
 const SCRIPT_WORK = Array.isArray(cfg.scriptWork) ? cfg.scriptWork.filter(w => idsOf(w).length) : []
 const compactDev = m => !Array.isArray(m.assertRows) && !Array.isArray(m.pages) && !Array.isArray(m.asserts)
 const compactScript = w => !Array.isArray(w.asserts)
@@ -169,7 +172,7 @@ ${LIB_EXAMPLE}
 要求：
 - 页面元素一律按 data-testid 定位（getByTestId），只用上面表里有的 testid；接口方法与路径照接口表。
 - 每次等待都显式超时，最多 ${WAIT_SEC} 秒（用 WAIT），⛔ 无限等待。
-- 多个脚本会并发跑在同一个服务上：每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）——例如判断排序，就判断「刚新增的那条排在本脚本更早新增的条目之前」。
+- 检测脚本默认独占串行；只有脚本在文件第一行独立写 \`export const isolated = true;\`（严格第一行、不能用注释，分号可有可无；导入移到第二行起）显式声明隔离，才会与其他已声明隔离的脚本按 check.parallelism 并发。声明前必须保证每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）——例如判断排序，就判断「刚新增的那条排在本脚本更早新增的条目之前」；共享数据、全局状态或相互依赖的脚本不得声明，保持独占串行。
 - 期望里的「」文案、testid、错误码、状态码都要在脚本里真实校验到，并且原样写在源码里（任务单「必须原样出现的记号」逐条列了；随机后缀接在记号后面，⛔ 把记号拆成变量拼接）。操作里的「」是要点的按钮或要输入的内容，按 testid 定位即可。只检查原文写了的内容，⛔ 加严或放宽。
 - 脚本零注释。断言含糊到无法写成脚本的，不写，写进 blocked（断言号 + 一句原因）。
 写完自查（只此一条命令，静态检查、不启动应用、1 秒内结束）：在项目根运行 node ${P}/scripts/spec.mjs lint-scripts <本份全部断言号>；有 WEAK / MISSING 就按提示把缺的记号补成真实校验，再跑一次，直到 LINT=ok。\n纪律：除上面的自查外只写文件。⛔ 运行脚本、⛔ 检查语法、⛔ 登记、⛔ 运行 playwright install 或任何安装命令——这些由检测阶段统一做。
@@ -192,7 +195,7 @@ ${LIB_EXAMPLE}
 要求：
 - 页面元素一律按 data-testid 定位（getByTestId），只用任务单里有的 testid；接口方法与路径照接口表。
 - 每次等待都显式超时，最多 ${WAIT_SEC} 秒（用 WAIT），⛔ 无限等待。
-- 多个脚本会并发跑在同一个服务上：每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）。
+- 检测脚本默认独占串行；只有脚本在文件第一行独立写 \`export const isolated = true;\`（严格第一行、不能用注释，分号可有可无；导入移到第二行起）显式声明隔离，才会与其他已声明隔离的脚本按 check.parallelism 并发。声明前必须保证每个脚本用带随机后缀的唯一数据自己准备前置条件，只判断自己造的数据，⛔ 断言依赖全局状态（列表第一项、总条数等）；共享数据、全局状态或相互依赖的脚本不得声明，保持独占串行。
 - 期望里的「」文案、testid、错误码、状态码都要在脚本里真实校验到，并且原样写在源码里（任务单「必须原样出现的记号」逐条列了；随机后缀接在记号后面，⛔ 把记号拆成变量拼接）。操作里的「」是要点的按钮或要输入的内容，按 testid 定位即可。只检查原文写了的内容，⛔ 加严或放宽。
 - 脚本零注释。断言含糊到无法写成脚本的，不写，写进 blocked（断言号 + 一句原因）。
 写完自查（只此一条命令，静态检查、不启动应用、1 秒内结束）：在项目根运行 node ${P}/scripts/spec.mjs lint-scripts <本份全部断言号>；有 WEAK / MISSING 就按提示把缺的记号补成真实校验，再跑一次，直到 LINT=ok。\n纪律：除上面的自查外只写文件。⛔ 运行脚本、⛔ 检查语法、⛔ 登记、⛔ 运行 playwright install 或任何安装命令——这些由检测阶段统一做。
@@ -213,11 +216,71 @@ async function runDev(m, i) {
   devReports[i] = res
   const blocked = !res.complete || (Array.isArray(res.questions) && res.questions.some(q => !q || q.implemented !== true))
   state.set(m.code, blocked ? '挂起' : '完成')
+  if (blocked || !cfg.taskId || res.module !== m.code || res.outOfScope?.length) return
+  if (!/^task-\d{8}-\d{6}-[a-f0-9]{8}$/.test(cfg.taskId) || !/^[A-Z0-9]+$/.test(m.code)) return
+  const quote = s => "'" + String(s).replace(/'/g, "'\\''") + "'"
+  const receipt = await agent(
+    `仅在项目根执行以下命令，将 stdout 原样放进 out：\ncd ${quote(ROOT)} && node ${quote(P + '/scripts/spec.mjs')} checkpoint ${cfg.taskId} ${m.code}`,
+    { agentType: 'cc-code:runner', label: `交接:${m.code}`, phase: '开发', effort: 'low', schema: { type: 'object', properties: { out: { type: 'string' } }, required: ['out'] } },
+  )
+  if (receipt?.out?.trim() !== `CHECKPOINT=ok ${m.code}`) log(`${m.code} 未确认交接点，恢复时需重新核对；本轮仍须独立验收`)
+}
+
+function blockedEntry(b) {
+  if (typeof b === 'string') {
+    const id = b.trim()
+    return id ? { id, reason: '检测员标记写不成' } : null
+  }
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return null
+  const id = String(b.id === undefined || b.id === null ? '' : b.id).trim()
+  if (!id) return null
+  const reason = String(b.reason === undefined || b.reason === null ? '' : b.reason).trim()
+  return { id, reason: reason || '检测员标记写不成' }
+}
+
+function normalizeScript(w, res) {
+  const expected = idsOf(w)
+  if (!res || typeof res !== 'object' || Array.isArray(res)) {
+    return { module: w.code, part: w.part, written: [], blocked: expected.map(id => ({ id, reason: '检测员没有返回结果' })) }
+  }
+  const written = []
+  const seenW = new Set()
+  if (Array.isArray(res.written)) {
+    for (const x of res.written) {
+      if (x === undefined || x === null) continue
+      const id = String(x).trim()
+      if (!id || seenW.has(id)) continue
+      seenW.add(id)
+      written.push(id)
+    }
+  }
+  const blocked = []
+  const seenB = new Set()
+  if (Array.isArray(res.blocked)) {
+    for (const b of res.blocked) {
+      const e = blockedEntry(b)
+      if (!e || seenB.has(e.id)) continue
+      seenB.add(e.id)
+      blocked.push(e)
+    }
+  }
+  for (const id of expected) {
+    if (seenW.has(id) || seenB.has(id)) continue
+    seenB.add(id)
+    blocked.push({ id, reason: '检测员漏报：既没写进 written 也没写进 blocked' })
+  }
+  return {
+    ...res,
+    module: String(res.module || w.code),
+    part: res.part !== undefined && res.part !== null && res.part !== '' ? res.part : w.part,
+    written,
+    blocked,
+  }
 }
 
 async function runScript(w, i) {
   const res = await agent(scriptPrompt(w), { agentType: CHECK_TYPE, label: scriptLabel(w), phase: '检测脚本', schema: SCRIPT_SCHEMA, effort: 'low' })
-  scriptReports[i] = res || { module: w.code, part: w.part, written: [], blocked: idsOf(w).map(id => ({ id, reason: '检测员没有返回结果' })) }
+  scriptReports[i] = normalizeScript(w, res)
 }
 
 const queue = [
@@ -244,7 +307,7 @@ MODULES.forEach((m, i) => {
   }
 })
 SCRIPT_WORK.forEach((w, i) => {
-  if (!scriptReports[i]) scriptReports[i] = { module: w.code, part: w.part, written: [], blocked: idsOf(w).map(id => ({ id, reason: '检测员没有返回结果' })) }
+  scriptReports[i] = normalizeScript(w, scriptReports[i])
 })
 
 const done = MODULES.filter(m => state.get(m.code) === '完成').map(m => m.code)

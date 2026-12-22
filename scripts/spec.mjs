@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // cc-code 需求与确认包工具（零 LLM）。项目根 = 当前目录，需求目录 = .cc-code/prd/。
 //
-//   check-plan <计划文件>        检查确认包：头部三行、逻辑图、原型图（有前端改动且不是 agent-uiux 只改视觉时：「原型图」一节有代码块，
+//   check-plan <计划文件>        检查确认包：头部三行、逻辑图、原型图（有前端改动时，含 agent-uiux：「原型图」一节有代码块，
 //                                或需求明细里至少一个页面 ### P-… 带原型代码块）、修改对比表、需求明细；
 //                                把需求明细叠加到需求目录的临时副本上整体体检。通过 PLAN=ok，否则 PLAN=fail + 原因，退出码 1
-//   apply-plan <计划文件>        先 check-plan，再把需求明细逐文件写入 .cc-code/，计划原文存档到 .cc-code/plans/；
+//   apply-plan <计划文件>        受管任务须 --confirmed-standards 并从标准输入核对第二份确认正文；体检后写需求并存档；
 //                                同时写 .runtime/base.json：{ commit: 写入前的 HEAD（无则 null）, asserts: 本次新增或改动的断言号 }
 //   summary <计划文件> [--write] 由脚本生成确认包的「修改对比表」与「执行预估」（markdown）；计划非法退出码 1。
 //                                --write：再把它写进计划（替换「脚本生成区」那行或上次写入的块；都没有就插在「待确认」前），
 //                                接着跑 check-plan：SUMMARY=written + PLAN=ok | PLAN=fail 与原因（退出码 1）
-//   plan-pack <mvp|feature|debug> [1|2] plan-* 加载时注入（单条注入输出上限约 3 万字，所以分两段：1 = start + chain.md + assertions.md，
-//                                2 = 其余模板 + context + 项目文件与 .gitignore；不给段号输出全部）：没有 .cc-code/ → PACK=no-project；state.mjs start plan-<kind> 被拒 → PACK=refused；
+//   plan-pack <mvp|feature|debug> [1|2] 只读规划资料，不启动任务。1 = chain.md + assertions.md，
+//                                2 = 其余模板 + context + 项目文件与 .gitignore；不给段号输出全部。没有 .cc-code/ → PACK=no-project；
 //                                否则 PACK=ok + 写作要用的规则与模板全文 + context（feature / debug 带 --diff）；永远退出码 0
 //   draft <plan-feature|plan-debug> <模块码...> --out <计划文件>
 //                                写确认包草稿：头部、各节骨架、脚本生成区，需求明细带 _index.md（所列模块状态改为待开发）与所列模块需求文件的当前全文；
@@ -21,7 +21,9 @@
 //                                <!-- cc-code:edit prd/<文件> --> 里放若干「<<<<<<< 原文 … ======= … >>>>>>> 改后」段（原文须在当前全文里恰好出现一次），
 //                                新文件或整份替换用 <!-- cc-code:file … -->；脚本按 draft 的草稿拼装、写计划文件，再跑 summary --write。
 //                                补丁有问题一次列全：ASSEMBLE=fail + 原因、退出码 1、不写文件
-//   exec-entry <命令名>          agent-* / check-fix 加载时注入：state.mjs require 对应阶段 + exec-args（check-fix 加 --scripts-only，
+//   preflight                   核对批准范围和断言脚本；通过才允许签发开发任务单
+//   verify-scope                对比批准时的工作区清单，拒绝越界改动
+//   exec-entry <命令名>          agent-* / check-fix 显式调用：state.mjs require 对应阶段 + exec-args（check-fix 加 --scripts-only，
 //                                agent-uiux 自动带「只改视觉」的回答）；EXEC=ok mode=<mode> + ARGS=<精简 JSON>，不通过 EXEC=refused 原因；永远退出码 0
 //   lint                         体检整个需求目录（模块表、模块文件、功能点、断言）
 //   modules [--status 状态] [--codes A,B]   输出模块 JSON（给工作流用）：码 / 名称 / 依赖 / 写入路径 / 文件 / 断言 / 状态
@@ -68,6 +70,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadProfile } from './lib/profile.mjs';
+import { sha256, projectId, inputHash, verifyPendingPlan, verifyStandards, STANDARDS_REL } from './lib/standards.mjs';
+import { affected, manifestChanges } from './lib/impact.mjs';
+import { compactWork } from './lib/dispatch.mjs';
+import { resolveEntry, taskLocked } from './lib/gate-ledger.mjs';
+import { visualCases, runVisual, verifyVisual } from './lib/visual.mjs';
 
 const ROOT = process.cwd();
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -393,8 +400,7 @@ function planHasPageProto(plan) {
   });
 }
 
-function checkPlan(file) {
-  const text = read(file);
+function checkPlan(file, text = read(file)) {
   if (text === null) return { ok: false, errors: [`读不到计划文件：${file}`] };
   const plan = parsePlan(text);
   const errors = [];
@@ -403,7 +409,8 @@ function checkPlan(file) {
   else if (!CHAINS[chain].includes(exec)) errors.push(`「执行：」应为 ${CHAINS[chain].join(' / ')}（${chain}）`);
   if (!['有', '无'].includes(frontend)) errors.push('头部缺少「前端改动：有 / 无」');
   if (!hasFence(section(plan, '逻辑图'))) errors.push('缺少「逻辑图」一节，或该节没有 ASCII 图（代码块）');
-  if (frontend === '有' && exec !== 'agent-uiux' && !hasFence(section(plan, '原型图')) && !planHasPageProto(plan)) errors.push('前端改动为「有」，但缺少「原型图」：「原型图」一节没有 ASCII 原型（代码块），需求明细里也没有任何页面（### P-…）带原型代码块');
+  if (exec === 'agent-uiux' && frontend !== '有') errors.push('只改视觉也必须标注「前端改动：有」');
+  if (frontend === '有' && !hasFence(section(plan, '原型图')) && !planHasPageProto(plan)) errors.push('前端改动为「有」，但缺少「原型图」：「原型图」一节没有 ASCII 原型（代码块），需求明细里也没有任何页面（### P-…）带原型代码块');
   if (!hasTable(section(plan, '修改对比表'))) errors.push('缺少「修改对比表」一节，或该节没有表格');
   if (!section(plan, '需求明细')) errors.push('缺少「需求明细」一节');
   const be = blockErrors(plan);
@@ -687,7 +694,233 @@ function hasScriptFile(id) {
   return text !== null && text.trim() !== '';
 }
 
+function taskState() {
+  const text = read(path.join(RUNTIME, 'state.json'));
+  if (text === null) return {};
+  const state = JSON.parse(text);
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('任务状态损坏');
+  return state;
+}
+
+const CONTRACT = path.join(RUNTIME, 'approved.json');
+const PROOF = path.join(RUNTIME, 'preflight.json');
+
+function approved(state, delivery = false) {
+  if (taskLocked(RUNTIME, state)) throw new Error('HUMAN_REQUIRED 当前任务已锁定，禁止继续派发');
+  const validStage = delivery ? state.stage === 'done' : ['executing', 'checking'].includes(state.stage);
+  if (!validStage || !state.pendingApplied || !state.taskId || state.project !== projectId(ROOT)) {
+    throw new Error('没有当前项目已完成两次确认且允许执行的任务');
+  }
+  const body = read(CONTRACT);
+  if (!body || state.contractHash !== sha256(body)) throw new Error('已批准的执行范围缺失或发生漂移');
+  const contract = JSON.parse(body);
+  if (contract.taskId !== state.taskId || contract.chain !== state.chain || contract.exec !== state.exec || contract.plan !== state.plan ||
+      contract.baseHash !== sha256(read(path.join(RUNTIME, 'base.json'))) ||
+      contract.inputHash !== inputHash(ROOT) || sha256(read(path.resolve(ROOT, state.plan))) !== state.pendingHash ||
+      sha256(read(path.join(ROOT, STANDARDS_REL))) !== state.standardsHash) throw new Error('已确认需求、检测标准、存档或任务发生漂移');
+  return contract;
+}
+
+function snapshot() {
+  checkScope('scope');
+  const text = read(path.join(CHECK_DIR, 'manifest.now'));
+  if (text === null) throw new Error('无法读取当前工作区清单');
+  return text;
+}
+
+function scriptHash(ids) {
+  if (!Array.isArray(ids) || !ids.length) throw new Error('缺少测试预检断言');
+  const entries = ids.map(id => {
+    const code = /^A-([A-Z0-9]+)-\d+$/.exec(id)?.[1];
+    if (!code) throw new Error('测试预检断言编号无效');
+    return [id, read(path.join(CC, 'test', 'check', code, `${id}.mjs`))];
+  });
+  const { visualPlan } = JSON.parse(read(CONTRACT) || '{}');
+  if (visualPlan) entries.push([visualPlan, read(path.join(RUNTIME, visualPlan))]);
+  return sha256(JSON.stringify(entries));
+}
+
+function verifyScripts(taskId) {
+  const proof = JSON.parse(read(PROOF) || '{}');
+  if (proof.taskId !== taskId) throw new Error('先通过测试预检');
+  if (proof.hash !== scriptHash(proof.ids)) throw new Error('检测脚本已变化，请重新预检');
+  return proof;
+}
+
+function checkWrite(file, role) {
+  const state = taskState();
+  if (!state.taskId || !['planning', 'standards', 'executing', 'checking', 'blocked'].includes(state.stage)) return;
+  if (!file) throw new Error('未提供写入路径');
+  const rel = path.relative(ROOT, path.resolve(ROOT, file));
+  if (rel === '..' || rel.startsWith('../')) {
+    if (role?.startsWith('cc-code:')) throw new Error('子任务禁止写入项目外');
+    return;
+  }
+  let parent = ROOT;
+  for (const part of rel.split('/')) {
+    parent = path.join(parent, part);
+    if (fs.lstatSync(parent, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('受管任务不经符号链接写入');
+  }
+  if (role === 'cc-code:runner' || state.stage === 'blocked') throw new Error('当前角色或阶段禁止写入');
+  if (['planning', 'standards'].includes(state.stage)) {
+    const name = state.chain;
+    const plans = state.stage === 'planning' ? [`${name}.md`, `${name.replace(/^plan-/, 'patch-')}.md`] : [`${name}-standards.md`];
+    if (plans.some(p => rel === `.cc-code/.runtime/${p}`) || /^\.claude\/plans\/[^/]+\.md$/.test(rel)) return;
+    throw new Error('两次确认前只能写当前阶段的计划稿，不能写业务或测试');
+  }
+  const contract = approved(state);
+  if (contract.visualPlan && rel === '.cc-code/.runtime/' + contract.visualPlan && role === 'cc-code:checker' &&
+      JSON.parse(read(PROOF) || '{}').taskId !== state.taskId) return;
+  const script = /^\.cc-code\/test\/check\/([A-Z0-9]+)\/(A-\1-\d+)\.mjs$/.exec(rel);
+  if (script && role !== 'cc-code:dev' && contract.regression.includes(script[1]) &&
+      lintDir(PRD).modules.some(m => m.code === script[1] && m.asserts.includes(script[2]))) return;
+  if (rel.startsWith('.cc-code/') || role === 'cc-code:checker' || !contract.write.some(p => matchPrefix(rel, p))) {
+    throw new Error('不属于批准的业务路径或当前角色可写的断言脚本');
+  }
+  verifyScripts(state.taskId);
+}
+
+function verifyScope(state, beforeDev = false, manifest = snapshot(), delivery = false) {
+  const contract = approved(state, delivery);
+  const changed = manifestChanges(contract.manifest, manifest);
+  const outside = changed.filter(f => !contract.write.some(p => matchPrefix(f, p)));
+  if (outside.length) throw new Error(`超出批准范围：${outside.join('、')}`);
+  const proof = JSON.parse(read(PROOF) || '{}');
+  if (proof.taskId !== state.taskId) {
+    if (!beforeDev) throw new Error('未通过本次任务的测试预检');
+    if (changed.length) throw new Error(`测试预检前业务文件已变化：${changed.join('、')}`);
+  }
+  if (!beforeDev) verifyScripts(state.taskId);
+  return contract;
+}
+
+function verifyRegistration(modules, sync) {
+  const root = path.join(CC, 'test', 'check');
+  const template = name => fs.readFileSync(path.join(PLUGIN, 'templates', name), 'utf8');
+  if (read(path.join(root, 'check-lib.mjs')) !== template('check-lib.mjs')) throw new Error('检测公共库已变化');
+  const runner = template('run.sh');
+  for (const { code, asserts } of modules) {
+    const dir = path.join(root, code);
+    if (read(path.join(dir, 'run.sh')) !== runner) throw new Error(`${code} 检测运行器已变化`);
+    const file = path.join(dir, 'covers.list');
+    const body = read(file) || '';
+    const missing = new Set(asserts);
+    const current = [];
+    for (const line of body.split('\n').filter(Boolean)) {
+      const [id, fp, script, extra] = line.split('\t');
+      if (sync && !asserts.includes(id)) continue;
+      if (!missing.delete(id) || !fp || extra !== undefined || script !== `.cc-code/test/check/${code}/${id}.mjs`) {
+        throw new Error(`${code} 检测清单与批准断言不符`);
+      }
+      current.push(line);
+    }
+    if (missing.size) throw new Error(`检测清单缺少：${[...missing].join('、')}`);
+    const normalized = current.join('\n') + '\n';
+    if (sync && body !== normalized) writeAtomic(file, normalized);
+  }
+}
+
+function gateProof(phase, chain, codes) {
+  const state = taskState();
+  if (['planning', 'standards'].includes(state.stage)) throw new Error('尚未完成两次确认');
+  const delivery = phase === 'delivery';
+  if (!state.taskId || (!state.project && !state.pendingApplied && !state.contractHash)) {
+    if (fs.existsSync(CONTRACT) || fs.existsSync(path.join(RUNTIME, 'gate.json.sha256'))) throw new Error('受管任务的状态缺失');
+    return 'unmanaged';
+  }
+  if (delivery ? state.stage !== 'done' : state.stage !== 'checking') throw new Error(delivery ? '任务尚未完成' : '不在检测阶段');
+  const file = path.join(RUNTIME, 'gate.json');
+  const body = read(file) || '{}';
+  const gate = JSON.parse(body);
+  const finish = delivery || phase === 'pass' || phase === 'done' || phase === 'review';
+  if (phase === 'prepare' && resolveEntry(RUNTIME, state, gate).entry.failureRound) {
+    const proof = JSON.parse(read(PROOF) || '{}');
+    if (proof.taskId === state.taskId && proof.hash !== scriptHash(proof.ids)) {
+      const problems = preflight();
+      if (problems.length) throw new Error(problems.join('；'));
+    }
+  }
+  const manifest = snapshot();
+  const contract = verifyScope(state, false, manifest, delivery);
+  const modules = (finish ? gate.modules || [] : codes.split(' ').filter(Boolean)).sort();
+  if ((finish ? gate.chain : chain) !== state.chain || !modules.length) throw new Error('验收链路或范围不匹配');
+  if (phase === 'prepare' && regress().list.some(code => !modules.includes(code))) throw new Error('验收范围缺少应回归模块');
+  const idx = lintDir(PRD);
+  const selected = idx.modules.filter(m => modules.includes(m.code));
+  if (idx.errors.length || selected.length !== modules.length || selected.some(m => m.status === '挂起')) throw new Error('检测模块不可用');
+  const ids = selected.flatMap(m => m.asserts);
+  if (phase !== 'prepare') verifyRegistration(selected, phase === 'registered');
+  const profile = loadProfile(ROOT);
+  if (profile.errors.length) throw new Error('验收配置有误');
+  const hash = sha256(JSON.stringify({ task: state.taskId, plan: state.plan, standards: state.standardsHash,
+    modules, scripts: scriptHash(ids), business: manifest.split('\n').filter(l => !l.includes('\tSPEC:')),
+    templates: ['check-lib.mjs', 'run.sh'].map(f => fs.readFileSync(path.join(PLUGIN, 'templates', f), 'utf8')),
+    profile: profile.values, profileFile: read(path.join(CC, 'profile.json')), start: process.env.CC_START_CMD || '', node: process.version }));
+  if (phase === 'run' || finish) {
+    if (read(`${file}.sha256`) !== sha256(body) || gate.inputHash !== hash || gate.taskId !== state.taskId || gate.plan !== state.plan ||
+        gate.result !== (finish ? 'pass' : 'prepared') || gate.total !== ids.length || gate.humanRequired ||
+        (finish && (gate.measured !== ids.length || gate.passed !== ids.length || gate.failed?.length || !['ok', 'skip'].includes(gate.redgreen?.status)))) {
+      throw new Error('验收证据缺失、过期或与本任务不匹配');
+    }
+  }
+  if (finish && contract.regression.some(c => !modules.includes(c))) throw new Error('批准的模块未全部验收');
+  if (finish && contract.visualPlan) {
+    const receipt = phase === 'review' ? chain : gate.visual?.reviewed;
+    verifyVisual(RUNTIME, gate, receipt);
+    if (phase === 'review') {
+      gate.visual.reviewed = receipt;
+      const reviewed = JSON.stringify(gate, null, 2) + '\n';
+      writeAtomic(file, reviewed);
+      writeAtomic(file + '.sha256', sha256(reviewed));
+    }
+  }
+  if (phase === 'done' || delivery) {
+    if (selected.some(m => m.status === '待开发')) throw new Error('仍有未收尾模块');
+    if (!delivery) checkScope('verify-manifest');
+  }
+  return hash;
+}
+
+// 交接只去重开发派单，不改模块状态、验收范围或测试证据。
+const checkpointFile = code => path.join(RUNTIME, `checkpoint-${code}.json`);
+
+function progressManifest() {
+  const r = spawnSync('bash', [CHECK_SCOPE, 'checkpoint-manifest'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error('无法核对交接范围');
+  return r.stdout;
+}
+
+function checkpointBody(state, m, text, proof, answers) {
+  const scope = text.split('\n').filter(line => line && m.write.some(p => matchPrefix(line.split('\t')[1], p))).sort();
+  return JSON.stringify({ taskId: state.taskId, module: m.code, contract: state.contractHash,
+    tests: proof.hash, files: sha256(JSON.stringify(scope)), answers: sha256(answers) });
+}
+
+function checkpoint(taskId, code) {
+  const state = taskState();
+  const args = loadBuildArgs();
+  const m = args.modules.find(m => m.code === code);
+  if (!taskId || taskId !== state.taskId || state.stage !== 'executing' || !m) throw new Error('任务或模块与待交接清单不一致');
+  const text = progressManifest();
+  verifyScope(state, false, text);
+  writeAtomic(checkpointFile(code), checkpointBody(state, m, text, JSON.parse(read(PROOF)), args.answers));
+}
+
+function pendingModules(state, modules, answers) {
+  if (state.stage !== 'executing' || !state.taskId || !modules.some(m => fs.existsSync(checkpointFile(m.code)))) return modules;
+  try {
+    const text = progressManifest();
+    verifyScope(state, false, text);
+    const proof = JSON.parse(read(PROOF));
+    return modules.filter(m => read(checkpointFile(m.code)) !== checkpointBody(state, m, text, proof, answers));
+  } catch { return modules; }
+}
+
 function buildArgs(args) {
+  const state = taskState();
+  const managed = !!state.taskId || ['planning', 'standards'].includes(state.stage);
+  const contract = managed ? approved(state) : null;
+  if (managed && args.includes('--codes')) fail('不允许改写已批准任务的模块范围', 1);
   const r = lintDir(PRD);
   if (r.errors.length) { printErrors('LINT=fail', r.errors); process.exit(1); }
   const all = r.modules;
@@ -705,9 +938,13 @@ function buildArgs(args) {
     if (answers === null) fail(`读不到 --answers 文件：${answersFile}`, 1);
   }
   const scriptsOnly = args.includes('--scripts-only');
-  const inScope = m => (want ? want.has(m.code) : true);
+  const inScope = m => contract ? contract.regression.includes(m.code) : (!want || want.has(m.code));
   const prdPath = m => `.cc-code/${m.file}`;
-  const modules = scriptsOnly ? [] : all.filter(m => (want ? want.has(m.code) : m.status === '待开发')).map(m => ({
+  const needDev = !scriptsOnly || (managed && state.stage === 'executing');
+  const candidates = needDev ? all.filter(m => want ? want.has(m.code) : m.status === '待开发') : [];
+  const remaining = pendingModules(state, candidates, answers);
+  if (managed && scriptsOnly && remaining.length) fail('还有未交接的开发模块，不能跳过开发', 1);
+  const modules = remaining.map(m => ({
     code: m.code,
     name: m.name,
     deps: m.deps,
@@ -720,14 +957,22 @@ function buildArgs(args) {
     apis: m.apis,
     assertRows: m.rows.map(a => rowOf(a)),
   }));
-  checkScope('assertions');
+  if (contract) {
+    const ids = all.filter(inScope).flatMap(m => m.asserts);
+    writeAtomic(path.join(CHECK_DIR, 'assertions.list'), `${ids.join('\n')}\n`);
+  } else checkScope('assertions');
   const kinds = new Map();
   for (const l of checkScope('covers').split(/\r?\n/)) {
     const mm = l.match(/^(NEW|STALE)\s+(A-[A-Za-z0-9]+-\d+)/);
     if (mm) kinds.set(mm[2], mm[1]);
   }
+  // gate 登记前，已按新标准改写并通过本任务预检的脚本仍会被 covers 列为 STALE。
+  let verified = new Set();
+  if (contract && [...kinds.values()].includes('STALE')) {
+    try { verified = new Set(verifyScripts(state.taskId).ids); } catch {}
+  }
   for (const [id, kind] of kinds) {
-    if (kind === 'NEW' && hasScriptFile(id)) kinds.delete(id);
+    if (kind === 'NEW' ? hasScriptFile(id) : verified.has(id)) kinds.delete(id);
   }
   const scriptWork = [];
   const allPages = all.flatMap(pagesOf);
@@ -738,11 +983,10 @@ function buildArgs(args) {
       scriptWork.push({ code: m.code, file: prdPath(m), part: i / PART_SIZE + 1, asserts: list.slice(i, i + PART_SIZE), pages: m.pages.length ? pagesOf(m) : allPages, apis: m.apis });
     }
   }
-  let state = {};
-  try { state = JSON.parse(read(path.join(RUNTIME, 'state.json')) || '{}'); } catch { state = {}; }
   const design = path.join(CC, 'design.md');
   const profile = loadProfile(ROOT).values;
   return {
+    ...(contract ? { taskId: state.taskId, standardsHash: state.standardsHash, regression: contract.regression, visualPlan: contract.visualPlan } : {}),
     projectRoot: ROOT,
     pluginRoot: PLUGIN,
     chain: state.chain || '',
@@ -763,16 +1007,20 @@ const BUILD_ARGS = path.join(RUNTIME, 'build-args.json');
 
 function execArgs(args) {
   const full = buildArgs(args);
-  writeAtomic(BUILD_ARGS, `${JSON.stringify(full, null, 2)}\n`);
+  const body = `${JSON.stringify(full, null, 2)}\n`;
+  writeAtomic(BUILD_ARGS, body);
+  if (full.taskId) writeAtomic(`${BUILD_ARGS}.sha256`, sha256(body));
   const wfDir = path.join(RUNTIME, 'workflows');
   fs.mkdirSync(wfDir, { recursive: true });
   for (const n of ['chain', 'build', 'fix']) fs.copyFileSync(path.join(PLUGIN, 'references', `${n}.workflow.js`), path.join(wfDir, `${n}.workflow.js`));
   return {
+    taskId: full.taskId,
     projectRoot: full.projectRoot,
     pluginRoot: full.pluginRoot,
     chain: full.chain,
     planArchive: full.planArchive,
     designFile: full.designFile,
+    visualPlan: full.visualPlan,
     concurrency: full.concurrency,
     waitMs: full.waitMs,
     assertsPerTask: full.assertsPerTask,
@@ -780,8 +1028,7 @@ function execArgs(args) {
     checkerAgentType: full.checkerAgentType,
     runnerAgentType: 'cc-code:runner',
     answers: full.answers || '',
-    modules: full.modules.map(m => ({ code: m.code, name: m.name, deps: m.deps, common: m.common, write: m.write, file: m.file })),
-    scriptWork: full.scriptWork.map(w => ({ code: w.code, part: w.part, ids: w.asserts.map(a => a.id) })),
+    ...compactWork(full),
   };
 }
 
@@ -819,7 +1066,13 @@ function loadBuildArgs() {
   if (text !== null) {
     try { a = JSON.parse(text); } catch { a = null; }
   }
-  if (!a || typeof a !== 'object') taskMissing('先运行 spec.mjs exec-args');
+  if (!a || typeof a !== 'object') throw new Error('先运行 spec.mjs exec-args');
+  const state = taskState();
+  if (state.taskId || a.taskId) {
+    approved(state);
+    if (a.taskId !== state.taskId || a.chain !== state.chain || a.planArchive !== state.plan || a.projectRoot !== ROOT ||
+        a.standardsHash !== state.standardsHash || read(`${BUILD_ARGS}.sha256`) !== sha256(text)) throw new Error('任务单过期或已改动，重新取执行参数');
+  }
   return a;
 }
 
@@ -893,7 +1146,11 @@ function scriptTask(a, w) {
 function taskCmd(args) {
   const [kind, code, part] = args;
   if (!['dev', 'script'].includes(kind) || !code || (kind === 'script' && !part)) fail('用法: spec.mjs task dev <模块码> | task script <模块码> <part>');
-  const a = loadBuildArgs();
+  let a;
+  try {
+    a = loadBuildArgs();
+    if (kind === 'dev' && a.taskId) verifyScripts(a.taskId);
+  } catch (e) { taskMissing(e.message); }
   if (kind === 'dev') {
     const m = (Array.isArray(a.modules) ? a.modules : []).find(x => x.code === code);
     if (!m) taskMissing(code);
@@ -1024,7 +1281,7 @@ function tokenIn(src, t) {
   return hasWord(src, t.value);
 }
 
-function lintScripts(args) {
+function lintScripts(args, strict = false) {
   const r = lintDir(PRD);
   if (r.errors.length) { printErrors('LINT=fail', r.errors); process.exit(1); }
   const all = args.flatMap(splitList);
@@ -1049,6 +1306,14 @@ function lintScripts(args) {
       const src = read(path.join(CC, 'test', 'check', m.code, `${a.id}.mjs`));
       if (src === null) { problems.push(`MISSING ${a.id}`); continue; }
       const body = stripComments(src);
+      if (strict) {
+        if (!body.trim()) { problems.push(`EMPTY ${a.id}`); continue; }
+        const syntax = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: src, encoding: 'utf8' });
+        if (syntax.status !== 0) { problems.push(`SYNTAX ${a.id}`); continue; }
+        if (!/from\s*['"]\.\.\/check-lib\.mjs['"]/.test(body) || !/\brun\s*\(/.test(body) || !/\b(?:api|page|freshApp)\s*\(/.test(body) || !/\bexpect\s*\(/.test(body)) {
+          problems.push(`WEAK ${a.id} 需要 check-lib、run、应用访问与 expect 判定`);
+        }
+      }
       const lack = assertTokens(a, testids).filter(t => !tokenIn(body, t)).map(t => t.value);
       if (lack.length) problems.push(`WEAK ${a.id} 缺少：${lack.join('、')}`);
     }
@@ -1056,7 +1321,40 @@ function lintScripts(args) {
   return problems;
 }
 
-function regress() {
+function preflight() {
+  const state = taskState();
+  const contract = verifyScope(state, true);
+  const args = loadBuildArgs();
+  if (!contract.regression.length || !args.taskId) throw new Error('没有已批准的检测任务');
+  const r = lintDir(PRD);
+  if (r.errors.length) return r.errors;
+  const ids = r.modules.filter(m => contract.regression.includes(m.code)).flatMap(m => m.asserts);
+  if (!ids.length) return ['没有可执行断言'];
+  const hash = scriptHash(ids);
+  const problems = lintScripts(ids, true);
+  if (contract.visualPlan) {
+    try {
+      const cases = visualCases(read(path.join(RUNTIME, contract.visualPlan)));
+      const paths = new Set(cases.map(c => c.path.split(/[?#]/)[0]));
+      const routes = r.modules.filter(m => contract.regression.includes(m.code)).flatMap(m => m.pages.map(p => p.route));
+      for (const route of new Set(routes)) {
+        if (/^\/[\p{L}\p{N}_./%-]*$/u.test(route) && !paths.has(route)) problems.push('VISUAL 缺少页面：' + route);
+      }
+    }
+    catch (e) { problems.push('VISUAL ' + e.message); }
+    const old = JSON.parse(read(PROOF) || '{}');
+    if (old.taskId === state.taskId && old.visualHash !== sha256(read(path.join(RUNTIME, contract.visualPlan)))) problems.push('已预检的视觉方案发生漂移');
+  }
+  for (const [file, hash] of Object.entries(contract.stale)) {
+    if (hash === sha256(read(path.join(CC, file)))) problems.push(`STALE ${path.basename(file, '.mjs')} 标准已变更，测试未更新`);
+  }
+  if (hash !== scriptHash(ids)) problems.push('预检过程中检测脚本已变化');
+  if (!problems.length) writeAtomic(PROOF, JSON.stringify({ taskId: state.taskId, ids, hash,
+    visualHash: contract.visualPlan ? sha256(read(path.join(RUNTIME, contract.visualPlan))) : undefined }));
+  return problems;
+}
+
+function regress(required = []) {
   const idx = loadIndex();
   if (idx.errors.length) { printErrors('LINT=fail', idx.errors); process.exit(1); }
   const modules = idx.modules;
@@ -1069,12 +1367,13 @@ function regress() {
     const mm = id.trim().match(/^A-([A-Za-z0-9]+)-\d+$/);
     if (mm && codes.has(mm[1])) asserted.add(mm[1]);
   }
-  const suspended = modules.filter(m => m.status === '挂起').map(m => m.code);
-  const list = modules
-    .filter(m => !suspended.includes(m.code))
-    .filter(m => o.escalate || o.hit.has(m.code) || asserted.has(m.code))
-    .map(m => m.code);
-  return { list, escalate: o.escalate, suspended };
+  const state = taskState();
+  if (state.taskId && state.pendingApplied && ['executing', 'checking'].includes(state.stage)) {
+    const contract = JSON.parse(read(CONTRACT) || '{}');
+    if (contract.taskId !== state.taskId) fail('已批准范围缺失', 1);
+    required = contract.regression;
+  }
+  return affected(modules, [...o.hit, ...asserted, ...required], o.escalate);
 }
 
 function oneLine(v) {
@@ -1217,7 +1516,7 @@ function runState(args) {
   return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
 }
 
-const RG_TEXT = { ok: null, green: null, skip: '跳过', 'old-app-down': '旧版起不来' };
+const RG_TEXT = { ok: null, green: null, skip: '跳过', unverified: '旧版无法核实', missing: '旧版检测脚本缺失', 'old-app-down': '旧版起不来' };
 
 function filesBrief(files) {
   const list = (Array.isArray(files) ? files : []).filter(f => !f.startsWith('.cc-code/'));
@@ -1240,9 +1539,19 @@ function reportText() {
   const existed = (String(j.note || '').match(/旧版本已具备：([^；]+)/) || [])[1] || '';
   const rows = [
     ['断言', `通过 ${j.passed ?? 0} / 共 ${j.total ?? 0}`],
-    ['修复轮数', String(j.fixRound ?? 0)],
+    ['累计失败轮数', String(j.failureRound ?? j.fixRound ?? 0)],
     ['先红后绿', rgLine],
   ];
+  const shadow = j.shadow;
+  const prediction = !shadow ? '未获得预测对照' : shadow.mismatch ? '预测与实测不一致，已失效' : shadow.predicted ? '预测通过，实测通过' : '无历史命中';
+  const measured = j.measured > 0 && j.measured === j.total ? `实测 ${j.measured}` : '未实测或实测不完整';
+  rows.push(['验收证据', `${measured}，复用 0；${prediction}`]);
+  if (j.visual) rows.push(['视觉验收', (j.visual.reviewed ? '实测及独立复核通过' : '未通过或未复核') + '，' + j.visual.count + ' 张截图：.cc-code/.runtime/' + j.visual.folder]);
+  if (/^[a-f0-9]{64}$/.test(j.inputHash)) rows.push(['验收指纹', j.inputHash.slice(0, 12)]);
+  if (Array.isArray(j.failureHistory) && j.failureHistory.length) {
+    rows.push(['失败记录', j.failureHistory.map(h => `第 ${h.round} 轮 ${h.result} → ${h.next}`).join('；')]);
+  }
+  if (j.humanRequired) rows.push(['人工接管', 'HUMAN_REQUIRED，停止自动派发']);
   if (existed) rows.push(['旧版本已具备', existed]);
   if (Array.isArray(j.flaky) && j.flaky.length) rows.push(['重试才通过（不稳定）', j.flaky.join('、')]);
   if (j.commentStatus === 'warn' && Array.isArray(j.comments) && j.comments.length) rows.push(['注释警告', j.comments.slice(0, 5).join('、')]);
@@ -1274,7 +1583,7 @@ function reportText() {
     '',
     '## 四、下一步',
     '',
-    pass ? '- 全部通过：由你决定是否运行 `/cc-code:pr`' : '- 有没通过的：改需求用 `/cc-code:plan-feature`，继续修用 `/cc-code:plan-debug`',
+    pass ? '- 全部通过：由你决定是否运行 `/cc-code:pr`' : j.humanRequired ? '- 已停止自动处理。请人工核对失败证据和检测标准，不要重开任务重置轮数。' : '- 有没通过的：改需求用 `/cc-code:plan-feature`，继续修用 `/cc-code:plan-debug`',
   ];
   return `${out.join('\n')}\n`;
 }
@@ -1286,14 +1595,20 @@ function selfRun(args) {
 
 function gateStart(args) {
   const out = [];
+  try {
+    const state = taskState();
+    if (state.taskId || ['planning', 'standards'].includes(state.stage)) verifyScope(state);
+  } catch (e) { return `STATE=fail ${e.message}\n`; }
   const si = args.indexOf('--suspend');
   for (const c of si >= 0 ? splitList(args[si + 1]) : []) {
     const r = selfRun(['set-status', c, '挂起']);
     out.push(r.ok ? `SUSPEND=${c}` : `SUSPEND_FAIL=${c} ${r.stderr.trim().split(/\r?\n/)[0] || ''}`);
   }
+  if (out.some(line => line.startsWith('SUSPEND_FAIL='))) return `${out.join('\n')}\n`;
   if (args.includes('--advance')) {
     const st = runState(['advance', 'checking']);
     out.push(st.ok ? 'STATE=checking' : `STATE=fail ${st.out.split(/\r?\n/)[0] || ''}`);
+    if (!st.ok) return `${out.join('\n')}\n`;
   }
   const rg = selfRun(['regress']);
   if (!rg.ok) {
@@ -1320,9 +1635,7 @@ function planPack(kind, part) {
   if (!fs.existsSync(CC)) return which.includes(0) ? 'PACK=no-project 还没有 .cc-code/：告诉开发者先运行 /cc-code:init，结束\n' : '';
   const out = [];
   if (which.includes(0)) {
-    const st = runState(['start', `plan-${kind}`]);
-    if (!st.ok) return `PACK=refused ${st.out}\n`;
-    out.push(`PACK=ok ${st.out}`, `插件根：${PLUGIN}（下文路径都相对它）`);
+    out.push(`PACK=ok CHAIN=plan-${kind}（只读，未启动任务）`, `插件根：${PLUGIN}（下文路径都相对它）`);
   }
   for (const i of which) {
     for (const f of parts[i]) {
@@ -1404,7 +1717,7 @@ function renderDraft(chain, p) {
   return [
     p.title || '# 确认包：（一句话标题）', '', `链路：${chain}`, `执行：${p.exec || DRAFT_CHAINS[chain]}`, `前端改动：${p.frontend || '无'}`, '',
     '## 一、逻辑图', '', p.logic || '（在这里写 ASCII 逻辑图，放进代码块）', '',
-    '## 二、原型图', '', p.proto || '（前端改动为「有」时：改动页面的原型写在下面模块文件的 P 编号下；只改视觉可省略本节）', '',
+    '## 二、原型图', '', p.proto || '（前端改动为「有」时：改动页面的原型写在下面模块文件的 P 编号下；只改视觉也要给出受影响页面的 ASCII 原型或改前/改后示意）', '',
     '<!-- 脚本生成区：改完需求明细后运行 spec.mjs summary <计划文件> --write，替换本行 -->', '',
     '## 三、待确认', '', p.confirm || CONFIRM_SKELETON, '',
     ...(chain === 'plan-debug' ? ['## 修复方案', '', p.fix || FIX_SKELETON, ''] : []),
@@ -1567,13 +1880,46 @@ switch (cmd) {
   }
   case 'apply-plan': {
     if (!rest[0]) fail('用法: spec.mjs apply-plan <计划文件>');
+    const state = taskState();
+    const text = read(rest[0]);
+    if (state.taskId || state.stage) {
+      const v = verifyPendingPlan(ROOT, text, state);
+      if (!v.ok || rest[1] !== '--confirmed-standards') {
+        printErrors('APPLY=fail', [...v.reasons, '必须由第二次确认提交完整检测标准']);
+        process.exit(1);
+      }
+      const check = verifyStandards(ROOT, fs.readFileSync(0, 'utf8'), state);
+      if (!check.ok) { printErrors('APPLY=fail', check.reasons); process.exit(1); }
+    }
     const r = checkPlan(rest[0]);
     if (!r.ok) { printErrors('APPLY=fail', r.errors); process.exit(1); }
     const base = baseOf(r.plan);
+    const manifest = state.taskId ? snapshot() : null;
     for (const f of r.plan.files) writeAtomic(path.join(CC, f.path), f.content);
     writeAtomic(path.join(RUNTIME, 'base.json'), `${JSON.stringify(base, null, 2)}\n`);
-    const archived = path.join(CC, 'plans', `${stamp()}-${r.plan.meta.chain}${planSlug(read(rest[0]))}.md`);
-    writeAtomic(archived, read(rest[0]));
+    const stem = path.join(CC, 'plans', `${stamp()}-${r.plan.meta.chain}${planSlug(text)}`);
+    let archived = `${stem}.md`;
+    for (let n = 2; fs.existsSync(archived); n++) archived = `${stem}-${n}.md`;
+    writeAtomic(archived, text);
+    if (state.taskId) {
+      const all = lintDir(PRD).modules;
+      const targets = all.filter(m => m.status === '待开发');
+      const required = targets.some(m => COMMON_NAMES.has(m.name)) || !targets.length ? all : targets;
+      const regression = regress(required.map(m => m.code)).list;
+      const ids = all.filter(m => regression.includes(m.code)).flatMap(m => m.asserts);
+      writeAtomic(path.join(CHECK_DIR, 'assertions.list'), `${ids.join('\n')}\n`);
+      const stale = {};
+      for (const line of checkScope('covers').split('\n')) {
+        const m = line.match(/^STALE (A-([A-Z0-9]+)-\d+) /);
+        if (!m) continue;
+        const file = `test/check/${m[2]}/${m[1]}.mjs`;
+        stale[file] = sha256(read(path.join(CC, file)));
+      }
+      writeAtomic(CONTRACT, JSON.stringify({ taskId: state.taskId, chain: state.chain, exec: r.plan.meta.exec,
+        plan: path.relative(ROOT, archived), inputHash: inputHash(ROOT), baseHash: sha256(read(path.join(RUNTIME, 'base.json'))),
+        visualPlan: r.plan.meta.frontend === '有' ? 'visual-' + state.taskId + '.json' : undefined,
+        write: targets.flatMap(m => m.write), regression, stale, manifest }));
+    }
     console.log(`APPLY=ok files=${r.plan.files.length}`);
     console.log(`CHAIN=${r.plan.meta.chain}`);
     console.log(`EXEC=${r.plan.meta.exec}`);
@@ -1634,13 +1980,19 @@ switch (cmd) {
     console.log(`SUSPENDED=${r.suspended.join(',')}`);
     process.exit(0);
   }
-  case 'build-args': {
-    console.log(JSON.stringify(buildArgs(rest), null, 2));
-    process.exit(0);
-  }
+  case 'build-args':
   case 'exec-args': {
-    console.log(JSON.stringify(execArgs(rest)));
-    process.exit(0);
+    try {
+      console.log(cmd === 'build-args' ? JSON.stringify(buildArgs(rest), null, 2) : JSON.stringify(execArgs(rest)));
+    } catch (e) { fail(e.message, 1); }
+    break;
+  }
+  case 'checkpoint': {
+    try {
+      checkpoint(rest[0], rest[1]);
+      console.log(`CHECKPOINT=ok ${rest[1]}`);
+    } catch (e) { fail(`CHECKPOINT=refused ${e.message}`, 1); }
+    break;
   }
   case 'task': {
     process.stdout.write(taskCmd(rest));
@@ -1654,6 +2006,46 @@ switch (cmd) {
     for (const l of low) console.log(l);
     console.log(low.length ? `CONTRAST=low ${low.length}` : 'CONTRAST=ok');
     process.exit(0);
+  }
+  case 'visual-run': {
+    try {
+      const state = taskState();
+      const { visualPlan } = approved(state);
+      if (visualPlan) {
+        verifyScripts(state.taskId);
+        await runVisual(RUNTIME, read(path.join(RUNTIME, visualPlan)), rest[0], rest[1]);
+      }
+    } catch (e) { fail('视觉实测失败：' + e.message, 1); }
+    break;
+  }
+  case 'gate-proof': {
+    try { console.log(gateProof(...rest)); } catch (e) { fail(`验收核对失败：${e.message}`, 1); }
+    break;
+  }
+  case 'check-write': {
+    try { checkWrite(...rest); } catch (e) { fail(e.message, 1); }
+    break;
+  }
+  case 'verify-scope': {
+    try {
+      const state = taskState();
+      if (state.taskId || ['planning', 'standards'].includes(state.stage)) verifyScope(state);
+      console.log(`SCOPE=${state.taskId ? 'ok' : 'unmanaged'}`);
+    } catch (e) { fail(`SCOPE=fail ${e.message}`, 1); }
+    break;
+  }
+  case 'preflight': {
+    let problems;
+    try { problems = preflight(); } catch (e) { problems = [e.message]; }
+    if (problems.length) {
+      const prior = JSON.parse(read(PROOF) || '{}');
+      if (prior.visualHash) writeAtomic(PROOF, JSON.stringify({ ...prior, hash: null }));
+      else fs.rmSync(PROOF, { force: true });
+      printErrors('PREFLIGHT=fail', problems);
+      process.exit(1);
+    }
+    console.log('PREFLIGHT=ok');
+    break;
   }
   case 'lint-scripts': {
     const problems = lintScripts(rest);
@@ -1714,11 +2106,25 @@ switch (cmd) {
     if (idx.errors.length) { printErrors('LINT=fail', idx.errors); process.exit(1); }
     const m = idx.modules.find(x => x.code === code);
     if (!m) fail(`模块表里没有 ${code}`, 1);
+    const state = taskState();
+    let contract;
+    if (state.taskId) {
+      try {
+        contract = approved(state);
+        if (status === '已完成') gateProof('pass');
+      } catch (e) { fail(e.message, 1); }
+      if (m.status !== status && (m.status !== '待开发' || !contract.regression.includes(code))) fail('不能改写批准范围外的模块状态', 1);
+    }
     const lines = idx.lines;
     const row = cells(lines[m.line - 1]);
     row[idx.ci.status] = status;
     lines[m.line - 1] = `| ${row.join(' | ')} |`;
     writeAtomic(file, lines.join('\n'));
+    if (contract) {
+      const body = JSON.stringify({ ...contract, inputHash: inputHash(ROOT) });
+      writeAtomic(CONTRACT, body);
+      writeAtomic(path.join(RUNTIME, 'state.json'), `${JSON.stringify({ ...state, contractHash: sha256(body) }, null, 2)}\n`);
+    }
     console.log(`STATUS ${code}=${status}`);
     process.exit(0);
   }
@@ -1736,5 +2142,5 @@ switch (cmd) {
     process.exit(0);
   }
   default:
-    fail('用法: spec.mjs context [模块码...] [--diff] [--full] | check-plan|apply-plan|summary|meta <计划文件> | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | exec-args [--codes A,B] [--scripts-only] [--answers <文件>] | task dev <模块码> | task script <模块码> <part> | contrast [design.md] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
+    fail('用法: spec.mjs context [模块码...] [--diff] [--full] | check-plan|summary|meta <计划文件> | apply-plan <计划文件> [--confirmed-standards] | preflight | verify-scope | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | exec-args [--codes A,B] [--scripts-only] [--answers <文件>] | task dev <模块码> | task script <模块码> <part> | contrast [design.md] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
 }

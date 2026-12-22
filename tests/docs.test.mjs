@@ -19,12 +19,12 @@ test('skill 清单：三条链路 + 自动执行器 + 工具 skill，一个不�
   assert.deepEqual([...SKILLS].sort(), [...EXPECTED].sort());
 });
 
-test('自动串联的 skill 不能带 disable-model-invocation；开发者运行的必须带', () => {
+test('所有 skill 可由用户和模型调用，加载时不得启动任务或写执行参数', () => {
   for (const s of SKILLS) {
     const f = front(s);
     assert.match(f.raw, new RegExp(`^name: ${s}$`, 'm'), s);
-    const gated = /^disable-model-invocation: true$/m.test(f.raw);
-    assert.equal(gated, !AUTO.includes(s), `${s} 的调用闸门不对`);
+    assert.doesNotMatch(f.raw, /^(?:disable-model-invocation: true|user-invocable: false)/m, s);
+    assert.doesNotMatch(f.body, /^!`.*(?:exec-entry|exec-args|state\.mjs (?:start|submit))/m, s);
   }
 });
 
@@ -79,10 +79,10 @@ test('只有 dev、checker、runner 三个 agent；runner 只能跑命令，三�
   for (const f of ['dev.md', 'checker.md', 'runner.md']) assert.doesNotMatch(fs.readFileSync(path.join(PLUGIN, 'agents', f), 'utf8'), /^memory:/m, f);
 });
 
-test('执行阶段交给 chain.workflow.js：agent-* 与 check-fix 在加载时注入共用步骤，只调一次工作流、报告取 report.json', () => {
-  for (const s of AUTO) assert.match(front(s).body, /^!`cat "\$\{CLAUDE_PLUGIN_ROOT\}\/references\/execute\.md"`$/m, s);
+test('执行入口显式读取共用步骤，调用工作流并引用交付报告', () => {
+  for (const s of AUTO) assert.match(front(s).body, /Read .*references\/execute\.md/, s);
   const e = fs.readFileSync(path.join(PLUGIN, 'references/execute.md'), 'utf8');
-  for (const k of ['spec.mjs exec-args', '.cc-code/.runtime/workflows/chain.workflow.js', 'report.json', 'skipBuild', 'resumeFromRunId']) assert.ok(e.includes(k), `execute.md 缺 ${k}`);
+  for (const k of ['spec.mjs exec-entry', '.cc-code/.runtime/workflows/chain.workflow.js', 'report.json', 'spec.mjs preflight', 'spec.mjs gate-start', 'resumeFromRunId']) assert.ok(e.includes(k), `execute.md 缺 ${k}`);
   assert.ok(!/build\.workflow\.js|check-scope\.sh gate/.test(e), 'execute.md 不应让主会话直接调 build 工作流或 gate');
 });
 
@@ -91,6 +91,9 @@ test('插件清单版本一致', () => {
   const m = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/marketplace.json'), 'utf8'));
   assert.match(p.version, /^\d+\.\d+\.\d+$/);
   assert.equal(m.plugins[0].name, p.name);
+  assert.equal(m.plugins[0].version, p.version);
+  assert.equal(m.plugins[0].description, p.description);
+  assert.equal(m.metadata.description, p.description);
 });
 
 test('生成项目模板零注释：run.sh 与项目入口里没有注释行', () => {
@@ -151,7 +154,8 @@ test('check-fix 以 gate 为核心：四种 GATE 结果都有处理说明，不�
   }
   assert.ok(t.includes('VACUOUS'), 'check-fix 缺 VACUOUS 说明');
   assert.ok(t.includes('gate.json'), 'check-fix 报告应引用 gate.json');
-  assert.match(t, /一次 Bash/, 'check-fix 缺合并命令的要求');
+  assert.doesNotMatch(t, /NEXT=exclude|之后记警告/);
+  assert.match(t, /GATE=unverified/);
   assert.match(t, /先红后绿：RED n \/ GREEN n \/ 跳过/, 'check-fix 报告缺先红后绿一行');
 });
 
@@ -172,13 +176,14 @@ test('三个 plan-* 用 spec.mjs context 收集资料，并有无规划模式时
   for (const [s, k] of [['plan-mvp', 'mvp'], ['plan-feature', 'feature'], ['plan-debug', 'debug']]) {
     assert.ok(front(s).text.includes(`!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack ${k} 1\`\n\n!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack ${k} 2\``), `${s} 加载时缺两段 plan-pack 注入`);
     assert.ok(s === 'plan-mvp' ? front(s).text.includes('summary <计划文件> --write') : front(s).text.includes('spec.mjs assemble') && front(s).text.includes('--print'), `${s} 缺 summary --write / assemble`);
-    assert.ok(front(s).text.includes('本轮立即调用 Workflow'), `${s} 批准后没写直接调 Workflow`);
+    for (const k of ['STANDARDS=ready', '确认检测标准并执行', '自动接续']) assert.ok(front(s).text.includes(k), `${s} 缺 ${k}`);
   }
 });
 
-test('agent-* 与 check-fix 加载时注入入口结果（exec-entry），execute.md 说明 EXEC= / ARGS=', () => {
+test('agent-* 与 check-fix 显式取参数，execute.md 说明 EXEC= / ARGS=', () => {
   for (const s of ['agent-mvp', 'agent-feature', 'agent-uiux', 'check-fix']) {
-    assert.ok(front(s).text.includes(`!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs exec-entry ${s}\``), `${s} 缺 exec-entry 注入`);
+    assert.ok(front(s).body.includes(`spec.mjs exec-entry ${s}`), `${s} 缺显式入口`);
+    assert.doesNotMatch(front(s).body, /^!`.*exec-entry/m);
   }
   const e = fs.readFileSync(path.join(PLUGIN, 'references/execute.md'), 'utf8');
   for (const k of ['EXEC=refused', 'EXEC=ok', 'ARGS=']) assert.ok(e.includes(k), `execute.md 缺 ${k}`);
@@ -197,9 +202,9 @@ test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运�
   assert.deepEqual(asks, [], 'checker 仍有要求 covers-write 或 node --check 的行');
 });
 
-test('插件版本为 2.6.0', () => {
+test('插件版本为 3.0.0', () => {
   const p = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.equal(p.version, '2.6.0');
+  assert.equal(p.version, '3.0.0');
 });
 
 test('profile 管的数值不写死：skill / 参考文档 / 工作流 / 角色卡 / 状态提示里没有固定轮数、次数、等待秒数', () => {
@@ -219,9 +224,9 @@ test('profile 管的数值不写死：skill / 参考文档 / 工作流 / 角色�
   assert.deepEqual(hits, []);
 });
 
-test('用到 profile 的 skill 在加载时注入生效配置（注入命令独占一行、指向 profile.mjs inject）', () => {
-  const want = { 'check-fix': 'check-fix', 'plan-mvp': 'plan', 'plan-feature': 'plan' };
-  for (const [s, name] of Object.entries(want)) {
-    assert.match(front(s).body, new RegExp(`^!\`node \\$\\{CLAUDE_PLUGIN_ROOT\\}/scripts/profile\\.mjs inject ${name}\`$`, 'm'), s);
-  }
+test('配置在执行时读取，加载技能不再运行配置命令', () => {
+  for (const s of SKILLS) assert.doesNotMatch(front(s).body, /^!`.*profile\.mjs/m, s);
+  assert.match(front('check-fix').body, /check\.parallelism/);
+
+
 });

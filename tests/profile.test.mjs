@@ -80,6 +80,38 @@ test('浏览器通道：项目值合法；env 空串 = bundled，env chrome = ch
   assert.equal(bad.errors[0].key, 'check.browserChannel');
 });
 
+test('并行度 check.parallelism：默认 1，项目与环境变量覆盖，仅接受 1–16 整数，CLI env 导出 CC_CHECK_PARALLELISM', () => {
+  const d = dir();
+  assert.equal(load(d).values['check.parallelism'], 1);
+  assert.equal(load(d).sources['check.parallelism'], 'default');
+  assert.equal(defaultsObject().check.parallelism, 1);
+  profile(d, { check: { parallelism: '8' } });
+  assert.equal(load(d).values['check.parallelism'], 8);
+  assert.equal(load(d).sources['check.parallelism'], 'project');
+  const env = load(d, { CC_CHECK_PARALLELISM: '16' });
+  assert.equal(env.values['check.parallelism'], 16);
+  assert.equal(env.sources['check.parallelism'], 'env');
+  for (const bad of ['0', '17', '1.5', 'x']) {
+    const e = load(d, { CC_CHECK_PARALLELISM: bad });
+    assert.equal(e.values['check.parallelism'], 8, bad);
+    assert.equal(e.sources['check.parallelism'], 'project', bad);
+    assert.ok(e.errors.some(x => x.key === 'check.parallelism' && /CC_CHECK_PARALLELISM/.test(x.reason)), bad);
+  }
+  for (const bad of [0, 17, 2.5, 'x']) {
+    profile(d, { check: { parallelism: bad } });
+    const p = load(d);
+    assert.equal(p.values['check.parallelism'], 1, String(bad));
+    assert.ok(p.errors.some(x => x.key === 'check.parallelism'), String(bad));
+  }
+  profile(d, { check: { parallelism: 4 } });
+  assert.deepEqual(setValue(d, 'check.parallelism', '6'), { ok: true, value: 6 });
+  assert.equal(setValue(d, 'check.parallelism', '17').ok, false);
+  assert.match(setValue(d, 'check.parallelism', '17').error, /1–16 的整数/);
+  const r = cli(['env'], d);
+  assert.equal(r.code, 0);
+  assert.match(r.out, /^export CC_CHECK_PARALLELISM='6'$/m);
+});
+
 test('非法值回退下一层并记 error：类型、范围、选项、空字符串', () => {
   const d = dir();
   profile(d, { workflow: { concurrency: 0, fixRounds: 2.5, scriptRounds: 'x' }, check: { timeoutSeconds: 0, browserChannel: 'safari' }, stack: { docs: '  ' } });
@@ -213,9 +245,9 @@ test('CLI inject：check-fix / plan / 未知名，配置有误时同行追加提
   const d = dir();
   let r = cli(['inject', 'check-fix'], d);
   assert.equal(r.code, 0);
-  assert.equal(r.out, '生效配置：修复最多 3 轮；重写检测脚本最多 2 次；单个脚本超时 60 秒。轮数与下一步以 gate 输出为准。\n');
+  assert.equal(r.out, '生效配置：累计失败上限 3 轮，最多自动修复 2 次（含重写脚本）；单个脚本超时 60 秒。轮数与下一步以 gate 输出为准。\n');
   profile(d, { workflow: { fixRounds: 6 }, stack: { web: 'Vue' } });
-  assert.match(cli(['inject', 'check-fix'], d, { CC_CHECK_TIMEOUT: '120' }).out, /修复最多 6 轮；.*单个脚本超时 120 秒/);
+  assert.match(cli(['inject', 'check-fix'], d, { CC_CHECK_TIMEOUT: '120' }).out, /累计失败上限 3 轮，最多自动修复 2 次.*单个脚本超时 120 秒/);
   r = cli(['inject', 'plan'], d);
   assert.equal(r.out, '技术栈默认（来自 profile）：网页 Vue；中后台 shadcn-admin 基座（Vite + React + TanStack Router）；文档 Next.js 文档框架（如 Fumadocs）；接口 跟随前端栈（Next.js 路由处理器）或开发者指定。\n');
   r = cli(['inject', '乱写'], d);
@@ -226,7 +258,7 @@ test('CLI inject：check-fix / plan / 未知名，配置有误时同行追加提
   r = cli(['inject', 'check-fix'], d);
   assert.equal(r.code, 0);
   assert.equal(r.out.split('\n').length, 2, '只有一行');
-  assert.match(r.out, /修复最多 3 轮.*（配置有误已按默认值：workflow\.fixRounds、workflow\.scriptRounds，运行 profile\.mjs show 查看）\n$/);
+  assert.match(r.out, /累计失败上限 3 轮.*（配置有误已按默认值：workflow\.fixRounds、workflow\.scriptRounds，运行 profile\.mjs show 查看）\n$/);
   profile(d, '{ 坏');
   r = cli(['inject', 'plan'], d);
   assert.equal(r.code, 0);

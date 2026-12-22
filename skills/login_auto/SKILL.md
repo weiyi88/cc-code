@@ -1,11 +1,11 @@
 ---
 name: login_auto
-description: 一套现成方案装好登录注册：密码/谷歌/邮箱验证码+改密
-disable-model-invocation: true
+description: 一套现成方案装好登录注册：密码/谷歌/邮箱验证码+改密（只读整理方案）
 ---
 
 # Supabase Auth 通用登录系统实现指南
 
+> **调用不视为授权**：本 skill 只做只读整理与方案（盘点、对比、改动清单），⛔ 直接写代码、配置或 `.cc-code/` 下的文件，⛔ 自动调用 plan-feature；只有在开发者明确确认改动清单并同意转入规划后，才交 `/cc-code:plan-feature` 走完整链路。
 > ⛔ **前置判定（先做，再做下面的一切）**：本 skill 只适用于用 Supabase 做认证的项目（`.cc-code/prd/_index.md`「端与形态」或现有代码里是 Supabase）。用的是其它提供方（公司单点登录 / Auth0 / Keycloak / Firebase / 自建）→ **整份不适用**：停下，告诉开发者需要另立方案，⛔ 不把本文件的 Next.js + Supabase 结构硬套到别的认证上。
 
 本 skill 是**与项目无关的通用登录逻辑指南**，适用于任意 Next.js + Supabase 项目。不绑定特定 i18n 框架、不绑定特定语言组合、不绑定特定 UI 库。三大场景全覆盖：
@@ -36,10 +36,10 @@ Step 3  环境盘点 + 询问 key
         缺什么列清单 → 询问开发者提供
 Step 4  整理改动清单
         输出表: 文件 | 现状 | 目标 | 动作
-Step 5  把改动清单交开发者, 由开发者走 cc-code 工作流落地
-        /cc-code:plan-feature (把改动清单作为需求, 开发者确认确认包)
-        → 自动开发、检测、修复, 在 pr 前停下
-        (本 skill 只整理方案, 不写代码, 不派 agent)
+Step 5  把改动清单交开发者；经开发者明确确认后，才把改动清单作为需求交 /cc-code:plan-feature
+        → 同样经过两次确认：第一次只确认需求，第二次单独展示全量精确标准并确认「确认检测标准并执行」
+        → 生成检测脚本、preflight、开发、独立验收，在 pr 前停下
+        (本 skill 只整理方案, 不写代码, 不派 agent, 不自动调用 plan-feature)
 ```
 
 > 本 skill 主体是「标准逻辑 + 实现指南」，供 Step 2 对比、Step 4 改动参考。Step 5 不在本 skill 内写代码，交由上述 cc-code 工作流。

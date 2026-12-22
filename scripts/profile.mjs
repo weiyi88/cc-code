@@ -25,7 +25,8 @@ function injectLine(lib, name) {
   const { values: v, errors } = lib.loadProfile(ROOT);
   let line;
   if (name === 'check-fix') {
-    line = `生效配置：修复最多 ${v['workflow.fixRounds']} 轮；重写检测脚本最多 ${v['workflow.scriptRounds']} 次；单个脚本超时 ${v['check.timeoutSeconds']} 秒。轮数与下一步以 gate 输出为准。`;
+    const max = Math.min(3, v['workflow.fixRounds']);
+    line = `生效配置：累计失败上限 ${max} 轮，最多自动修复 ${max - 1} 次（含重写脚本）；单个脚本超时 ${v['check.timeoutSeconds']} 秒。轮数与下一步以 gate 输出为准。`;
   } else if (name === 'plan') {
     line = `技术栈默认（来自 profile）：网页 ${v['stack.web']}；中后台 ${v['stack.admin']}；文档 ${v['stack.docs']}；接口 ${v['stack.api']}。`;
   } else {
@@ -52,6 +53,7 @@ async function main() {
     const { values, sources, errors } = lib.loadProfile(ROOT);
     for (const e of errors) console.log(`BAD ${e.key} ${e.reason}`);
     for (const s of lib.SCHEMA) console.log(`${s.key} = ${values[s.key]}（${sources[s.key]}）`);
+    if (values['workflow.fixRounds'] > 3) console.log('累计失败上限实际为 3 轮，最多自动修复 2 次。');
     console.log(errors.length ? `PROFILE=bad ${errors.length}` : 'PROFILE=ok');
     return;
   }
