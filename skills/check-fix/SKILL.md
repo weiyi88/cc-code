@@ -1,13 +1,13 @@
 ---
 name: check-fix
-description: plan-debug 第二次确认后或「检测中」阶段由主会话显式调用的执行入口：按全量标准生成检测脚本并 preflight，按修复方案修复，再由 gate 与独立检测员完成安装、核对、空环境反证、零注释、构建启动、检测与先红后绿，失败按全局三轮修复，第 3 次停止交人，收尾后在 pr 前停下交最终报告
+description: plan-debug 一次需求确认并核定后或「检测中」阶段由主会话显式调用的执行入口：按全量标准生成检测脚本并工作流内部预检，按修复方案修复，再由 gate 与独立检测员完成安装、核对、空环境反证、零注释、构建启动、检测与先红后绿，失败按全局三轮修复，第 3 次停止交人，收尾后在 pr 前停下交最终报告
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, Workflow, Skill, mcp__codegraph__codegraph_explore
 ---
 
 # /cc-code:check-fix — 检测与修复
 
 > 共用规则：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`；先 Read `${CLAUDE_PLUGIN_ROOT}/references/execute.md` 的共用执行步骤。下文 `$P` = `${CLAUDE_PLUGIN_ROOT}`，`<名称>` = `check-fix`，命令在项目根运行。
-> **调用不视为授权**：只在第二次确认通过后的自动接续，或状态明确处于「检测中」且需要续跑时运行；⛔ 把调用当成改代码、执行或放宽标准的授权。
+> **调用不视为授权**：只在一次需求确认并授权范围内自动执行、内部核定通过（`SUBMIT=ok`）后的自动接续，或状态明确处于「检测中」且需要续跑时运行；⛔ 把调用当成改代码、执行或放宽标准的授权。
 > **尺子不动**：⛔ 改断言、⛔ 放宽检测脚本让结果变绿；结果只认脚本输出。角色独立：dev 只写业务代码，检测员只写脚本/判定/独立验收，runner 只跑命令。
 > **省轮数**：主会话每一轮都要带上全部上下文；⛔ 把 gate 已经做的事（安装、登记、核对、找端口、启动、重跑、先红后绿、停应用）拆开逐条运行，⛔ 主会话自己跑 gate、读检测脚本或需求原文。
 
@@ -21,7 +21,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, Workflow, Skill, mcp_
 
    链路是 plan-debug → `debug`（工作流按确认包存档里的「修复方案」修），否则 → `check`（只补缺的脚本，再检测；中断续跑也走这里）。
 
-2. **全量标准、先测后写**：先生成全部检测脚本，再运行 `node $P/scripts/spec.mjs preflight`；`PREFLIGHT=fail` 时不派任何业务开发，保守终止交人（`HUMAN_REQUIRED`）；`PREFLIGHT=ok` 才能开发/修复。
+2. **全量标准、先测后写**：检测员对照全量标准先制定正式测试与视觉方案，再生成全部检测脚本，随后运行工作流内部预检 `node $P/scripts/spec.mjs preflight`；`PREFLIGHT=fail` 时不派任何业务开发，保守终止交人（`HUMAN_REQUIRED`）；`PREFLIGHT=ok` 才能开发/修复。
 3. **开发后**：运行 `node $P/scripts/spec.mjs gate-start` 并由独立检测员验收；按入口与 `references/execute.md` 自动接续，⛔ 等开发者再说“继续”。
 4. **检测轮次按任务全局累计**：首次失败即第 1 轮，至多 2 次修复；第 3 次失败 gate 输出 `NEXT=stop 3/3`，立即 `HUMAN_REQUIRED`，不能另起预算；先红后绿预期失败（expected RED）除外。
 5. 检测脚本默认串行；只有脚本显式声明隔离后，才可按 profile 的 `check.parallelism` 并行。

@@ -539,16 +539,31 @@ async function visualProject() {
   const state = (...a) => node('state.mjs', a, d);
   const spec = (...a) => node('spec.mjs', a, d);
   assert.equal(state('start', 'plan-mvp').code, 0);
+  const plans = path.join(d, '.cc-code/plans');
+  fs.rmSync(plans, { recursive: true, force: true });
+  write(d, '.cc-code/plans', 'not a directory\n');
   const first = state('submit', draft);
-  assert.equal(first.code, 0, first.out);
-  assert.match(first.out, /390×844 和 1440×900/);
-  assert.match(first.out, /#123456/);
+  assert.notEqual(first.code, 0, first.out);
+  assert.match(first.out, /写入.*失败|无法写入|应用.*失败|APPLY=fail/);
+  assert.equal(json(d, 'state.json').stage, 'standards');
+  assert.equal(json(d, 'state.json').approvalMode, 'single-v1');
   const standards = '.cc-code/.runtime/standards.md';
   const original = fs.readFileSync(path.join(d, standards), 'utf8');
-  write(d, '.cc-code/.runtime/changed.md', original.replace('#123456', '#000000'));
-  assert.notEqual(state('submit', '.cc-code/.runtime/changed.md').code, 0);
-  const confirm = state('submit', standards);
+  assert.match(original, /^# 检测标准\n/);
+  assert.match(original, /390×844 和 1440×900/);
+  assert.match(original, /#123456/);
+  fs.rmSync(plans, { force: true });
+  fs.mkdirSync(plans, { recursive: true });
+  write(d, standards, original.replace('#123456', '#000000'));
+  const tampered = state('resume');
+  assert.notEqual(tampered.code, 0, tampered.out);
+  assert.match(tampered.out, /改动|篡改|漂移|不一致|核对|校验|改写|变更|哈希|hash/i);
+  assert.equal(json(d, 'state.json').stage, 'standards');
+  assert.ok(!fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')));
+  write(d, standards, original);
+  const confirm = state('resume');
   assert.equal(confirm.code, 0, confirm.out);
+  assert.ok(['executing', 'checking'].includes(json(d, 'state.json').stage));
   const { visualPlan } = json(d, 'approved.json');
   assert.match(visualPlan, /^visual-task-[\w-]+\.json$/);
   assert.equal(json(d, 'build-args.json').visualPlan, visualPlan);
@@ -642,7 +657,7 @@ if (process.env.CC_VISUAL_TEST_PLAYWRIGHT) for (const reject of [false, true]) {
   });
 }
 
-test('双确认到真实交付：拦截未授权执行、跨阶段改动和过期结果，预测命中仍然实测', async () => {
+test('单次需求确认到真实交付：拦截未授权执行、跨阶段改动和过期结果，预测命中仍然实测', async () => {
   const d = tempProject();
   const port = await freePort();
   const idx = INDEX([['LG', '登录', '-', 'src/', '待开发']]).replace('| 地址 | http://localhost:3000 |',
@@ -654,10 +669,17 @@ test('双确认到真实交付：拦截未授权执行、跨阶段改动和过�
   const state = (...a) => node('state.mjs', a, d);
   const spec = (...a) => node('spec.mjs', a, d);
   assert.equal(state('start', 'plan-mvp').code, 0);
-  assert.equal(state('submit', draft).code, 0);
   assert.notEqual(gate(d, ['LG']).code, 0);
-  const confirm = state('submit', '.cc-code/.runtime/standards.md');
-  assert.equal(confirm.code, 0, confirm.out);
+  const submitted = state('submit', draft);
+  assert.equal(submitted.code, 0, submitted.out);
+  assert.match(submitted.out, /^SUBMIT=ok EXEC=\S+ ARCHIVE=\S+$/m);
+  assert.match(submitted.out, /^EXEC=ok mode=\S+$/m);
+  assert.match(submitted.out, /^ARGS=\{.*\}$/m);
+  assert.equal(json(d, 'state.json').stage, 'executing');
+  assert.equal(json(d, 'state.json').approvalMode, 'single-v1');
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/_index.md')));
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')));
+  assert.notEqual(state('submit', '.cc-code/.runtime/standards.md').code, 0, '执行后重提检测标准必须拒绝');
   for (const n of [1, 2]) write(d, `.cc-code/test/check/LG/A-LG-${n}.mjs`, HEALTH);
   const pf = spec('preflight');
   assert.equal(pf.code, 0, pf.out);

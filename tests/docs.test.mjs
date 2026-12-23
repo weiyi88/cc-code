@@ -159,34 +159,59 @@ test('check-fix 以 gate 为核心：四种 GATE 结果都有处理说明，不�
   assert.match(t, /先红后绿：RED n \/ GREEN n \/ 跳过/, 'check-fix 报告缺先红后绿一行');
 });
 
-test('plan-debug 批准后不再修前复现，先红后绿即复现证明', () => {
+test('plan-debug 需求确认后不再修前复现，先红后绿即复现证明', () => {
   const cf = fs.readFileSync(path.join(PLUGIN, 'skills/check-fix/SKILL.md'), 'utf8');
   const pd = fs.readFileSync(path.join(PLUGIN, 'skills/plan-debug/SKILL.md'), 'utf8');
   assert.ok(!/先跑本次回归断言所在模块|修前未复现|先跑回归断言确认能复现/.test(cf + pd), '仍有修复前复现步骤');
   assert.ok(!/批准后自动复现/.test(pd), 'plan-debug 描述仍写批准后复现');
+  assert.ok(!/第二次|确认检测标准并执行|STANDARDS=ready/.test(cf + pd), '仍残留标准审批说法');
 });
 
-test('三个 plan-* 用 spec.mjs context 收集资料，并有无规划模式时的 state.mjs submit', () => {
+test('三个 plan-* 用 spec.mjs context 收集资料，并有无规划模式时的单条 state.mjs submit', () => {
   for (const s of ['plan-mvp', 'plan-feature', 'plan-debug']) {
     const t = front(s).text;
     assert.ok(t.includes('spec.mjs context'), `${s} 缺 spec.mjs context`);
     assert.ok(t.includes('state.mjs submit'), `${s} 缺 state.mjs submit`);
     assert.ok(t.includes('没有规划模式时'), `${s} 缺「没有规划模式时」`);
+    for (const k of ['一次需求确认', '无标准审批', '确认需求', '需求没问题', '本会话', '单条命令', '.cc-code/.runtime/plan-', '冻结稿', '重算', '核定中', '完整检测标准', '.cc-code/.runtime/standards.md', '# 检测标准', 'state.mjs standards', '只读', 'SUBMIT=ok', '自动接续', 'Workflow', 'state.mjs resume', '新版已授权', '无漂移', '3.0.0', '重新规划', '正式测试与视觉方案', '纯业务逻辑 ASCII', '原型 ASCII', '修改范围和内容表', 'ExitPlanMode']) {
+      assert.ok(t.includes(k), `${s} 缺 ${k}`);
+    }
+    for (const old of ['STANDARDS=ready', '确认检测标准并执行', '第二次', '两次确认', '第一步', '第二步', '两步 submit', '第一次确认']) {
+      assert.ok(!t.includes(old), `${s} 残留旧说法 ${old}`);
+    }
   }
   for (const [s, k] of [['plan-mvp', 'mvp'], ['plan-feature', 'feature'], ['plan-debug', 'debug']]) {
     assert.ok(front(s).text.includes(`!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack ${k} 1\`\n\n!\`node ${'$'}{CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs plan-pack ${k} 2\``), `${s} 加载时缺两段 plan-pack 注入`);
     assert.ok(s === 'plan-mvp' ? front(s).text.includes('summary <计划文件> --write') : front(s).text.includes('spec.mjs assemble') && front(s).text.includes('--print'), `${s} 缺 summary --write / assemble`);
-    for (const k of ['STANDARDS=ready', '确认检测标准并执行', '自动接续']) assert.ok(front(s).text.includes(k), `${s} 缺 ${k}`);
   }
 });
 
 test('agent-* 与 check-fix 显式取参数，execute.md 说明 EXEC= / ARGS=', () => {
   for (const s of ['agent-mvp', 'agent-feature', 'agent-uiux', 'check-fix']) {
+    const t = front(s).text;
     assert.ok(front(s).body.includes(`spec.mjs exec-entry ${s}`), `${s} 缺显式入口`);
     assert.doesNotMatch(front(s).body, /^!`.*exec-entry/m);
+    assert.ok(t.includes('需求确认'), `${s} 缺需求确认`);
+    assert.ok(!/第二次|确认检测标准并执行|STANDARDS=ready/.test(t), `${s} 残留标准审批说法`);
   }
   const e = fs.readFileSync(path.join(PLUGIN, 'references/execute.md'), 'utf8');
-  for (const k of ['EXEC=refused', 'EXEC=ok', 'ARGS=']) assert.ok(e.includes(k), `execute.md 缺 ${k}`);
+  for (const k of ['EXEC=refused', 'EXEC=ok', 'ARGS=', 'SUBMIT=ok', '正式测试与视觉方案', '工作流内部预检']) assert.ok(e.includes(k), `execute.md 缺 ${k}`);
+  for (const old of ['STANDARDS=ready', '确认检测标准并执行', '第二次', '两次确认']) assert.ok(!e.includes(old), `execute.md 残留旧说法 ${old}`);
+});
+
+test('3.0.1 内部核定与单次授权：standards 只读、resume 限新版已授权且无漂移、旧待批重新规划', () => {
+  const chain = fs.readFileSync(path.join(PLUGIN, 'references/chain.md'), 'utf8');
+  const rules = fs.readFileSync(path.join(PLUGIN, 'references/plan-rules.md'), 'utf8');
+  const tpl = fs.readFileSync(path.join(PLUGIN, 'templates/CLAUDE.md'), 'utf8');
+  const plan = fs.readFileSync(path.join(PLUGIN, 'templates/plan.md'), 'utf8');
+  for (const [name, text] of [['chain.md', chain], ['plan-rules.md', rules], ['templates/CLAUDE.md', tpl]]) {
+    for (const k of ['一次需求确认', '无标准审批', '核定中', '冻结稿', '重算', '完整检测标准', '.cc-code/.runtime/standards.md', '# 检测标准', 'state.mjs standards', '只读', 'SUBMIT=ok', 'state.mjs resume', '新版已授权', '无漂移', '3.0.0', '重新规划', '正式测试与视觉方案', '工作流内部预检']) {
+      assert.ok(text.includes(k), `${name} 缺 ${k}`);
+    }
+    for (const old of ['STANDARDS=ready', '确认检测标准并执行', '第二次', '两次确认']) assert.ok(!text.includes(old), `${name} 残留旧说法 ${old}`);
+  }
+  for (const k of ['state.mjs standards', '只读', '核定中', 'SUBMIT=ok', '3.0.0', '重新规划']) assert.ok(plan.includes(k), `plan.md 缺 ${k}`);
+  for (const k of ['standards.md', '# 检测标准']) assert.ok(plan.includes(k), `plan.md 缺 ${k}`);
 });
 
 test('checker 与 assertions 说明 VACUOUS', () => {
@@ -202,9 +227,9 @@ test('checker 基于 check-lib 写脚本，不再自己登记、查语法或运�
   assert.deepEqual(asks, [], 'checker 仍有要求 covers-write 或 node --check 的行');
 });
 
-test('插件版本为 3.0.0', () => {
+test('插件版本为 3.0.1', () => {
   const p = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.equal(p.version, '3.0.0');
+  assert.equal(p.version, '3.0.1');
 });
 
 test('profile 管的数值不写死：skill / 参考文档 / 工作流 / 角色卡 / 状态提示里没有固定轮数、次数、等待秒数', () => {

@@ -25,12 +25,8 @@ export function run(cmd, args, cwd, input) {
 }
 
 export function applyConfirmed(dir, file, chain = 'plan-feature') {
-  for (const args of [['start', chain], ['submit', file]]) {
-    const r = node('state.mjs', args, dir);
-    if (r.code !== 0) return r;
-  }
-  const text = fs.readFileSync(path.join(dir, '.cc-code/.runtime/standards.md'), 'utf8');
-  return node('spec.mjs', ['apply-plan', '.cc-code/.runtime/pending-plan.md', '--confirmed-standards'], dir, text);
+  const start = node('state.mjs', ['start', chain], dir);
+  return start.code === 0 ? node('state.mjs', ['submit', file], dir) : start;
 }
 
 export const node = (script, args, cwd, input) => run('node', [S(script), ...args], cwd, input);

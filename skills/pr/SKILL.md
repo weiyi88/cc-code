@@ -14,7 +14,7 @@ allowed-tools: Read, Bash, Glob, Grep, AskUserQuestion
 | 检查 | 不过时 |
 | --- | --- |
 | 检测闸：`bash ${CLAUDE_PLUGIN_ROOT}/scripts/check-scope.sh verify` 退出码 0（只改文档的交付免检；退出码 4 = 非 cc-code 项目，放行） | 1 未检测 / 2 不符合 / 3 过期 → 拒绝，说明原因；过期说明检测后又改过代码或需求，用 plan-feature 或 plan-debug 走一遍链路 |
-| 链路状态：`node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs get` 的阶段不是「规划中 / standards / 执行中 / 检测中」 | 拒绝：链路还没结束，先完成第二次确认与执行 |
+| 链路状态：`node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs get` 的阶段不是「规划中 / standards（内部核定中）/ 执行中 / 检测中」 | 拒绝：链路还没结束，先完成一次需求确认、内部核定与执行 |
 | 有可提交的改动（未提交改动，或当前分支有未推送的提交） | 说「没有可交付的改动」 |
 | 有远端仓库 | 请开发者先配置远端 |
 | 改动里没有密钥与环境文件（`.env` 系列、私钥、证书、凭据文件，或正文里像真实凭据的长串） | 列出文件，停；⛔ 读值、⛔ 替开发者删 |

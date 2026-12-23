@@ -7,14 +7,18 @@ import { tempProject, seedPrd, node, write, INDEX, MODULE, plan, PLUGIN as PLUGI
 const stage = d => JSON.parse(fs.readFileSync(path.join(d, '.cc-code/.runtime/state.json'), 'utf8'));
 
 function confirmPlan(d, text) {
-  const first = node('state.mjs', ['submit', write(d, 'plan-first.md', text)], d);
-  assert.equal(first.code, 0, first.out);
-  assert.match(first.out, /^STANDARDS=ready$/m);
-  const at = first.out.indexOf('# 确认检测标准并执行');
-  assert.ok(at >= 0, '第一份提交必须返回完整第二份正文');
-  const second = node('state.mjs', ['submit', write(d, 'plan-standards.md', first.out.slice(at))], d);
-  assert.equal(second.code, 0, second.out);
-  return second;
+  const r = node('state.mjs', ['submit', write(d, 'plan.md', text)], d);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^SUBMIT=ok EXEC=\S+ ARCHIVE=\S+$/m);
+  assert.match(r.out, /^EXEC=ok mode=\S+$/m);
+  assert.match(r.out, /^ARGS=\{.*\}$/m);
+  assert.doesNotMatch(r.out, /^STANDARDS=ready$/m);
+  assert.match(fs.readFileSync(path.join(d, '.cc-code/.runtime/standards.md'), 'utf8'), /^# 检测标准\n/);
+  assert.ok(['executing', 'checking'].includes(stage(d).stage));
+  assert.equal(stage(d).pendingApplied, true);
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/_index.md')));
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')));
+  return r;
 }
 
 const featureBlocks = () => ({
@@ -76,7 +80,7 @@ test('plan-pack：只注入只读资料；没有 .cc-code → no-project；不�
   assert.deepEqual(stage(d), before, '活动任务存在时 plan-pack 也不拒绝、不改状态');
 });
 
-test('exec-entry：未确认或阶段不符 → refused；两次确认后 → EXEC=ok mode + ARGS 一行 JSON，复制工作流；check-fix 按链路给 debug / check；uiux 自带只改视觉的回答', () => {
+test('exec-entry：未确认或阶段不符 → refused；一次需求确认并内部核定后 → EXEC=ok mode + ARGS 一行 JSON，复制工作流；check-fix 按链路给 debug / check；uiux 自带只改视觉的回答', () => {
   const d = tempProject();
   let r = node('spec.mjs', ['exec-entry', 'agent-feature'], d);
   assert.equal(r.code, 0);
@@ -85,9 +89,10 @@ test('exec-entry：未确认或阶段不符 → refused；两次确认后 → EX
   assert.match(node('spec.mjs', ['exec-entry', 'agent-feature'], d).out, /^EXEC=refused STATE=refused .*规划中/);
   const before = node('spec.mjs', ['exec-entry', 'agent-feature'], d);
   assert.match(before.out, /^EXEC=refused/);
-  assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')), false, '第一次确认前不得生成执行参数');
+  assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')), false, '需求确认前不得生成执行参数');
   confirmPlan(d, plan({ blocks: featureBlocks() }));
   assert.match(node('spec.mjs', ['exec-entry', 'agent-mvp'], d).out, /^EXEC=refused .*不是 agent-mvp/);
+  assert.notEqual(node('state.mjs', ['submit', '.cc-code/.runtime/standards.md'], d).code, 0, '执行后不得重提检测标准');
   r = node('spec.mjs', ['exec-entry', 'agent-feature'], d);
   assert.equal(r.code, 0, r.out);
   const [head, args] = r.out.trim().split('\n');

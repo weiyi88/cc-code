@@ -4,7 +4,7 @@
 //   check-plan <计划文件>        检查确认包：头部三行、逻辑图、原型图（有前端改动时，含 agent-uiux：「原型图」一节有代码块，
 //                                或需求明细里至少一个页面 ### P-… 带原型代码块）、修改对比表、需求明细；
 //                                把需求明细叠加到需求目录的临时副本上整体体检。通过 PLAN=ok，否则 PLAN=fail + 原因，退出码 1
-//   apply-plan <计划文件>        受管任务须 --confirmed-standards 并从标准输入核对第二份确认正文；体检后写需求并存档；
+//   apply-plan <计划文件>        受管任务须 --verified-standards 并从标准输入重算核对全文；体检后写需求并存档；
 //                                同时写 .runtime/base.json：{ commit: 写入前的 HEAD（无则 null）, asserts: 本次新增或改动的断言号 }
 //   summary <计划文件> [--write] 由脚本生成确认包的「修改对比表」与「执行预估」（markdown）；计划非法退出码 1。
 //                                --write：再把它写进计划（替换「脚本生成区」那行或上次写入的块；都没有就插在「待确认」前），
@@ -709,7 +709,7 @@ function approved(state, delivery = false) {
   if (taskLocked(RUNTIME, state)) throw new Error('HUMAN_REQUIRED 当前任务已锁定，禁止继续派发');
   const validStage = delivery ? state.stage === 'done' : ['executing', 'checking'].includes(state.stage);
   if (!validStage || !state.pendingApplied || !state.taskId || state.project !== projectId(ROOT)) {
-    throw new Error('没有当前项目已完成两次确认且允许执行的任务');
+    throw new Error('没有当前项目已完成需求确认与标准核定且允许执行的任务');
   }
   const body = read(CONTRACT);
   if (!body || state.contractHash !== sha256(body)) throw new Error('已批准的执行范围缺失或发生漂移');
@@ -762,11 +762,12 @@ function checkWrite(file, role) {
     if (fs.lstatSync(parent, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('受管任务不经符号链接写入');
   }
   if (role === 'cc-code:runner' || state.stage === 'blocked') throw new Error('当前角色或阶段禁止写入');
-  if (['planning', 'standards'].includes(state.stage)) {
+  if (state.stage === 'standards') throw new Error('检测标准核定中，冻结稿与标准只读，禁止写入');
+  if (state.stage === 'planning') {
     const name = state.chain;
-    const plans = state.stage === 'planning' ? [`${name}.md`, `${name.replace(/^plan-/, 'patch-')}.md`] : [`${name}-standards.md`];
+    const plans = [`${name}.md`, `${name.replace(/^plan-/, 'patch-')}.md`];
     if (plans.some(p => rel === `.cc-code/.runtime/${p}`) || /^\.claude\/plans\/[^/]+\.md$/.test(rel)) return;
-    throw new Error('两次确认前只能写当前阶段的计划稿，不能写业务或测试');
+    throw new Error('需求确认前只能写当前阶段的计划稿，不能写业务或测试');
   }
   const contract = approved(state);
   if (contract.visualPlan && rel === '.cc-code/.runtime/' + contract.visualPlan && role === 'cc-code:checker' &&
@@ -822,7 +823,7 @@ function verifyRegistration(modules, sync) {
 
 function gateProof(phase, chain, codes) {
   const state = taskState();
-  if (['planning', 'standards'].includes(state.stage)) throw new Error('尚未完成两次确认');
+  if (['planning', 'standards'].includes(state.stage)) throw new Error('尚未完成需求确认与标准核定');
   const delivery = phase === 'delivery';
   if (!state.taskId || (!state.project && !state.pendingApplied && !state.contractHash)) {
     if (fs.existsSync(CONTRACT) || fs.existsSync(path.join(RUNTIME, 'gate.json.sha256'))) throw new Error('受管任务的状态缺失');
@@ -1884,17 +1885,19 @@ switch (cmd) {
     const text = read(rest[0]);
     if (state.taskId || state.stage) {
       const v = verifyPendingPlan(ROOT, text, state);
-      if (!v.ok || rest[1] !== '--confirmed-standards') {
-        printErrors('APPLY=fail', [...v.reasons, '必须由第二次确认提交完整检测标准']);
+      if (!v.ok || !['--verified-standards', '--confirmed-standards'].includes(rest[1])) {
+        printErrors('APPLY=fail', [...v.reasons, '必须由状态脚本核定完整检测标准']);
         process.exit(1);
       }
       const check = verifyStandards(ROOT, fs.readFileSync(0, 'utf8'), state);
       if (!check.ok) { printErrors('APPLY=fail', check.reasons); process.exit(1); }
     }
-    const r = checkPlan(rest[0]);
+    const r = checkPlan(rest[0], text);
     if (!r.ok) { printErrors('APPLY=fail', r.errors); process.exit(1); }
     const base = baseOf(r.plan);
     const manifest = state.taskId ? snapshot() : null;
+    // 在覆盖需求基线前确认存档目录可用，目录异常时可在修复后续核。
+    fs.mkdirSync(path.join(CC, 'plans'), { recursive: true });
     for (const f of r.plan.files) writeAtomic(path.join(CC, f.path), f.content);
     writeAtomic(path.join(RUNTIME, 'base.json'), `${JSON.stringify(base, null, 2)}\n`);
     const stem = path.join(CC, 'plans', `${stamp()}-${r.plan.meta.chain}${planSlug(text)}`);
@@ -2142,5 +2145,5 @@ switch (cmd) {
     process.exit(0);
   }
   default:
-    fail('用法: spec.mjs context [模块码...] [--diff] [--full] | check-plan|summary|meta <计划文件> | apply-plan <计划文件> [--confirmed-standards] | preflight | verify-scope | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | exec-args [--codes A,B] [--scripts-only] [--answers <文件>] | task dev <模块码> | task script <模块码> <part> | contrast [design.md] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
+    fail('用法: spec.mjs context [模块码...] [--diff] [--full] | check-plan|summary|meta <计划文件> | apply-plan <计划文件> [--verified-standards] | preflight | verify-scope | lint | modules [--status 状态] [--codes A,B] | build-args [--codes A,B] [--scripts-only] [--answers <文件>] | exec-args [--codes A,B] [--scripts-only] [--answers <文件>] | task dev <模块码> | task script <模块码> <part> | contrast [design.md] | lint-scripts [模块码...] | owners [文件...] | regress | set-status <模块码> <状态> | asserts <模块码>');
 }

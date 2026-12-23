@@ -1,9 +1,4 @@
-// 确认包闸门（零 LLM）：两次确认共用。第一次冻结草案并生成第二份检测标准；第二次核对完整第二份后才写入与生成执行参数。
-//   checkGate(root, text, state)     按阶段检查：规划中（第一份）/ 检测标准确认中（第二份）；不改任何东西
-//   approveGate(root, text)          与 state.mjs submit 共用入口：第一次返回 STANDARDS=ready + 完整第二份正文；第二次返回 SUBMIT=ok + 下一步
-//   applyGate(root, text)            兼容旧调用名，行为同 approveGate（结构化返回）
-//   applyPending(root)               只对冻结原文运行 spec.mjs apply-plan；不推进状态
-//   denyText(reasons, kind) / nextText(exec, archive, entry)   两条入口共用的提示文字
+// 原生规划与普通对话共用一次需求确认入口。标准由脚本核定，不再接收人工提交。
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,6 +6,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
+  APPROVAL_MODE,
+  LEGACY_NOTICE,
   PENDING_REL,
   STANDARDS_REL,
   STANDARDS_TITLE,
@@ -29,6 +26,8 @@ import {
 } from './standards.mjs';
 
 export {
+  APPROVAL_MODE,
+  LEGACY_NOTICE,
   PENDING_REL,
   STANDARDS_REL,
   STANDARDS_TITLE,
@@ -74,8 +73,8 @@ export function checkDraft(root, text, s) {
   if (s && s.project && s.project !== pid) {
     reasons.push(`错误项目：当前项目标识 ${pid} 与任务的 ${s.project} 不一致；请在本任务所属项目内提交`);
   }
-  if (parseStandardsMarker(text) || /^#\s*确认检测标准并执行/m.test(String(text || ''))) {
-    reasons.push('拒绝跳过：这是第二份检测标准；当前仍需先提交第一份确认包并完成第一次确认');
+  if (parseStandardsMarker(text) || /^#\s*(?:检测标准|确认检测标准并执行)\s*$/m.test(String(text || ''))) {
+    reasons.push('拒绝跳过：检测标准不能作为需求确认包提交');
   }
   const r = withPlanFile(text, f => runScript('spec.mjs', ['check-plan', f], root));
   const chain = parsePlanText(text).meta.chain;
@@ -85,17 +84,9 @@ export function checkDraft(root, text, s) {
   return { ok: !reasons.length, reasons: [...new Set(reasons)] };
 }
 
-export function checkStandards(root, text, s) {
-  const v = verifyStandards(root, text, s);
-  return { ok: v.ok, reasons: v.reasons, meta: v.meta, expected: v.expected, built: v.built };
-}
+export const checkGate = checkDraft;
 
-export function checkGate(root, text, s) {
-  if (s && s.stage === 'standards') return checkStandards(root, text, s);
-  return checkDraft(root, text, s);
-}
-
-export function applyPending(root, confirmed) {
+export function applyPending(root, standards) {
   const file = path.join(root, PENDING_REL);
   if (!fs.existsSync(file)) return { ok: false, step: 'apply', out: `冻结草案不存在：${PENDING_REL}` };
   let state = null;
@@ -103,7 +94,7 @@ export function applyPending(root, confirmed) {
   const text = fs.readFileSync(file, 'utf8');
   const v = verifyPendingPlan(root, text, state);
   if (!v.ok) return { ok: false, step: 'verify', out: `待应用原文核对未通过：\n${v.reasons.map(x => `- ${x}`).join('\n')}` };
-  const r = runScript('spec.mjs', ['apply-plan', file, '--confirmed-standards'], root, confirmed);
+  const r = runScript('spec.mjs', ['apply-plan', file, '--verified-standards'], root, standards);
   if (!r.ok) return { ok: false, step: 'apply', out: r.out.trim() };
   const exec = kv(r.out, 'EXEC');
   const archive = kv(r.out, 'ARCHIVE');
@@ -123,25 +114,21 @@ export function approveGate(root, text) {
 export function applyGate(root, text) {
   const r = approveGate(root, text);
   if (!r.ok) return { ok: false, step: 'submit', out: r.out };
-  if (/^STANDARDS=ready$/m.test(r.out)) return { ok: false, step: 'standards', out: r.out };
-  const exec = kv(r.out, 'EXEC');
-  const archive = kv(r.out, 'ARCHIVE');
-  if (!exec || !archive) return { ok: false, step: 'submit', out: r.out };
-  const entry = (r.out.match(/^EXEC=ok mode=[^\n]*(?:\nARGS=.*)?$/m) || [])[0] || '';
+  const match = r.out.match(/^SUBMIT=ok EXEC=(\S+) ARCHIVE=(.+)$/m);
+  if (!match) return { ok: false, step: 'submit', out: r.out };
+  const [, exec, archive] = match;
+  const entry = r.out.match(/^EXEC=ok mode=[^\n]*\nARGS=.*$/m)?.[0] || '';
   return { ok: true, exec, archive, entry, out: r.out };
 }
 
-export function denyText(reasons, kind = 'draft') {
+export function denyText(reasons) {
   const list = (reasons || []).map(x => `- ${x}`).join('\n');
-  if (kind === 'standards') {
-    return `cc-code 第二份检测标准没通过核对，不会写入或执行（阶段仍是「检测标准确认中」）：\n${list}\n请运行 node scripts/state.mjs standards 取回完整正文并原样提交。`;
-  }
   return `cc-code 确认包没通过检查，补齐后再提交（格式见插件 templates/plan.md）：\n${list}`;
 }
 
 export function nextText(exec, archive, entry) {
-  const head = `cc-code：检测标准已确认，需求文件已写入（存档 ${archive}）。第一次确认只冻结草案，本次第二次确认后才写入与生成执行参数。`;
-  const preflight = '工作流内部顺序：检测员先按已确认标准补齐检测脚本和适用的视觉方案，再运行 spec.mjs preflight。' +
+  const head = `cc-code：需求已确认，检测标准已由 Agent 内部核定，需求文件已写入（存档 ${archive}）。可用 state.mjs standards 只读查看标准。`;
+  const preflight = '工作流内部顺序：检测员先按已核定标准补齐检测脚本和适用的视觉方案，再运行 spec.mjs preflight。' +
     '只有 PREFLIGHT=ok 才继续开发；PREFLIGHT=fail 时不派任何业务开发，列出缺口并停止交人。主会话不要在派发前自行预检。';
   const mode = (String(entry || '').match(/^EXEC=ok mode=(\S+)/m) || [])[1];
   const args = (String(entry || '').match(/^ARGS=(.*)$/m) || [])[1];

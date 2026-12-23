@@ -5,6 +5,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { applyConfirmed, tempProject, seedPrd, node, bash, write, INDEX, MODULE, plan } from './helpers.mjs';
+import { applyGate } from '../scripts/lib/plan-gate.mjs';
+
+test('applyGate 一次批准返回执行入口和存档，不把工作流模式当成执行命令', () => {
+  const d = tempProject();
+  seedPrd(d);
+  assert.equal(node('state.mjs', ['start', 'plan-feature'], d).code, 0);
+  const text = plan({ blocks: { 'prd/LG-登录.md': MODULE('LG', '登录', [['正常'], ['出错'], ['边界']]) } });
+  const r = applyGate(d, text);
+  assert.equal(r.ok, true, r.out);
+  assert.equal(r.exec, 'agent-feature');
+  assert.equal(fs.readFileSync(path.join(d, r.archive), 'utf8'), text);
+  assert.match(r.entry, /^EXEC=ok mode=feature\nARGS=\{.*\}$/);
+  assert.equal(applyGate(d, text).ok, false);
+});
 
 const SCENE9 = ['正常', '出错', '边界', '空数据', '权限', '正常', '出错', '边界', '正常'].map(x => [x]);
 

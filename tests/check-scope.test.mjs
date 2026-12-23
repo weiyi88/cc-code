@@ -287,7 +287,7 @@ test('redgreen：操作异常和带输出的非零退出不是业务断言失败
   assert.doesNotMatch(r.out, /^RED /m);
 });
 
-test('redgreen：双确认后的修复必须有可复现断言，功能变更新增断言必须有旧版', () => {
+test('redgreen：单次需求确认并核定后的修复必须有可复现断言，功能变更新增断言必须有旧版', () => {
   const d = tempProject();
   for (const [chain, asserts] of [['plan-debug', []], ['plan-feature', ['A-LG-1']]]) {
     write(d, '.cc-code/.runtime/state.json', JSON.stringify({ taskId: 't', chain, pendingApplied: true }));
