@@ -1,20 +1,20 @@
-# cc-code 3.0.0
+# cc-code 3.0.1
 
 [中文](README.md) | [Architecture](docs/04-implementation.md)
 
-cc-code is a development-chain plugin for Claude Code. Its goal is not "more agents"; it makes requirement confirmation, acceptance-standard confirmation, tests-before-code, independent acceptance, and failure escalation auditable. For the same request, the developer explicitly confirms the business content and then the exact acceptance standards. The system prepares and statically checks the test scripts before development, then develops, verifies independently, and runs regression. On the third failure of the whole task it stops and hands control back instead of retrying forever.
+cc-code is a development-chain plugin for Claude Code. Its goal is not "more agents"; it makes requirement confirmation, standards verification, tests-before-code, independent acceptance, and failure escalation auditable. For the same request, the developer confirms requirements once; the system generates and verifies complete acceptance standards from the frozen draft, defines formal tests and the applicable visual plan from those standards, preflights them, then develops, verifies independently, and runs regression. On the third failure of the whole task it stops and hands control back instead of retrying forever.
 
 ## What it solves
 
 | Common problem in chat-driven development | What cc-code does |
 |---|---|
-| Requirements are repeated until nobody knows what was agreed | The first package fixes the logic, prototype, and scope table; only business content is confirmed |
-| Standards are mixed with requirements and get relaxed by the model | The second package shows every exact standard; execution waits for a separate confirmation |
-| Code is written first and tests are fitted to it | All test scripts are written from assertions first, then statically preflighted; failed preflight blocks development |
-| Developers certify their own work | The developer role edits business code only; script writing and acceptance are independent |
+| Requirements are repeated until nobody knows what was agreed | The confirmation package fixes prototype ASCII, pure business logic ASCII, and the change scope and content table; requirements are confirmed once |
+| Standards are mixed with requirements and get relaxed by the model | After requirement confirmation, the agent generates and recomputes the complete standards internally from the frozen draft; application and auto-continuation wait for verification to pass |
+| Code is written first and tests are fitted to it | The checker defines formal tests and the applicable visual plan from verified standards; development or repair waits for the workflow's internal static preflight to pass |
+| Developers certify their own work | The developer role edits business code only; independent acceptance is performed by the checker role |
 | Random retries after failures | One task-wide failure ledger: at most 2 repairs, and the third failure stops and returns to the human |
 | Shared-module changes hide affected features | Reverse dependency finds direct and indirect dependents; unknown cases escalate to full regression |
-| New sessions restart or reset the count | State and task ID are persisted; work can resume and the failure ledger is not reset |
+| New sessions restart or reset the count | State and task ID are persisted; verification or work can resume and the failure ledger is not reset |
 | Parallel runs interfere with each other | Serial by default; only explicitly isolated cases may run in parallel |
 
 ## Install and start
@@ -28,7 +28,7 @@ cc-code is a development-chain plugin for Claude Code. Its goal is not "more age
 
 Start a new project with `init`. For an existing codebase, also run `init` first, then describe the change with `plan-feature`. `init` lists the files it will create or merge and asks for explicit confirmation; repeated runs do not delete existing content.
 
-The old phrase "approve and switch to automatic mode" is obsolete. The flow now uses two separate explicit confirmations: business requirements first, complete acceptance standards second.
+The old phrase "approve and switch to automatic mode" and version 3.0.0's second-confirmation phrase "confirm standards and execute" are obsolete. Requirements are now confirmed once: after confirmation, the system internally generates and verifies complete acceptance standards from the frozen draft, and automatically develops and verifies acceptance once verification passes. Commit, push, and deploy still require separate authorization.
 
 ## 15 entries: dual invocation, but invocation is not authorization
 
@@ -37,17 +37,17 @@ All 15 entries can be invoked by the developer with `/cc-code:<name>` and can al
 | Entry | Purpose | Authorization and side-effect boundary |
 |---|---|---|
 | `init` | Initialize `.cc-code/`, project entry, and config | Lists writes and merges first; requires explicit confirmation; repeatable without deletion |
-| `plan-mvp` | Plan a new project or all modules | Requires explicit planning intent and no active task; no business files before both confirmations |
+| `plan-mvp` | Plan a new project or all modules | Requires explicit planning intent and no active task; no business files before requirement confirmation |
 | `plan-feature` | Plan a feature or UI change in an existing project | Same as above; derives a module table from existing code and only plans involved modules |
 | `plan-debug` | Plan a bug fix | Same as above; also gives problem locations, cause, fix method, impact, and regression assertions |
-| `agent-mvp` | Deliver an approved `plan-mvp` | Entered only after the second confirmation or as a stage resume; refuses execution without authorization |
-| `agent-feature` | Deliver a feature change | Same boundary; implements the approved scope and uses scripts for new/changed assertions |
+| `agent-mvp` | Deliver `plan-mvp` after requirement confirmation and standards verification | Entered only after requirement confirmation and standards verification, or as a stage resume; refuses execution without authorization |
+| `agent-feature` | Deliver a feature change | Same boundary; after verification the checker defines formal tests and the applicable visual plan, and development follows the approved scope once preflight passes |
 | `agent-uiux` | Deliver visual-only changes | Pure visual work only: regenerate theme and affected pages; function and test IDs stay unchanged |
-| `check-fix` | Run `plan-debug` or resume checking | Enters checking after the second confirmation; can resume across sessions with the same task and ledger |
+| `check-fix` | Run `plan-debug` or resume checking | Enters checking after requirement confirmation and standards verification; can resume across sessions with the same task and ledger |
 | `pr` | Prepare branch, commit, push, and merge request | Shows the action list first and needs explicit confirmation; no direct main-branch edits, force push, or merge |
 | `deploy` | Deploy under the deployment contract | Shows contract, target, and changes first; production deploy, migration, DNS, deletion, and rollback are confirmed separately |
 | `version` | Read or handle version information | Read-only unless given an explicit instruction; never edits business code on its own |
-| `just-do-it` | Route a request to the right planner | After confirmation hands off to `plan-feature` or `plan-debug`; never develops directly or skips confirmations |
+| `just-do-it` | Route a request to the right planner | After the developer confirms the routing, hands off to `plan-feature` or `plan-debug`; never develops directly or skips requirement confirmation |
 | `login_auto` | Read-only login check and plan | Writes nothing automatically; hands results to `plan-feature` only after explicit confirmation |
 | `project_resume` | Read and report current progress | Read-only; does not advance tasks or edit files |
 | `short` | Output status in at most 50 characters | Read-only; grants no file, task, or command permission |
@@ -62,7 +62,7 @@ All 15 entries can be invoked by the developer with `/cc-code:<name>` and can al
 | Feature or UI change | `plan-feature` -> `agent-feature` / `agent-uiux` | New or changed behavior; pure visual work uses `agent-uiux` | New/changed assertions run red-green; existing assertions regress |
 | Bug fix | `plan-debug` -> `check-fix` | Fix a defect in existing behavior | Fix plan and fix assertions; no separate pre-fix reproduction step; red-green proves reproduction and fix |
 
-`just-do-it` is not a fourth bypass path: after confirmation it routes to `plan-feature` or `plan-debug`. `agent-uiux` only regenerates theme and affected pages from the new `design.md`; it does not change behavior or test IDs.
+`just-do-it` is not a fourth bypass path: after the developer confirms the routing it sends the request to `plan-feature` or `plan-debug`, and requirements are still confirmed once in that planning entry. `agent-uiux` only regenerates theme and affected pages from the new `design.md`; it does not change behavior or test IDs.
 
 ```text
              +------------------+        +------------------+        +-------------------+
@@ -82,25 +82,24 @@ All 15 entries can be invoked by the developer with `/cc-code:<name>` and can al
                                                                    +-------------------+
 ```
 
-## Two explicit confirmations
+## One requirement confirmation and internal verification
 
-Planning starts with a task ID. `scripts/facts.mjs` maps Git file names to the module index and estimates impact without reading business file contents. The package contains candidate requirements and candidate standards, not finished test scripts. Agreeing to requirements is not agreeing to standards.
+Planning starts with a task ID. `scripts/facts.mjs` maps Git file names to the module index and estimates impact without reading business file contents. The requirement confirmation package contains prototype ASCII, pure business logic ASCII, the script-generated change scope and content table (never hand-edited numbers), and open questions; `plan-debug` also shows the fix plan; frontend or visual-only changes still include ASCII prototypes. Candidate standards in the package are not finished test scripts.
 
-| Confirmation | What the developer must see | What happens after approval | What does not happen |
+| Step | Trigger and form | What happens | What does not happen |
 |---|---|---|---|
-| First: business requirements | Logic diagram (pure logic ASCII), prototype diagram (pages numbered with P IDs; frontend changes need an ASCII prototype; visual-only changes also require an ASCII prototype of affected pages or a before/after comparison in ASCII), script-generated change comparison and effort table (never hand-edited numbers), open questions; `plan-debug` also shows the fix plan | Freezes the draft and hashes; outputs the complete second standard text; stage becomes "confirming standards" | No requirement or business file is written; no developer is dispatched; no static preflight |
-| Second: acceptance standards | The full exact standards; must be shown completely, never summarized or sampled; lost text can be retrieved | Verifies frozen text, hashes, project and chain; writes requirements/design, archives the plan, binds the existing task ID, records the approval baseline, generates execution arguments, then proceeds automatically | A vague "approve" without seeing and confirming the standards is not the second confirmation |
+| Requirement confirmation (the only human confirmation) | Native plan mode exits for confirmation once (`ExitPlanMode`); the chat fallback accepts a same-session standalone reply `确认需求` or `需求没问题` for the same requirement draft, then runs `scripts/state.mjs submit <requirement draft>` once | Freezes the requirement draft and hashes; confirming requirements authorizes automatic development and acceptance within the approved scope and enters internal verification | No second human confirmation; no authorization to commit, push, merge, or deploy |
+| Internal standards verification | In the `standards` stage the agent uses scripts to generate and recompute the complete standards from the frozen draft; the file is `.cc-code/.runtime/standards.md` with title `# 检测标准`; `state.mjs standards` shows the current task’s full standards read-only during verification and after application, until reset or the next task | Checks the frozen draft, scope, task, project, chain, and hashes; only after verification passes does it write requirement archives and design files, archive the plan, bind the task ID, record the approval baseline, generate execution arguments, print `SUBMIT=ok`, and continue automatically | Does not turn standards verification into a second human confirmation; failed verification or drift applies no requirement archive, generates no execution arguments, and dispatches no development |
+| Automatic continuation | After verification passes, execution or checking starts automatically | The checker defines formal tests and the applicable visual plan from the verified standards; development or repair starts only after the workflow's internal static preflight passes, then independent acceptance runs | Never skips tests-before-code, preflight, or independent acceptance; never commits, pushes, or deploys automatically |
 
-The second confirmation requires the developer to explicitly say "confirm standards and execute" (「确认检测标准并执行」). A first approval of requirements is not approval of standards. The scripts also check project ID, chain, input hash, and full standard text; any drift rejects application and leaves the stage unchanged.
-
-The two confirmations can happen through plan-mode exit approval, or through a script submission when plan mode is not used. After the second confirmation the system does not wait for "continue": it first generates all test scripts, statically preflights them, dispatches development or repair, and then runs independent acceptance. For `check-fix`, the stage becomes "checking" after the second confirmation; other execution entries become "executing" and move to "checking" after development starts the gate.
+If verification is interrupted, `scripts/state.mjs resume` only resumes verification for tasks authorized under the 3.0.1 rules with no drift; it neither re-authorizes nor resets the failure ledger, and it does not skip later preflight or regression. Legacy 3.0.0 pending tasks that only froze a draft and were never authorized to execute cannot upgrade or resume directly; re-plan them and confirm requirements once under the new rules.
 
 | State | Meaning |
 |---|---|
 | idle | No active task |
-| planning | Building the first confirmation package |
-| standards | Requirements draft frozen; waiting for the complete second confirmation |
-| executing | Approved; generating scripts or developing |
+| planning | Building the requirement confirmation package |
+| standards (internal) | Requirement draft frozen and authorized; the agent is generating and verifying the complete standards internally, with no second human confirmation pending |
+| executing | Standards verified; requirement archive and execution arguments applied; formal tests, visual plan, or development in progress |
 | checking | Gate, independent acceptance, or repair rounds |
 | ready for PR | Acceptance passed; chain stops before commit |
 | blocked | Stopped and handed back, or waiting for explicit action |
@@ -109,9 +108,9 @@ A separate "human required" flag exists. Once set, the gate will not start the a
 
 ## Tests before code and static preflight
 
-Every mainline generates all test scripts from the standards before development is dispatched. Before the complete set exists, no business development is dispatched. In script-writing mode the checker reads only the full standards and assertions, not business code it could loosen tests around.
+After requirement confirmation and standards verification, the checker defines formal tests from the verified standards, plus the applicable visual plan when pages are involved. No business development is dispatched before the complete set of formal tests and plan exists. In script-writing mode the checker reads only the verified standards and assertions, not business code it could loosen tests around.
 
-Static preflight is **static**: it does not run tests or start the app. It checks the approved task and write scope, task ID, build arguments, non-empty regression, requirement text rules, that every regression-module assertion has a script, and static script problems.
+Static preflight runs inside the workflow and is **static**: it does not run tests or start the app. It checks the authorized task and write scope, task ID, build arguments, non-empty regression, requirement text rules, that every regression-module assertion has a script, and static script problems.
 
 | Static preflight result | Meaning |
 |---|---|
@@ -123,7 +122,7 @@ Static preflight is **static**: it does not run tests or start the app. It check
 
 `VACUOUS` is not a static preflight result. It belongs to the gate's empty-environment counterproof: scripts are run before the app starts, and any script that passes has not proved anything.
 
-Only `PREFLIGHT=ok` permits development or repair. Failure revokes permission, stops dispatch, and hands the task back to the developer. The digest of any frozen visual plan is retained so a rerun cannot silently accept a replacement. Static preflight is not acceptance: the gate handles installation, build, start/stop, script execution, and red-green.
+Only `PREFLIGHT=ok` from the workflow's internal preflight permits development or repair. Failure revokes permission, stops dispatch, and hands the task back to the developer. The digest of any frozen visual plan is retained so a rerun cannot silently accept a replacement. Static preflight is not acceptance: the gate handles installation, build, start/stop, script execution, and red-green.
 
 ## Gate, independent acceptance, and the failure ledger
 
@@ -138,7 +137,7 @@ The gate has prepare and run stages so one subagent command does not exceed its 
 | `GATE=fail` | Test failure; fix or diagnose as instructed; the same assertions failing in consecutive rounds trigger a premise check |
 | install / build / start / port / profile failure | Also counts against the task-wide ledger and returns its specific reason |
 
-The developer role changes business code only: not requirements, not scripts, no gate runs, no self-certification. The checker writes scripts, judges failures, and performs independent acceptance and diagnosis; it does not edit business code or relax assertions. The runner only executes given commands in the project root and returns required output verbatim; it does not judge, edit, install, or retry.
+The developer role changes business code only: not requirements, not scripts, no gate runs, no self-certification. The checker defines formal tests and the applicable visual plan from the verified standards, judges failures, and performs independent acceptance and diagnosis; it does not edit business code or relax assertions. The runner only executes given commands in the project root and returns required output verbatim; it does not judge, edit, install, or retry.
 
 The **task-wide failure ledger** is keyed by task ID and shared across modules, entries, stages, and sessions. It is never reset by a retry, resume, or re-entry.
 
@@ -172,7 +171,7 @@ Only pass or an explicit skip is valid. `plan-mvp` has no old version and skips 
 | Ordinary change | Owner modules of changed files + assertion modules + required regression modules + contract regression, plus their reverse dependents |
 | Missing dependency, unknown module, unowned changed file, common-module change | Escalate to all non-suspended modules |
 
-**Approval baseline reconciliation** records the scope manifest and approved write paths at the second confirmation. It also records the pre-write commit and the IDs of new/changed assertions. Preflight and gate-start compare the current scope with that baseline.
+**Approval baseline reconciliation** records the scope manifest and approved write paths when requirements are frozen and applied after standards verification. It also records the pre-write commit and the IDs of new/changed assertions. Preflight and gate-start compare the current scope with that baseline.
 
 | Check | Result |
 |---|---|
@@ -191,11 +190,11 @@ One session claims the main workflow for a task. Other sessions cannot dispatch 
 
 ### Frontend acceptance
 
-The second confirmation includes visual requirements, even for styling-only changes. Once approved, a checker specifies pages, interactions and expected results. Preflight checks static routes in the regression set and both viewport sizes, then freezes the plan. After functional checks pass, a real browser exercises the page at 390×844 and 1440×900, measures computed styles and layout (1 CSS px tolerance for position and size), and saves PNGs. A separate checker compares every image with the prototype and checks dynamic pages, state coverage, occlusion and overflow. An unavailable browser, missing screenshots, a rejected review or changed evidence blocks delivery.
+The requirement confirmation package includes the ASCII prototype and visual requirements, even for styling-only changes. After requirement confirmation and standards verification, a checker defines formal tests and the applicable visual plan from the verified standards: pages, interactions, and expected results, checked by the workflow's internal preflight for static routes in the regression set and both viewport sizes, then frozen. After functional checks pass, a real browser exercises the page at 390×844 and 1440×900, measures computed styles and layout (1 CSS px tolerance for position and size), and saves PNGs. A separate checker compares every image with the prototype and checks dynamic pages, state coverage, occlusion and overflow. An unavailable browser, missing screenshots, a rejected review or changed evidence blocks delivery.
 
 Use sanitized test data only. Images and indexes stay in the Git-ignored `.cc-code/.runtime/visual.*` directories. A receipt binds the review to the evidence, not to a verified reviewer identity.
 
-The chat fallback requires separate replies for the same session, task and draft: first `确认需求` or `需求没问题`, then `确认检测标准并执行`. File tools check the stage, role, paths, symlinks and preflight status before writing. These checks do not sandbox arbitrary shell processes or replace OS permissions.
+The chat fallback accepts only a same-session, same-task, same-draft standalone reply `确认需求` or `需求没问题`, followed by `scripts/state.mjs submit <requirement draft>` once. File tools check the stage, role, paths, symlinks and preflight status before writing. These checks do not sandbox arbitrary shell processes or replace OS permissions.
 
 ## Parallelism and duration scheduling
 
@@ -231,13 +230,13 @@ Default stack: web React + Next.js + shadcn components + Tailwind; admin shadcn-
 | `CLAUDE.md` | Project entry; only appends a reference to `.cc-code/CLAUDE.md` |
 | `.claude/settings.json` | Merges permission to invoke execution entries |
 | `.cc-code/CLAUDE.md` | Injected copy of the project constitution; do not hand-edit |
-| `.cc-code/prd/_index.md`, `prd/<id>-<name>.md` | Module requirements and acceptance standards; written after the second confirmation |
+| `.cc-code/prd/_index.md`, `prd/<id>-<name>.md` | Module requirements and acceptance standards; written after verification passes and is applied |
 | `.cc-code/design.md` | Frontend design conventions when applicable |
 | `.cc-code/plans/` | Approved plan archive |
 | `.cc-code/profile.json` | Project config; initialized to an empty object so defaults follow the plugin |
 | `.cc-code/test/check/check-lib.mjs` | Shared test library |
 | `.cc-code/test/check/<module>/` | Permanent regression scripts, coverage list, and runner; commit these |
-| `.cc-code/.runtime/` | State, gate results, failure ledger, preflight proof; gitignored |
+| `.cc-code/.runtime/` | Standards verification files, state, gate results, failure ledger, preflight proof; gitignored |
 | `.cc-code/status.md` | Script-generated status page; gitignored |
 | `.cc-code/deploy.md` | Deployment contract, generated when needed by first deploy |
 | `.cc-code/.cc-code_version` | Project version stamp; a project newer than the plugin is refused |
@@ -256,10 +255,10 @@ The constitution lives at the plugin repository root and is injected mechanicall
 - **Scale config**: set workflow concurrency, check timeout, and the cumulative failure limit in `.cc-code/profile.json`. Parallel checks default to serial; raise `check.parallelism` only for explicitly isolated cases.
 - **Codegraph is optional**: it helps planning and impact lookup by symbols and references, but is not required and makes no speed promise.
 - **Browser**: the gate prefers system Chrome. If no usable system Chrome exists, use the plugin's `check-scope.sh install-browser`. Do not run a bare Playwright install command, which can wipe the cache.
-- **Resume**: use `project_resume` to inspect progress without changing state. In a new session, the original `agent-*` entry resumes development only for modules with missing or invalid checkpoints. `check-fix` resumes tasks already in testing. Checkpoints never skip preflight or regression, and resuming never resets the failure ledger.
-- **Skill loading**: when the model selects an entry it is only preparing to work within that boundary; file writes, developer dispatch, commits, and deploys still require their own confirmations and authorization.
-- **Legacy compatibility**: `v1.27.8-final` is the last tag of the old multi-role chain. Version 3.0.0 follows the three mainlines and role boundaries described here.
+- **Resume**: use `project_resume` to inspect progress without changing state. In a new session, `scripts/state.mjs resume` only continues verification for authorized, drift-free tasks under the new rules; the original `agent-*` entry resumes execution only for modules with missing or invalid checkpoints; `check-fix` resumes tasks already in checking. Resuming verification or development only skips repeated work; it never skips preflight or regression and never resets the failure ledger. Legacy 3.0.0 pending tasks that only froze a draft without execution authorization cannot upgrade directly; re-plan and confirm requirements once under the new rules.
+- **Skill loading**: when the model selects an entry it is only preparing to work within that boundary; file writes, developer dispatch, commits, and deploys still require their own confirmation and authorization.
+- **Legacy compatibility**: `v1.27.8-final` is the last tag of the old multi-role chain. Version 3.0.0's two confirmations were replaced by 3.0.1's single requirement confirmation and internal standards verification; version 3.0.1 follows the three mainlines and role boundaries described here.
 
 ## Version and license
 
-Version **3.0.0**. See [docs/04-implementation.md](docs/04-implementation.md) for architecture, script responsibilities, and maintenance rules. MIT License.
+Version **3.0.1**. See [docs/04-implementation.md](docs/04-implementation.md) for architecture, script responsibilities, and maintenance rules. MIT License.

@@ -16,33 +16,141 @@ run(async () => {
 })
 `;
 const script = (d, n, text = code) => write(d, `.cc-code/test/check/LG/A-LG-${n}.mjs`, text);
-function pending(d) {
-  const f = write(d, 'first.md', plan({ blocks: {
+function firstPlan(d) {
+  return write(d, 'first.md', plan({ blocks: {
     'prd/_index.md': INDEX([['LG', '登录', '-', 'src/login/', '待开发']]),
     'prd/LG-登录.md': MODULE('LG', '登录').replace('期望1', '显示「欢迎」'),
   } }));
-  assert.equal(state(d, 'start', 'plan-feature').code, 0);
-  assert.equal(run(d, 'apply-plan', f).code, 1);
-  assert.equal(run(d, 'exec-args').code, 1);
-  const r = state(d, 'submit', f);
-  assert.match(r.out, /^STANDARDS=ready/m);
-  return f;
+}
+function breakArchive(d) {
+  fs.rmSync(path.join(d, '.cc-code/plans'), { recursive: true, force: true });
+  write(d, '.cc-code/plans', 'not a directory\n');
+}
+function restoreArchive(d) {
+  fs.rmSync(path.join(d, '.cc-code/plans'), { force: true });
+  fs.mkdirSync(path.join(d, '.cc-code/plans'), { recursive: true });
 }
 function approve(d) {
-  pending(d);
-  const r = state(d, 'submit', '.cc-code/.runtime/standards.md');
-  assert.match(r.out, /^SUBMIT=ok/m);
+  const f = firstPlan(d);
+  assert.equal(state(d, 'start', 'plan-feature').code, 0);
+  const r = state(d, 'submit', f);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^SUBMIT=ok EXEC=\S+ ARCHIVE=\S+$/m);
+  assert.match(r.out, /^EXEC=ok mode=feature$/m);
+  assert.match(r.out, /^ARGS=\{.*\}$/m);
   assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')), true, r.out);
 }
-
-test('第一次批准后不能直接应用原文、生成参数或调用预检', () => {
+function interrupted() {
   const d = tempProject();
-  pending(d);
+  const f = firstPlan(d);
+  assert.equal(state(d, 'start', 'plan-feature').code, 0);
+  breakArchive(d);
+  const r = state(d, 'submit', f);
+  assert.notEqual(r.code, 0, r.out);
+  assert.match(r.out, /写入.*失败|无法写入|应用.*失败|APPLY=fail/);
+  const s = JSON.parse(get(d, 'state.json'));
+  assert.equal(s.stage, 'standards');
+  assert.equal(s.approvalMode, 'single-v1');
+  assert.equal(s.exec, '');
+  assert.equal(s.plan, '');
+  assert.notEqual(s.pendingApplied, true);
+  assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')), false);
+  const standardsPath = path.join(d, '.cc-code/.runtime/standards.md');
+  const standards = fs.readFileSync(standardsPath, 'utf8');
+  assert.match(standards, /^# 检测标准\n/);
+  return { d, f, standardsPath, standards };
+}
+
+test('单次需求确认与内部核定：确认前不得应用或预检，核定中断不能绕过，篡改标准拒绝续核，续核后应用并拒绝重提标准', () => {
+  const d = tempProject();
+  const f = firstPlan(d);
+  assert.equal(state(d, 'start', 'plan-feature').code, 0);
   for (const args of [['apply-plan', '.cc-code/.runtime/pending-plan.md'], ['exec-args'], ['preflight']]) {
     const r = run(d, ...args);
-    assert.equal(r.code, 1, r.out);
+    assert.notEqual(r.code, 0, r.out);
   }
   assert.ok(!fs.existsSync(path.join(d, '.cc-code/prd/_index.md')));
+  assert.ok(!fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')));
+
+  breakArchive(d);
+  const piece = state(d, 'submit', f);
+  assert.notEqual(piece.code, 0, piece.out);
+  assert.match(piece.out, /写入.*失败|无法写入|应用.*失败|APPLY=fail/);
+  let s = JSON.parse(get(d, 'state.json'));
+  assert.equal(s.stage, 'standards');
+  assert.equal(s.approvalMode, 'single-v1');
+  assert.equal(s.exec, '');
+  assert.equal(s.plan, '');
+  assert.notEqual(s.pendingApplied, true);
+  assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')), false);
+  const standardsPath = path.join(d, '.cc-code/.runtime/standards.md');
+  const standards = fs.readFileSync(standardsPath, 'utf8');
+  assert.match(standards, /^# 检测标准\n/);
+
+  const pendingRel = '.cc-code/.runtime/pending-plan.md';
+  for (const args of [['apply-plan', pendingRel], ['exec-args'], ['preflight']]) {
+    const r = run(d, ...args);
+    assert.notEqual(r.code, 0, r.out);
+  }
+  const noFlag = node('spec.mjs', ['apply-plan', pendingRel], d, standards);
+  assert.notEqual(noFlag.code, 0, noFlag.out);
+  for (const flag of ['--verified-standards', '--confirmed-standards']) {
+    for (const stdin of ['', `${standards}\n篡改\n`]) {
+      const r = node('spec.mjs', ['apply-plan', pendingRel, flag], d, stdin);
+      assert.notEqual(r.code, 0, r.out);
+    }
+  }
+
+  fs.appendFileSync(standardsPath, '\n篡改\n');
+  restoreArchive(d);
+  const tampered = state(d, 'resume');
+  assert.notEqual(tampered.code, 0, tampered.out);
+  assert.match(tampered.out, /改动|篡改|漂移|不一致|核对|校验|改写|变更|哈希|hash/i);
+  assert.equal(JSON.parse(get(d, 'state.json')).stage, 'standards');
+  assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')), false);
+
+  fs.writeFileSync(standardsPath, standards);
+  const resumed = state(d, 'resume');
+  assert.equal(resumed.code, 0, resumed.out);
+  s = JSON.parse(get(d, 'state.json'));
+  assert.equal(s.approvalMode, 'single-v1');
+  assert.ok(['executing', 'checking'].includes(s.stage));
+  assert.equal(s.pendingApplied, true);
+  assert.ok(s.plan && fs.existsSync(path.join(d, s.plan)));
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/.runtime/approved.json')));
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')));
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/_index.md')));
+  const again = state(d, 'submit', '.cc-code/.runtime/standards.md');
+  assert.notEqual(again.code, 0, again.out);
+  assert.match(again.out, /refused|fail|拒绝|只有|不能/i);
+});
+
+test('核定中断只续核同一冻结稿与单次授权任务，篡改草案或旧授权拒绝续核', () => {
+  {
+    const { d } = interrupted();
+    const pendingPath = path.join(d, '.cc-code/.runtime/pending-plan.md');
+    const pendingText = fs.readFileSync(pendingPath, 'utf8');
+    write(d, '.cc-code/.runtime/pending-plan.md', `${pendingText}\n被篡改\n`);
+    restoreArchive(d);
+    const r = state(d, 'resume');
+    assert.notEqual(r.code, 0, r.out);
+    assert.match(r.out, /改动|篡改|不一致|核对|校验|改写|变更|哈希|hash/i);
+    assert.equal(JSON.parse(get(d, 'state.json')).stage, 'standards');
+    assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')), false);
+  }
+  {
+    const { d } = interrupted();
+    restoreArchive(d);
+    const sf = path.join(d, '.cc-code/.runtime/state.json');
+    const legacy = JSON.parse(fs.readFileSync(sf, 'utf8'));
+    delete legacy.approvalMode;
+    write(d, '.cc-code/.runtime/state.json', JSON.stringify(legacy, null, 2));
+    const r = state(d, 'resume');
+    assert.notEqual(r.code, 0, r.out);
+    assert.match(r.out, /拒绝|旧|3\.0|授权|版本|核定|不支持|必须/i);
+    assert.equal(JSON.parse(get(d, 'state.json')).stage, 'standards');
+    assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/build-args.json')), false);
+  }
 });
 
 test('预检复核已存在脚本，汇总语法、记号和空脚本；不会执行测试', () => {
@@ -104,7 +212,7 @@ test('并行交接：只重派内容变化的模块，保留完整回归，独�
     const f = write(d, 'first.md', plan({ blocks: {
       'prd/_index.md': INDEX(), 'prd/COM-公共.md': MODULE('COM', '公共'), 'prd/LG-登录.md': MODULE('LG', '登录'),
     } }));
-    for (const a of [['start', 'plan-feature'], ['submit', f], ['submit', '.cc-code/.runtime/standards.md']]) {
+    for (const a of [['start', 'plan-feature'], ['submit', f]]) {
       const r = state(d, ...a);
       assert.equal(r.code, 0, r.out);
     }

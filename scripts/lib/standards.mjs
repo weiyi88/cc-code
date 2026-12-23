@@ -4,7 +4,9 @@ import crypto from 'node:crypto';
 
 export const PENDING_REL = '.cc-code/.runtime/pending-plan.md';
 export const STANDARDS_REL = '.cc-code/.runtime/standards.md';
-export const STANDARDS_TITLE = '# 确认检测标准并执行';
+export const STANDARDS_TITLE = '# 检测标准';
+export const APPROVAL_MODE = 'single-v1';
+export const LEGACY_NOTICE = '旧 3.0.0 待批任务只冻结了草案，未获执行授权，不能自动升级执行；请运行 state.mjs reset 后重新规划并确认一次需求';
 const INDEX = '_index.md';
 
 export function sha256(text) {
@@ -314,7 +316,7 @@ export function buildStandards(root, opts = {}) {
   const lines = [
     STANDARDS_TITLE,
     '',
-    `> 待确认：${oneLine(title)}。第一次确认只冻结草案（断言是候选标准，不是测试脚本），尚未写入任何业务文件；本页是脚本从冻结草案逐条提取的完整检测标准，必须原样进行第二次确认。`,
+    `> 任务：${oneLine(title)}。需求已由开发者一次确认。脚本从冻结稿逐条提取标准并重算核定，供检测员制定测试和独立验收。可用 state.mjs standards 只读查看。`,
     '',
     '| 项 | 内容 |',
     '| --- | --- |',
@@ -345,10 +347,10 @@ export function buildStandards(root, opts = {}) {
   lines.push(...inheritedSections(diff.inherited));
 
   lines.push('## 三、空变更处理', '');
-  lines.push('> 规则：变更断言为 0 条时，不虚构新断言，验收标准 = 历史回归继承的断言；若历史回归也为 0 条，则没有任何可执行检测标准，禁止确认执行，必须回到规划补充断言。', '');
+  lines.push('> 规则：变更断言为 0 条时，不虚构新断言，验收标准 = 历史回归继承的断言；若历史回归也为 0 条，则没有任何可执行检测标准，禁止执行，必须回到规划补充断言。', '');
   lines.push(`- 本次变更断言：${diff.changed.length} 条（新增 ${counts.added} / 修改 ${counts.changed} / 删除 ${counts.removed}）`);
   lines.push(`- 本次历史回归继承：${counts.inherited} 条`);
-  if (diff.blocked) lines.push('- 本次判定：空变更且没有历史回归可继承，没有可执行检测标准，本页不可确认；请回到规划补充断言。');
+  if (diff.blocked) lines.push('- 本次判定：空变更且没有历史回归可继承，没有可执行检测标准，核定不通过；请回到规划补充断言。');
   else if (diff.empty) lines.push(`- 本次判定：本次为空变更，不新增标准，按历史回归继承的 ${counts.inherited} 条执行。`);
   else lines.push('- 本次判定：有变更断言，按第一节与第二节执行。');
   lines.push('');
@@ -360,10 +362,10 @@ export function buildStandards(root, opts = {}) {
       '涉及交互、加载和异常状态时按断言真实操作并核对状态。逐图独立审阅设计还原与遮挡、溢出；缺浏览器、实测、截图或复核回执均不通过。', '',
       '#### 本次视觉规格', '', ...(design ? design.trim().split(/\r?\n/).map(line => `> ${line}`) : ['以已确认的页面原型和模块要求为准，不另设视觉数值。']), '');
   }
-  lines.push('## 四、确认与拒绝规则', '');
-  lines.push('- 确认方式：重新进入规划模式，把本正文从标题到文件末尾原样提交 ExitPlanMode，标题为「确认检测标准并执行」；没有规划模式时，开发者明确确认后运行 `node scripts/state.mjs submit <本文件>`。');
-  lines.push('- 只接受完整一致的第二份正文：跳过本页、正文改写或截断（漂移）、项目不符、链路不符、任务重放、冻结草案被改动，一律拒绝，不写入任何业务文件、不生成执行参数。');
-  lines.push('- 第一次确认只冻结原草案；本页通过第二次确认后才写入需求、存档并生成执行参数，随后必须先运行 `spec.mjs preflight`。');
+  lines.push('## 四、核定与拒绝规则', '');
+  lines.push('- Agent 内部核定，不需要开发者审批标准。');
+  lines.push('- 脚本核对完整正文：正文改写或截断（漂移）、项目不符、链路不符、任务重放、冻结草案被改动，一律拒绝，不写入任何业务文件、不生成执行参数。');
+  lines.push('- 核定通过后才写入需求、存档并生成执行参数。检测员先按标准制定正式测试与适用的视觉方案，工作流内部预检通过后才开发或修复。');
   lines.push('');
 
   const core = `${lines.join('\n').replace(/\n+$/, '')}\n`;
@@ -384,10 +386,10 @@ function loadFrozen(root, state) {
   const reasons = [];
   const pid = projectId(root);
   if (!state || state.stage !== 'standards') {
-    reasons.push(`阶段不符或重放：当前阶段是「${state?.stage || '未知'}」，只有「检测标准确认中」才能使用冻结标准`);
+    reasons.push(`阶段不符或重放：当前阶段是「${state?.stage || '未知'}」，只有「检测标准核定中」才能使用冻结标准`);
   }
   if (state && state.project && state.project !== pid) {
-    reasons.push(`错误项目：当前项目标识 ${pid} 与任务冻结时的 ${state.project} 不一致；请在本任务所属项目内确认`);
+    reasons.push(`错误项目：当前项目标识 ${pid} 与任务冻结时的 ${state.project} 不一致；请在本任务所属项目内核定`);
   }
   if (!state || !state.taskId) {
     reasons.push('冻结任务信息缺失：状态里没有 taskId，拒绝使用可能是重放的检测标准');
@@ -399,13 +401,13 @@ function loadFrozen(root, state) {
     reasons.push('冻结校验信息缺失：状态里缺少原草案 / 检测标准 / 需求基线 / 执行命令摘要，拒绝继续');
   }
   const pending = read(path.join(root, PENDING_REL));
-  if (pending === null) reasons.push(`冻结草案缺失：读不到 ${PENDING_REL}，请重新提交第一份确认包`);
+  if (pending === null) reasons.push(`冻结草案缺失：读不到 ${PENDING_REL}，请重新提交需求确认包`);
   else if (state && state.pendingHash && sha256(pending) !== state.pendingHash) {
-    reasons.push('冻结草案被改动：待应用原文与第一次确认时不一致，拒绝继续');
+    reasons.push('冻结草案被改动：待应用原文与需求确认时不一致，拒绝继续');
   }
   const ih = inputHash(root);
   if (state && state.inputHash && ih !== state.inputHash) {
-    reasons.push('漂移：冻结草案后需求目录或设计文件发生变化，请重新从第一份确认包开始');
+    reasons.push('漂移：冻结草案后需求目录或设计文件发生变化，请重新从需求确认包开始');
   }
   let built = null;
   let planMeta = null;
@@ -428,12 +430,24 @@ function loadFrozen(root, state) {
     reasons.push('检测标准存档被改动：与脚本冻结时的摘要不一致');
   }
   if (stored !== null && built && canonical(stored) !== canonical(built.body)) {
-    reasons.push('冻结的检测标准与脚本重算结果不一致，请重新从第一份确认包开始');
+    reasons.push('冻结的检测标准与脚本重算结果不一致，请重新从需求确认包开始');
   }
   return { reasons, pid, pending, planMeta, built, stored, ih };
 }
 
 export function frozenStandards(root, state) {
+  if (state?.pendingApplied && ['executing', 'checking', 'done', 'blocked'].includes(state.stage)) {
+    // 应用后需求基线已经变更，只校验冻结正文与当前任务的绑定，不从新基线反推旧标准。
+    const body = read(path.join(root, STANDARDS_REL));
+    const meta = parseMarker(body);
+    if (!body || sha256(body) !== state.standardsHash) return { ok: false, reasons: ['检测标准存档缺失或被改动'] };
+    if (!meta || !state.taskId || state.project !== projectId(root) || meta.project !== state.project ||
+        meta.taskId !== state.taskId || meta.chain !== state.chain || meta.exec !== state.exec ||
+        meta.pending !== state.pendingHash || meta.base !== state.inputHash) {
+      return { ok: false, reasons: ['检测标准与当前项目、任务、链路或冻结稿不一致'] };
+    }
+    return { ok: true, body, meta };
+  }
   const c = loadFrozen(root, state);
   if (c.reasons.length) return { ok: false, reasons: c.reasons };
   return { ok: true, body: c.stored, meta: parseMarker(c.stored) };
@@ -450,9 +464,9 @@ export function verifyStandards(root, text, state) {
   const m = parseMarker(text);
   if (!m) {
     if (canonical(text) === canonical(c.pending) || /^#\s*确认包\b/m.test(String(text || '')) || String(text || '').includes('<!-- cc-code:file')) {
-      reasons.push('拒绝跳过：提交的是第一份确认包，必须先展示并确认第二份「确认检测标准并执行」');
+      reasons.push('拒绝跳过：需求确认包不能代替脚本生成的完整检测标准');
     } else {
-      reasons.push('第二份正文不完整：缺少脚本标准标记，可能被截断、改写，或不是脚本生成的检测标准');
+      reasons.push('检测标准正文不完整：缺少脚本标准标记，可能被截断、改写，或不是脚本生成的检测标准');
     }
   } else {
     if (m.taskId !== (state.taskId || '')) {
@@ -469,26 +483,27 @@ export function verifyStandards(root, text, state) {
       reasons.push(`错误链路：标准执行命令 ${m.exec || '-'} 与冻结草案的 ${expectExec || '-'} 不一致`);
     }
     if (state.pendingHash && m.pending !== state.pendingHash) {
-      reasons.push('冻结原文摘要不符：第二份标准引用的草案摘要与冻结原文不一致');
+      reasons.push('冻结原文摘要不符：检测标准引用的草案摘要与冻结原文不一致');
     }
     if (state.inputHash && m.base !== state.inputHash) {
-      reasons.push('漂移：第二份标准所基于的需求目录摘要与冻结时不一致');
+      reasons.push('漂移：检测标准所基于的需求目录摘要与冻结时不一致');
     }
   }
 
   if (canonical(text) !== canonical(c.built.body)) {
-    reasons.push('漂移：提交正文与脚本生成的检测标准不完全一致（必须原样提交全文，可运行 state.mjs standards 重印）');
+    reasons.push('漂移：核定正文与脚本生成的检测标准不完全一致');
   }
   if (c.built.blocked) {
-    reasons.push('空变更且没有历史回归断言：没有可执行的检测标准，拒绝确认执行');
+    reasons.push('空变更且没有历史回归断言：没有可执行的检测标准，拒绝执行');
   }
   return { ok: !reasons.length, reasons: [...new Set(reasons)], meta: m, expected: c.built.body, built: c.built };
 }
 
 export function verifyPendingPlan(root, text, state) {
   const reasons = [];
+  if (state?.stage === 'standards' && state.approvalMode !== APPROVAL_MODE) reasons.push(LEGACY_NOTICE);
   if (!state || state.stage !== 'standards') {
-    reasons.push(`当前阶段是「${state?.stage || '未知'}」，禁止在非「检测标准确认中」阶段应用确认包`);
+    reasons.push(`当前阶段是「${state?.stage || '未知'}」，禁止在非「检测标准核定中」阶段应用确认包`);
   }
   const pid = projectId(root);
   if (state && state.project && state.project !== pid) {
@@ -501,10 +516,10 @@ export function verifyPendingPlan(root, text, state) {
   if (pending === null) reasons.push(`冻结草案缺失：读不到 ${PENDING_REL}`);
   else {
     if (state && state.pendingHash && sha256(pending) !== state.pendingHash) {
-      reasons.push('冻结草案被改动：待应用原文与第一次确认时不一致');
+      reasons.push('冻结草案被改动：待应用原文与需求确认时不一致');
     }
     if (canonical(text) !== canonical(pending)) {
-      reasons.push('待应用文本与冻结草案原文不一致：只能应用第一次确认冻结的原文');
+      reasons.push('待应用文本与冻结草案原文不一致：只能应用需求确认冻结的原文');
     }
   }
   if (state && state.inputHash && inputHash(root) !== state.inputHash) {

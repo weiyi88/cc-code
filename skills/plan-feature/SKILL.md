@@ -1,13 +1,13 @@
 ---
 name: plan-feature
-description: 加功能 / 改功能 / 改风格入口：规划模式里只改受影响模块并保留逻辑 ASCII、原型 ASCII、范围表；第一次确认只确认需求，第二次单独确认全量检测标准并执行后自动开发、检测、独立验收，在 pr 前停下交报告
+description: 加功能 / 改功能 / 改风格入口：规划模式里只改受影响模块并保留逻辑 ASCII、原型 ASCII、范围表；用户只确认一次需求并授权范围内自动执行，检测标准由 Agent 内部核定后自动开发、检测、独立验收，在 pr 前停下交报告
 allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, ExitPlanMode, Skill, Workflow, Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/check-scope.sh *), mcp__codegraph__codegraph_explore
 ---
 
 # /cc-code:plan-feature — 加功能 / 改功能 / 改风格
 
 > 共用规则唯一出处：`${CLAUDE_PLUGIN_ROOT}/references/chain.md`（已在本命令末尾「规划资料」里注入，⛔ 再读）。本文件只写 plan-feature 独有的步骤。
-> **调用本命令不等于授权写入或执行**：只在开发者确有规划意图且当前无活动任务时显式启动链路；首次确认只确认需求，第二次看到全量精确标准并明确「确认检测标准并执行」后才写入并自动接续。
+> **调用本命令不等于授权写入或执行**：只在开发者确有规划意图且当前无活动任务时显式启动链路；只确认一次需求并授权本次范围内自动执行，无标准审批；检测标准由 Agent 借助脚本内部生成、重算与核定，核定通过才写入并自动接续。
 
 ## 步骤
 
@@ -32,7 +32,7 @@ allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, E
  ⑥ 找冲突（见下表），有冲突用业务语言问开发者，一次问全
  ⑦ 改需求：只改受影响模块；新增功能点与断言，改动的断言改原文；受影响模块状态改为「待开发」
         模块间新增或改动的约定（共享函数、路由、数据格式）写进被依赖模块的需求
-        保留三要素：逻辑 ASCII、原型 ASCII、范围表（脚本生成）；改视觉也保留受影响页面的原型或改前/改后 ASCII 示意
+        保留三要素：纯业务逻辑 ASCII、原型 ASCII、修改范围和内容表（脚本生成的修改对比表 + 执行预估）；改视觉也保留受影响页面的原型或改前/改后 ASCII 示意
  ⑧ 写候选确认包（补丁写法，见「规划资料」plan-rules.md 第二节；动笔前先对照第一节的自查规则）：
         只改视觉（agent-uiux）→ ⛔ draft --print，直接按规划资料末尾的 design.md 写补丁，再 assemble（见 plan-rules.md 第二节开头）
         先 node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs draft plan-feature <受影响的已有模块码...> --out <计划文件> --print
@@ -41,19 +41,15 @@ allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, E
           → node ${CLAUDE_PLUGIN_ROOT}/scripts/spec.mjs assemble plan-feature <同样的模块码...> --patch .cc-code/.runtime/patch-feature.md --out <计划文件>
           （拼装 + 写范围表（修改对比表）与执行预估 + 自查；PLAN=ok 才往下；ASSEMBLE=fail / PLAN=fail 一次列全，一次改完补丁再跑）
         ⛔ Read 草稿、⛔ 逐处 Edit、⛔ 整份重写需求文件
-        断言是候选标准，不是检测脚本
- ⑨ 第一次提交（ExitPlanMode；没有规划模式时用 state.mjs submit 第一步，见下文）
-       只确认需求：本次批准只冻结草案，不授权写入与执行；⛔ 把第一次批准当最终授权
+        断言是候选标准，用于脚本内部生成完整检测标准，不是检测脚本
+ ⑨ 唯一一次人工确认（原生一次 ExitPlanMode；没有规划模式时用下文单条 state.mjs submit）
+       只确认一次需求并授权本次范围内自动执行；无标准审批，⛔ 请开发者确认检测标准
        钩子打回 → 补齐再提交；开发者要修改 → 改补丁再 assemble，再提交
-       通过后输出 STANDARDS=ready 与可直接提交的完整第二份正文（含脚本提取的全量精确标准明细）；
-       正文若丢失，运行 node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs standards 重印；⛔ 自行删改、抽样或重写
- ⑩ 第二次确认（必须单独一步）：
-       单独、完整展示脚本提取的全量精确标准明细（全量标准，⛔ 只给摘要或子集），请开发者明确确认「确认检测标准并执行」
-       开发者同意需求 ≠ 同意检测标准；没有第二次明确确认，⛔ apply、⛔ 执行
-       把第二份正文原样交给 ExitPlanMode（若已离开规划模式，先 EnterPlanMode）；钩子打回 → 按原因处理后再提交
- ⑪ 第二次确认通过后钩子才 apply、沿用规划开始时分配的 state.taskId 并存档 state.plan 并进入执行中；随后自动接续：
-       生成检测脚本（全量标准）→ spec.mjs preflight → 开发 → spec.mjs gate-start → 独立验收
-       按钩子输出的下一步进入对应执行入口 agent-feature / agent-uiux（由执行 skill 显式运行 exec-entry）；⛔ 等开发者再说“继续”
+       通过后同次提交由脚本从冻结稿生成、重算并核定完整检测标准（.cc-code/.runtime/standards.md，标题 # 检测标准）；
+       standards 仅内部核定中阶段，不是审批；state.mjs standards 只读重印，⛔ 修改
+       核定通过才应用需求与视觉、存档 state.plan、绑定 state.taskId、生成执行参数并输出 SUBMIT=ok，自动接续 Workflow：
+       检测员对照全量标准先制定正式测试与视觉方案 → 工作流内部预检通过才开发 → 独立验收
+       已有 ARGS 时按输出直接派发 Workflow，不重复调用执行入口；仅缺参数时由核定的 agent-feature / agent-uiux 运行 exec-entry，⛔ 等开发者再说“继续”
 ```
 
 ## 冲突与影响
@@ -78,42 +74,39 @@ allowed-tools: Read, Glob, Grep, Write, Agent, AskUserQuestion, EnterPlanMode, E
 
 ## 确认包
 
-按 `templates/plan.md`：头部 `链路：plan-feature`；三要素保留——逻辑 ASCII（新流程，改动处标注）、原型 ASCII（改动页面的改后原型写在模块文件 P 编号下，这一节可放改前/改后对照示意，⛔ 重复抄改后）、范围表（assemble 自动生成的修改对比表 + 执行预估，⛔ 手写数字）；待确认；需求明细（`prd/_index.md` + 改动的模块文件，改视觉时含 `design.md`）。断言是候选标准，不是检测脚本；第二次确认展示全量精确标准。
+按 `templates/plan.md`：头部 `链路：plan-feature`；三要素保留——纯业务逻辑 ASCII（新流程，改动处标注）、原型 ASCII（改动页面的改后原型写在模块文件 P 编号下，这一节可放改前/改后对照示意，⛔ 重复抄改后）、修改范围和内容表（assemble 自动生成的修改对比表 + 执行预估，⛔ 手写数字）；待确认；需求明细（`prd/_index.md` + 改动的模块文件，改视觉时含 `design.md`）。断言是候选标准，用于脚本内部生成完整检测标准，不是检测脚本；无标准审批。
 
 ## 没有规划模式时
 
-无交互模式（如 `claude -p`）等场景没有 EnterPlanMode / ExitPlanMode，也就没有批准界面和批准钩子。**两次 `state.mjs submit` 必须严格对应两次人工确认，⛔ 默认自动批准**：
+无交互模式（如 `claude -p`）等场景没有 EnterPlanMode / ExitPlanMode，也就没有批准界面和批准钩子。**只在前述唯一一次需求确认后运行一条命令，⛔ 默认自动批准，⛔ 请开发者确认检测标准**：
 
 ```
  确认包写进项目内的 .cc-code/.runtime/plan-feature.md（被 git 忽略、每个项目各一份，⛔ 用 /tmp 等共用路径——多个项目同时规划会互相覆盖；⛔ 写进 .cc-code/ 的其它位置）
    │  同样用 draft --print + assemble 生成（--out 就是这个文件）
    ▼
- 在对话里展示三要素：原型 ASCII（纯视觉也展示改前/改后，无界面标明不适用）、纯业务 ASCII 逻辑图、修改范围和内容表（修改对比表）与执行预估、冲突的选择、待确认
+ 在对话里展示三要素：原型 ASCII（纯视觉也展示改前/改后，无界面标明不适用）、纯业务逻辑 ASCII、修改范围和内容表（修改对比表 + 执行预估）、冲突的选择、待确认
    │  提问工具不可用时，冲突与访谈也在对话里一次问全
    ▼
- 第一次人工确认：开发者在同一会话单独回复「确认需求」或「需求没问题」，只对应当前稿件
+ 唯一一次人工确认：开发者在同一会话单独回复「确认需求」或「需求没问题」，只对应当前稿件
    │  ⛔ 没有明确确认就运行 submit；⛔ 把调用本命令或讨论当确认；⛔ 读钩子源码找别的办法
+   │  ⛔ 再请开发者确认检测标准（无标准审批）
    ▼
- 第一步：node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs submit <计划文件>
-   │  只冻结需求草案 → 阶段 standards；返回 STANDARDS=ready 与可直接提交的完整第二份正文
-   ├─ 退出 1：按原因修正需求，再走第一次确认与第一步 submit
-   └─ 成功：把第二份正文原样保存到 .cc-code/.runtime/plan-feature-standards.md（丢失可用 state.mjs standards 重印；⛔ 改写）
-   ▼
- 第二次单独展示：在对话里完整展示全量精确标准明细，请开发者明确回复「确认检测标准并执行」
-   │  第一次同意需求 ≠ 第二次同意标准；开发者只说“批准”而没看到/确认标准时，⛔ 自动当成第二次确认
-   │  ⛔ 默认自动批准；⛔ 没有第二次明确确认就运行第二步 submit
-   ▼
- 第二步：node ${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs submit <.cc-code/.runtime/plan-feature-standards.md>
-   │  检查通过才写入需求与视觉、存档 state.plan、绑定原 state.taskId、推进阶段，并输出下一步
-   ├─ 退出 1：说明没通过，⛔ apply；按原因处理后重新获得第二次明确确认再提交
-   └─ 成功：自动接续，按输出进入 agent-feature / agent-uiux（由执行 skill 显式运行 exec-entry；⛔ 等开发者再输入）
+ 单条命令：node "$P/scripts/state.mjs" submit .cc-code/.runtime/plan-feature.md
+   │  同次提交由脚本冻结需求草案，从冻结稿生成、重算并核定完整检测标准（.cc-code/.runtime/standards.md，标题 # 检测标准）
+   │  standards 仅内部核定中阶段，不是审批；state.mjs standards 只读重印，⛔ 修改
+   ├─ 退出 1：仍在规划中时修正草稿，改稿后重新确认需求；核定中按下文 resume 续核，不再请批或重复提交
+   └─ 核定通过才应用需求与视觉、存档 state.plan、绑定 state.taskId、生成执行参数并输出 SUBMIT=ok
+        与原生确认共用上述派发规则，自动接续 Workflow，⛔ 等开发者再输入
 ```
+
+核定中中断只按共享规则运行 node "$P/scripts/state.mjs" resume（state.mjs resume）：仅续核新版已授权且无漂移的任务；⛔ 续跑 3.0.0 仅冻结未授权执行的旧待批任务，该任务不能直接升级，应重新规划并按新规则授权一次。
 
 ## ⛔
 
 - 规划模式里⛔ 写业务代码、⛔ 直接写 `.cc-code/` 下的需求文件。
 - ⛔ 从代码现状反推需求；期望只来自开发者原话与已有需求。
-- ⛔ 把第一次需求确认当最终授权；⛔ 第一次确认后 apply、派 dev 或执行。
+- ⛔ 把调用或讨论当需求确认；⛔ 未经本会话明确「确认需求」/「需求没问题」就运行 submit。
+- ⛔ 核定未通过就 apply、派 dev 或执行；⛔ 请开发者审批检测标准。
 - ⛔ 读插件源码（hooks、scripts；按需运行 facts.mjs / spec.mjs 命令不算读源码）；⛔ 逐个读需求文件——资料一律从「规划资料」、`spec.mjs context` 与按需 `facts.mjs` 取；⛔ 把 facts.mjs 输出当需求原文或常驻全量。
 
 ## 规划资料（加载时只读运行，无副作用）

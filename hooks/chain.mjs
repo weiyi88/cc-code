@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // cc-code 链路钩子（零 LLM）。用法: node chain.mjs <session|prompt|plan-check|plan-approved|workflow-dispatch|write-check|submission|session-end|stop>
-// 只在项目含 .cc-code/ 时生效；状态由 scripts/state.mjs 维护；两次确认的检查与推进走 scripts/lib/plan-gate.mjs（与 state.mjs submit 共用）。
-// 第一次批准只冻结草案并返回第二份检测标准正文；第二次原样批准后才写入需求与生成执行参数。
+// 仅在含 .cc-code/ 的项目生效。原生规划和普通对话均只确认一次需求，由 state.mjs 核定标准后自动推进。
 // 始终 exit 0；派发、文件写入和批准校验异常时保守拒绝；stdout 只输出一个 JSON 或什么都不输出。
 
 import fs from 'node:fs';
@@ -57,29 +56,40 @@ function context(event, text) {
   return { hookSpecificOutput: { hookEventName: event, additionalContext: text } };
 }
 
-// 普通对话回退没有 ExitPlanMode 的批准事件，只记录当前会话明确回复时的稿件指纹，不保存提示原文。
-function fallbackApproval(root, input, s, command) {
-  if (!s.taskId || !['planning', 'standards'].includes(s.stage)) return false;
+// 只允许插件自己的单条 node 命令；不把管道、命令拼接或额外参数当作批准凭据。
+function stateCommand(root, input, command) {
+  const cwd = input.cwd || root;
+  if (gate.projectId(cwd) !== gate.projectId(root) || /[;&|<>`\r\n\\]|\$\(/.test(command)) return null;
+  const m = command.trim().match(/^node\s+(?:"([^"]+)"|'([^']+)'|([^\s'"]+))\s+(resume|submit)(?:\s+(?:"([^"]+)"|'([^']+)'|([^\s'"]+)))?$/);
+  if (!m) return null;
+  const script = m[1] || m[2] || m[3];
+  const file = m[5] || m[6] || m[7];
+  if (!['$P/scripts/state.mjs', '$CLAUDE_PLUGIN_ROOT/scripts/state.mjs', '${CLAUDE_PLUGIN_ROOT}/scripts/state.mjs'].includes(script) &&
+      path.resolve(cwd, script) !== path.join(SCRIPTS, 'state.mjs')) return null;
+  if (m[4] === 'resume') return file ? null : { op: 'resume' };
+  return file ? { op: 'submit', file: path.resolve(cwd, file) } : null;
+}
+
+// 普通对话回退只记录当前会话明确回复时的需求稿指纹，不保存提示原文。
+function fallbackApproval(root, input, s, submittedFile) {
+  if (!s.taskId || s.stage !== 'planning') return false;
   const session = input.session_id;
   if (!session || !/^plan-(mvp|feature|debug)$/.test(s.chain)) return false;
-  const first = s.stage === 'planning';
   const dir = path.join(root, '.cc-code', '.runtime');
   const receipt = path.join(dir, `confirmation-${gate.sha256(session).slice(0, 24)}.json`);
-  const file = path.join(dir, `${s.chain}${first ? '' : '-standards'}.md`);
+  const file = path.join(dir, `${s.chain}.md`);
   const reply = String(input.prompt || '').trim().replace(/[。！!]$/, '');
-  const confirmed = first ? ['确认需求', '需求没问题'].includes(reply) : reply === '确认检测标准并执行';
-  if (command === undefined && !confirmed && !fs.existsSync(receipt)) return false;
-  const body = (confirmed || command) && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const proof = JSON.stringify([s.taskId, s.stage, gate.sha256(body)]);
-  if (command === undefined) {
+  const confirmed = ['确认需求', '需求没问题'].includes(reply);
+  if (!submittedFile && !confirmed && !fs.existsSync(receipt)) return false;
+  const body = (confirmed || submittedFile) && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const proof = JSON.stringify([s.taskId, gate.APPROVAL_MODE, gate.sha256(body)]);
+  if (!submittedFile) {
     const tmp = `${receipt}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, confirmed && body ? proof : 'null', { flag: 'wx' });
     fs.renameSync(tmp, receipt);
     return false;
   }
-  const match = command.trim().match(/\bsubmit\s+(?:"([^"]+)"|'([^']+)'|([^\s;|&]+))$/);
-  if (!body || !match || path.resolve(input.cwd || root, match[1] || match[2] || match[3]) !== file) return false;
-  return fs.existsSync(receipt) && fs.readFileSync(receipt, 'utf8') === proof;
+  return submittedFile === file && !!body && fs.existsSync(receipt) && fs.readFileSync(receipt, 'utf8') === proof;
 }
 
 function planText(input) {
@@ -134,10 +144,17 @@ try {
   }
   if (EVENT === 'submission') {
     const cmd = String(input.tool_input?.command || '');
-    if (!/\b(?:state\.mjs["']?\s+submit|spec\.mjs["']?\s+apply-plan)\b/.test(cmd)) emit(null);
+    if (!/\b(?:state\.mjs["']?\s+["']?(?:submit|resume)|spec\.mjs["']?\s+["']?apply-plan)\b/.test(cmd)) emit(null);
+    const action = stateCommand(root, input, cmd);
+    if (!action) emit(deny('cc-code 拒绝直接应用或拼接命令，只允许单条 state.mjs submit <需求稿> 或 state.mjs resume。'));
     const current = state(root);
-    if (current && /\bstate\.mjs["']?\s+submit\b/.test(cmd) && fallbackApproval(root, input, current, cmd)) emit(null);
-    emit(deny('cc-code 拒绝直接批准。请展示当前稿件，等开发者在本会话单独回复「确认需求」或「确认检测标准并执行」，再按当前阶段提交对应文件。'));
+    if (action.op === 'resume') {
+      if (current?.stage !== 'standards') emit(deny('cc-code 拒绝 resume：只有核定中断的任务可续核。'));
+      if (current.approvalMode !== gate.APPROVAL_MODE) emit(deny(gate.LEGACY_NOTICE));
+      emit(null);
+    }
+    if (current && fallbackApproval(root, input, current, action.file)) emit(null);
+    emit(deny('cc-code 拒绝直接批准。仅在规划中展示需求稿、说明授权范围，等开发者在本会话单独回复「确认需求」或「需求没问题」后提交同一份需求稿。'));
   }
 
   const s = state(root);
@@ -156,50 +173,20 @@ try {
       break;
     }
     case 'plan-check': {
-      if (!['planning', 'standards'].includes(s.stage)) emit(null);
+      if (s.stage === 'standards') emit(deny(`cc-code：检测标准核定中，不需要人工审批标准。${s.next}`));
+      if (s.stage !== 'planning') emit(null);
       const text = planText(input);
-      if (!text) {
-        if (s.stage === 'planning') emit(null);
-        emit({
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            permissionDecision: 'deny',
-            permissionDecisionReason: gate.denyText(['拒绝跳过：没有拿到第二份检测标准正文，必须原样提交完整第二份'], 'standards'),
-          },
-        });
-      }
+      if (!text) emit(null);
       const g = gate.checkGate(root, text, s);
-      if (g.ok) emit(null);
-      emit({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'deny',
-          permissionDecisionReason: gate.denyText(g.reasons, s.stage === 'standards' ? 'standards' : 'draft'),
-        },
-      });
+      emit(g.ok ? null : deny(gate.denyText(g.reasons)));
       break;
     }
     case 'plan-approved': {
-      if (!['planning', 'standards'].includes(s.stage)) emit(null);
-      const before = s.stage;
+      if (s.stage !== 'planning') emit(null);
       const text = planText(input);
-      if (!text) {
-        if (before === 'standards') {
-          emit(context('PostToolUse', 'cc-code：没有拿到第二份检测标准正文，未写入任何业务文件，阶段仍是「检测标准确认中」。请重新进入规划模式，原样提交完整第二份正文。'));
-        }
-        emit(context('PostToolUse', 'cc-code：没有拿到批准的计划内容，草案未冻结、业务文件未写入，阶段仍是「规划中」。请重新进入规划模式提交第一份确认包。'));
-      }
+      if (!text) emit(context('PostToolUse', 'cc-code：没有拿到批准的需求稿，未写入需求，阶段仍是「规划中」。请在规划模式中提交完整确认包。'));
       const r = gate.approveGate(root, text);
-      if (before === 'planning') {
-        if (!r.ok) {
-          emit(context('PostToolUse', `cc-code：冻结草案失败，阶段仍是「规划中」，未写入任何业务文件。原因：\n${r.out || '未知错误'}\n请修正第一份确认包后重新提交。`));
-        }
-        emit(context('PostToolUse', r.out));
-      }
-      if (!r.ok) {
-        const failedApply = /需求写入失败|apply-plan 输出缺少|冻结草案不存在|待应用原文核对未通过/.test(r.out || '');
-        emit(context('PostToolUse', `cc-code：${failedApply ? '第二次确认核对通过，但需求写入失败' : '第二次确认未通过'}，阶段仍是「检测标准确认中」，未生成执行参数，冻结草案保留。原因：\n${r.out || '未知错误'}\n${failedApply ? '请修复写入问题后重新原样提交第二份检测标准。' : `请运行 node ${path.join(SCRIPTS, 'state.mjs')} standards 取回完整第二份正文并原样重试。`}`));
-      }
+      if (!r.ok) emit(context('PostToolUse', `cc-code：${r.out || '需求提交失败'}\n${line(root)}`));
       emit(context('PostToolUse', r.out));
       break;
     }

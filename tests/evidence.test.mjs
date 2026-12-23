@@ -18,7 +18,7 @@ const FILES = {
   '.cc-code/prd/_index.md': '# 需求总览\n\n模块 LG。\n',
   '.cc-code/prd/LG-登录.md': '# LG 登录\n\n## 二、功能点与断言\n\n| 断言 | 场景 | 前置 | 操作 | 期望 |\n| --- | --- | --- | --- | --- |\n| A-LG-1 | 正常 | 打开 | 登录 | 进入首页 |\n',
   '.cc-code/design.md': '# 视觉\n\n主色 #336699。\n',
-  '.cc-code/.runtime/standards.md': '# 确认检测标准并执行\n\n| 项 | 内容 |\n| --- | --- |\n| 任务 | task-nonce-001 |\n\n正文第一版\n<!-- cc-code:standards v1 taskId=task-nonce-001 project=p-abc chain=plan-feature exec=agent-feature pending=aaaa digest=bbbb -->\n',
+  '.cc-code/.runtime/standards.md': '# 检测标准\n\n| 项 | 内容 |\n| --- | --- |\n| 任务 | task-nonce-001 |\n\n正文第一版\n<!-- cc-code:standards v1 taskId=task-nonce-001 project=p-abc chain=plan-feature exec=agent-feature pending=aaaa digest=bbbb -->\n',
   '.cc-code/test/check/check-lib.mjs': 'export const helper = 1;\n',
   '.cc-code/test/check/LG/run.sh': '#!/usr/bin/env bash\nexit 0\n',
   '.cc-code/test/check/LG/A-LG-1.mjs': 'process.exit(0);\n',

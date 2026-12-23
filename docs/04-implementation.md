@@ -6,7 +6,7 @@
 
 ```text
  你（开发者）
-  │  斜杠命令、两次确认、交付授权
+  │  斜杠命令、一次需求确认、交付授权
   ▼
  ┌────────────────────────────────────────────────────────────┐
  │ Skill（入口）  15 个入口，用户与模型都可选择；调用不等于授权  │  人只碰这一层
@@ -17,7 +17,7 @@
  ├────────────────────────────────────────────────────────────┤
  │ 工作流   先测后写 → 开发 → 检测 → 修复 → 收尾的固定循环      │
  ├────────────────────────────────────────────────────────────┤
- │ 钩子 + 状态脚本   阶段注入、两次确认拦截、停止守护，不靠模型记忆 │
+ │ 钩子 + 状态脚本   阶段注入、确认与核定核对、停止守护，不靠模型记忆 │
  ├────────────────────────────────────────────────────────────┤
  │ 脚本   需求检查与写入 · 静态预检 · 门禁 · 失败账本 · 事实索引 · 派发去重 · 配置 │
  ├────────────────────────────────────────────────────────────┤
@@ -34,39 +34,41 @@
 | 检测 | 子 agent | 只按完整标准与断言原文写脚本；前端先写声明式视觉方案并逐图独立验收；判定失败原因；独立验收；诊断根因 | 不改业务代码、不改需求、不放宽断言 |
 | 执行员 | 子 agent | 在项目根原样运行给定命令并交回输出 | 不判断、不修改、不重试、不安装 |
 | 工作流 | 一段固定流程的脚本 | 控制生成脚本、预检、开发、检测、修复、收尾的循环 | 不是模型，不会跳步骤 |
-| 钩子 | 会话事件上的脚本 | 注入阶段、拦住中途停下、核对两次确认与完整标准 | 不调用 LLM |
+| 钩子 | 会话事件上的脚本 | 注入阶段、拦住中途停下、核对一次需求确认、核定状态与完整标准 | 不调用 LLM |
 
 **关键判断：写代码的人（开发）和判定结果的人（检测）必须分开。** 自己证明自己做完了，等于没有验收。
 
-### 两次确认（脚本核对，不只是口头流程）
+### 一次需求确认（脚本核对，不只是口头流程）
 
 ```text
- 第一份确认包（候选需求 + 候选检测标准）
+ 需求确认包（候选需求）
    │
    ▼
- 第一次确认：开发者看逻辑图、原型、范围表、待确认项
-   │  冻结：待应用计划原文哈希、完整标准原文哈希、项目号、任务号、链路、输入文件哈希
-   │  输出：全部精确检测标准原文（可随时重新取回）
+ 唯一一次人工确认：开发者看逻辑图、原型、范围表、待确认项
+   │  规划模式确认一次，或在当前对话中单独确认同一份需求稿
+   │  冻结：原文哈希、项目号、任务号、链路、输入文件哈希
+   │  这一次确认即授权：在批准范围内自动开发与验收
    ▼
- 第二次确认：开发者明确「确认检测标准并执行」
-   │  再次核对冻结原文、哈希、项目、链路
-   │  任一漂移 → 拒绝应用，保持阶段与冻结草案不变
+ 内部标准核定：同次提交中 Agent 借助脚本从冻结稿生成、重算并核定完整检测标准
+   │  保存完整检测标准，可只读查看
+   │  任一漂移 → 拒绝核定，保持阶段与冻结草案不变
+   │  中断后仅恢复新版已授权且无漂移的任务
    ▼
- 写入需求 / 设计、归档计划、生成任务号、记录批准基线、生成执行参数
+ 核定通过才写入需求 / 设计、归档计划、沿用原任务号、记录批准基线、生成执行参数并自动接续
 ```
 
-| 确认 | 开发者必须看到 | 通过后发生什么 | 明确不做什么 |
+| 环节 | 开发者必须看到 | 通过后发生什么 | 明确不做什么 |
 | --- | --- | --- | --- |
-| 第一次：业务需求 | 逻辑图（纯逻辑 ASCII）、原型图（前端改动必须有 ASCII 原型；纯视觉改动给修改前后或受影响页面）、范围表（脚本生成修改对比与执行预估，不手写改数）、待确认项；修错链路另含修复方案 | 冻结草案与哈希，输出第二份完整检测标准原文，阶段进入「检测标准确认中」 | 不写需求或业务文件，不派开发，不做静态预检 |
-| 第二次：检测标准 | 全部精确检测标准明细，完整展示，不能摘要或抽子集；丢失可重新取回 | 核对冻结原文、哈希、项目与链路；写入需求/设计、归档计划、生成任务号、记录批准基线、生成执行参数；随后自动推进 | 不在未看到标准时接收含糊的「批准」作为第二次确认 |
+| 唯一一次人工确认：业务需求 | 逻辑图（纯逻辑 ASCII）、原型图（前端改动必须有 ASCII 原型；纯视觉改动给修改前后或受影响页面）、范围表（脚本生成修改对比与执行预估，不手写改数）、待确认项；修错链路另含修复方案 | 冻结草案与哈希；计划模式一次 `ExitPlanMode`，普通对话回退要求当前会话单独一条「确认需求」/「需求没问题」后执行 `state.mjs submit <需求稿>` 一次；同次提交进入内部标准核定 | 不写需求或业务文件，不派开发，不做静态预检，不增加人工标准审批 |
+| 内部标准核定（不是人工确认） | Agent 借助脚本从冻结稿生成、重算并核定完整检测标准；内容写入 `.cc-code/.runtime/standards.md`，标题 `# 检测标准`；`state.mjs standards` 从核定中起可只读查看，直到重置或开始新任务 | 核定通过才写入需求/设计、归档计划、沿用原任务号、记录批准基线、生成执行参数（`SUBMIT=ok`），并自动接续工作流；核定不通过或漂移则停止，不改业务 | 不是审批点，不要求开发者再次确认标准；不改业务、不派开发 |
 
-第二次确认需要开发者明确说「确认检测标准并执行」。只同意需求、只说「批准」而没看过并确认检测标准，不算第二次确认。两条路径语义一致：使用计划模式时通过退出确认完成；没有使用计划模式时由脚本提交计划并经历同样两段确认，不默认自动批准。
+3.0.1 没有第二次人工标准审批。计划模式原生只退出一次 `ExitPlanMode`；普通对话回退只认当前会话：用户单独发一条「确认需求」或「需求没问题」后，`state.mjs submit <需求稿>` 只执行一次；换会话或混合在长消息里的确认都不沿用。需求确认即授权在批准范围内自动开发与验收，其余人工点只有提交、推送、合并、部署的独立授权。
 
-普通对话回退只认同会话、同任务、当前稿件原文：第一份必须明确「确认需求」或「需求没问题」，第二份必须明确「确认检测标准并执行」。换会话、换任务或当前稿件原文发生变化，都不能沿用旧回复作为确认。
+内部核定在同一次提交中由 Agent 借助脚本从冻结稿生成、重算完整检测标准并写入 `.cc-code/.runtime/standards.md`（标题 `# 检测标准`）；`state.mjs standards` 只读；`standards` 仅表示内部核定中阶段。中断时可用 `state.mjs resume`，但仅续核新版已批准且无漂移任务；3.0.0 仅冻结而未授权执行的旧待批任务不能自动升级，应重新规划并按新规则授权一次。
 
-文件工具边界：`Write` / `Edit` / `NotebookEdit` 的写入经钩子按阶段、批准路径、角色与符号链接检查；受管子任务不能写项目外，规划与标准阶段只能写当前阶段稿件，执行员或阻塞阶段禁止写，受管任务不经符号链接写入。该检查只覆盖文件工具，不是 Bash 或 OS 级隔离。
+文件工具边界：`Write` / `Edit` / `NotebookEdit` 的写入经钩子按阶段、批准路径、角色与符号链接检查；受管子任务不能写项目外，规划阶段只能写当前阶段稿件，核定阶段禁止文件工具写入，冻结稿和标准只读，执行员或阻塞阶段禁止写，受管任务不经符号链接写入。该检查只覆盖文件工具，不是 Bash 或 OS 级隔离。
 
-第一次确认必须看到三要素：
+唯一一次人工确认必须看到三要素：
 
 | 要素 | 要求 |
 | --- | --- |
@@ -74,16 +76,19 @@
 | 原型图 | 前端改动必须有 ASCII 原型；只改视觉（`agent-uiux`）也必须给受影响页面原型或改前/改后示意 |
 | 范围表 | 脚本生成的修改对比表与执行预估，不允许手写改数 |
 
-### 批准后的固定执行顺序
+### 核定通过后的固定执行顺序
 
 ```text
- 第二次确认通过
+ 唯一一次需求确认通过
+   │  规划模式确认一次，或在当前对话中单独确认同一份需求稿
+   ▼
+ 内部标准核定：从冻结稿生成、重算并核定完整检测标准
+   │  标准只读；核定通过才写需求存档与参数
+   ▼
+ 自动接续：写入需求 / 设计、归档计划、沿用原任务号并记录批准基线
    │
    ▼
- 应用批准：写入需求 / 设计、归档计划、生成任务号与批准基线
-   │
-   ▼
- 启动工作流：检测员按标准制定全部检测脚本与适用视觉方案
+ 启动工作流：检测员按核定标准制定正式测试与适用视觉方案
    │
    ▼
  工作流内静态预检（纯静态：不运行测试、不启动应用）
@@ -112,6 +117,7 @@
 | 情形 | 恢复方式 |
 | --- | --- |
 | 同会话中断 | 可按运行号恢复 |
+| 内部核定中 | `state.mjs resume` 仅续核新版已批准且无漂移任务；3.0.0 仅冻结未授权执行的旧待批任务不能自动升级，应重新规划并按新规则确认一次 |
 | 跨会话，执行中 | 由原 `agent-*` 恢复；仅重派未交接或交接失效的模块；失败账本不重置 |
 | 跨会话，检测中 | 用 `/cc-code:check-fix` 恢复；失败账本不重置 |
 
@@ -131,7 +137,7 @@
 
 同时核对批准范围与基线、任务号与构建参数、回归集合非空、需求文字规范。`VACUOUS` 不在静态预检里，它是门禁阶段的空环境反证：应用启动前先运行脚本，若仍然通过，说明它可能永远通过。预检成功才写入预检凭证；失败撤销开发资格、不派业务开发、停止交人，已冻结视觉方案保留摘要防替换、不删除全部凭证，不允许「带着缺口先做」。
 
-前端（包括纯视觉改动）另有视觉预检：第二次确认的完整标准列出视觉规格；确认后工作流启动，独立检测员先写声明式 JSON 视觉方案；工作流内预检核对静态路由，并核对每条路径都同时覆盖 390×844、1440×900 两个视口，通过后才派开发。动态路由与语义覆盖由检测员核对，静态预检不做这两项判断。
+前端（包括纯视觉改动）另有视觉预检：核定标准的完整标准列出视觉规格；核定通过并自动接续后工作流启动，独立检测员先写声明式 JSON 视觉方案；工作流内预检核对静态路由，并核对每条路径都同时覆盖 390×844、1440×900 两个视口，通过后才派开发。动态路由与语义覆盖由检测员核对，静态预检不做这两项判断。
 
 ### 门禁：准备与运行两段
 
@@ -200,7 +206,7 @@
 
 ```text
  反向依赖：从改动模块沿「谁依赖它」反向传播 → 受影响模块 + 间接模块 → 排除挂起模块
- 批准基线：第二次确认时记录允许写入路径与基线 → 之后每次预检、门禁启动比对当前范围与哈希
+ 批准基线：核定通过并写入需求与参数时记录允许写入路径与基线 → 之后每次预检、门禁启动比对当前范围与哈希
 ```
 
 | 情形 | 回归范围 |
@@ -236,7 +242,7 @@
 
 | 阶段 | 规则 |
 | --- | --- |
-| 标准与方案 | 第二次确认的完整标准列出本次视觉规格；确认后工作流启动，由独立检测员先写声明式 JSON 方案，不读实现、不启动应用 |
+| 标准与方案 | 核定标准的完整标准列出本次视觉规格；核定通过并自动接续后工作流启动，由独立检测员先写声明式 JSON 方案，不读实现、不启动应用 |
 | 静态预检 | 工作流内核对静态路由，且每条路径同时覆盖 390×844、1440×900 两视口；通过后开发；预检失败撤销开发资格，已冻结方案保留摘要防替换，不删除全部凭证；动态路由与语义覆盖由检测员核对 |
 | 实测 | 功能通过后由真实浏览器核对 CSS 计算值、坐标与尺寸（允许 1 CSS px 舍入误差）、相对布局、点击或填表，并生成 PNG |
 | 独立审阅 | 检测员逐张审阅 PNG；缺浏览器、实测、截图或复核回执，或拒绝，均不放行 |
@@ -350,7 +356,7 @@
 
 ```text
  You (developer)
-  │  slash commands, two confirmations, delivery authorization
+  │  slash commands, one requirements confirmation, delivery authorization
   ▼
  ┌────────────────────────────────────────────────────────────┐
  │ Skills (entries)  15 entries selectable by user and model; calling is not authorization │  the only layer you touch
@@ -361,7 +367,7 @@
  ├────────────────────────────────────────────────────────────┤
  │ Workflow  fixed loop: tests before code → develop → check → fix → finish │
  ├────────────────────────────────────────────────────────────┤
- │ Hooks + state script  stage injection, two-confirmation interception, stop guard; not model memory │
+ │ Hooks + state script  stage injection, confirmation and ratification checks, stop guard; not model memory │
  ├────────────────────────────────────────────────────────────┤
  │ Scripts  requirement validation/write · static preflight · gate · failure ledger · fact index · dispatch de-duplication · config │
  ├────────────────────────────────────────────────────────────┤
@@ -378,39 +384,41 @@
 | Checker | Subagent | Write scripts only from full standards and assertion text; for frontend, first write declarative visual cases and independently review every image; triage failures; independently accept; diagnose root cause | Does not change business code or requirements; never relaxes assertions |
 | Runner | Subagent | Run the given command at the project root and return output verbatim | Does not judge, modify, retry or install |
 | Workflow | A fixed scripted flow | Control script generation, preflight, development, checking, fixing and finishing | Is not a model; cannot skip steps |
-| Hooks | Scripts on session events | Inject the stage, block mid-chain stops, check two confirmations and full standards | Do not call an LLM |
+| Hooks | Scripts on session events | Inject the stage, block mid-chain stops, check the single requirements confirmation, ratification state and full standards | Do not call an LLM |
 
 **Key judgment: the party who writes code (developer) and the party who judges it (checker) must be separate.** Certifying your own work is no acceptance.
 
-### Two confirmations (checked by scripts, not just conversation)
+### One requirements confirmation (checked by scripts, not just conversation)
 
 ```text
- First approval package (candidate requirements + candidate check standards)
+ Requirements confirmation package (candidate requirements)
    │
    ▼
- First confirmation: developer reviews logic diagram, prototypes, scope table, open questions
-   │  Freeze: hashes of the plan text and full standards text, project id, task id, chain, input file hashes
-   │  Output: the full exact check standard text (can be reprinted at any time)
+ One human confirmation: developer reviews logic diagram, prototypes, scope table, open questions
+   │  Approve once in plan mode or confirm the same draft in a separate reply in this chat
+   │  Freeze: text hashes, project id, task id, chain, input file hashes
+   │  This single confirmation authorizes automatic development and acceptance within the approved scope
    ▼
- Second confirmation: developer explicitly says "confirm check standards and execute"
-   │  Re-verify frozen text, hashes, project and chain
-   │  Any drift → reject apply; keep stage and frozen draft unchanged
+ Internal standard ratification: in the same submission the agent uses scripts to generate, recompute and ratify complete check standards from the frozen draft
+   │  Save the complete standards for read-only review
+   │  Any drift → reject ratification; keep stage and frozen draft unchanged
+   │  Resume only if the task was authorized under the new rules and nothing has changed
    ▼
- Write requirements / design, archive plan, generate task id, record approval baseline, generate execution args
+ Only after ratification are requirements / design written, the plan archived, the existing task ID retained and the approval baseline recorded, and execution parameters generated; continuation is automatic
 ```
 
-| Confirmation | What the developer must see | What happens after passing | What it explicitly does not do |
+| Step | What the developer must see | What happens after passing | What it explicitly does not do |
 | --- | --- | --- | --- |
-| First: business requirements | Logic diagram (pure-logic ASCII), prototypes (frontend changes require ASCII prototypes; visual-only changes show before/after or affected pages), scope table (script-generated change comparison and effort estimate, never hand-edited), open questions; bug-fix chain also includes the fix plan | Freeze the draft and hashes; print the second full exact check standard text; stage becomes "standards confirmation" | No requirement or business file writes, no development dispatch, no static preflight |
-| Second: check standards | Every exact check standard in full; no summary or subset; can be reprinted if lost | Verify frozen text, hashes, project and chain; write requirements/design, archive plan, generate task id, record approval baseline and execution args; then continue automatically | Does not accept a vague "approve" as the second confirmation without the standards having been shown |
+| The single human confirmation: business requirements | Logic diagram (pure-logic ASCII), prototypes (frontend changes require ASCII prototypes; visual-only changes show before/after or affected pages), scope table (script-generated change comparison and effort estimate, never hand-edited), open questions; bug-fix chain also includes the fix plan | Freeze the draft and hashes; plan mode uses one native `ExitPlanMode`; plain-chat fallback requires a separate `确认需求` or `需求没问题` in the current session, then runs `state.mjs submit <draft>` once; the same submission enters internal standard ratification | No requirement or business file writes, no development dispatch, no static preflight, and no additional human standard approval |
+| Internal standard ratification (not a human confirmation) | The agent uses scripts to generate, recompute and ratify complete check standards from the frozen draft; content goes to `.cc-code/.runtime/standards.md` titled `# 检测标准`; `state.mjs standards` is read-only from ratification until reset or the next task | Only after ratification are requirements/design written, the plan archived, the existing task ID retained and the approval baseline recorded, execution parameters generated (`SUBMIT=ok`), and the workflow continued automatically; a failed or drifted ratification stops without changing business code | It is not an approval point and never asks the developer to confirm standards again; no business edits, no development dispatch |
 
-The second confirmation requires the developer to explicitly say "confirm check standards and execute". Agreeing to requirements or saying "approve" without seeing and confirming the standards is not the second confirmation. Both paths share the same semantics: with plan mode, the exit confirmation completes them; without plan mode, scripts submit the plan through the same two confirmations and never auto-approve by default.
+3.0.1 has no second human standard approval. Plan mode exits once through native `ExitPlanMode`; the plain-chat fallback accepts only the current session: after the developer sends a separate `确认需求` or `需求没问题`, `state.mjs submit <draft>` runs exactly once; confirmations from another session or mixed into long messages do not carry over. Confirming requirements authorizes automatic development and acceptance within the approved scope; the only other human points are separate authorizations for commit, push, merge and deploy.
 
-The plain-chat fallback accepts only the same session, same task and original draft text: the first reply must explicitly say "confirm requirements" or "requirements are fine", and the second must say "confirm check standards and execute". A new session, another task or changed draft text cannot reuse an old reply as confirmation.
+Internal ratification happens in the same submission: the agent uses scripts to generate and recompute complete check standards from the frozen draft and writes `.cc-code/.runtime/standards.md` (title `# 检测标准`); `state.mjs standards` is read-only; `standards` names only the internal ratification stage. On interruption, `state.mjs resume` only resumes ratification for a new-version approved task with no drift; 3.0.0 tasks that only froze an unexecuted draft cannot upgrade automatically and must be re-planned and confirmed once under the new rules.
 
-File-tool boundary: `Write` / `Edit` / `NotebookEdit` writes are checked by hooks by stage, approved path, role and symlink; managed subagents cannot write outside the project, planning and standards stages may write only the current stage's draft, runner or blocked stages cannot write, and managed tasks do not write through symlinks. This covers file tools only and is not Bash-level or OS-level isolation.
+File-tool boundary: `Write` / `Edit` / `NotebookEdit` writes are checked by hooks by stage, approved path, role and symlink; managed subagents cannot write outside the project, planning may write only the current stage's draft, file tools cannot write during ratification and both the frozen draft and standards are read-only, runner or blocked stages cannot write, and managed tasks do not write through symlinks. This covers file tools only and is not Bash-level or OS-level isolation.
 
-The first confirmation must show three elements:
+The single human confirmation must show three elements:
 
 | Element | Requirement |
 | --- | --- |
@@ -418,16 +426,19 @@ The first confirmation must show three elements:
 | Prototype | Frontend changes require ASCII prototypes; visual-only changes (`agent-uiux`) also need affected-page prototypes or before/after mockups |
 | Scope table | Script-generated change comparison and effort estimate; hand-editing numbers is forbidden |
 
-### Fixed order after approval
+### Fixed order after ratification
 
 ```text
- Second confirmation passes
+ The single requirements confirmation passes
+   │  Approve once in plan mode or confirm the same draft in a separate reply in this chat
+   ▼
+ Internal standard ratification: generate, recompute and ratify complete check standards from the frozen draft
+   │  standards are read-only; only after ratification are requirement archives and parameters written
+   ▼
+ Automatic continuation: write requirements / design, archive plan, reuse the existing task ID and record the approval baseline
    │
    ▼
- Apply approval: write requirements / design, archive plan, generate task id and approval baseline
-   │
-   ▼
- Start the workflow: the checker drafts all check scripts and any applicable visual plan from the standards
+ Start the workflow: the checker drafts all formal tests and any applicable visual plan from the ratified standards
    │
    ▼
  Static preflight inside the workflow (fully static: no test run, no app start)
@@ -456,6 +467,7 @@ Why the loop is not left to the model: a model skips steps and miscounts rounds;
 | Case | How to resume |
 | --- | --- |
 | Same-session interruption | Resume by run id |
+| During internal ratification | `state.mjs resume` only resumes ratification for a new-version approved task with no drift; 3.0.0 tasks that only froze an unexecuted draft cannot upgrade automatically and should be re-planned and confirmed once under the new rules |
 | Cross-session, executing | The original `agent-*` resumes; only modules not handed over or with an invalid handoff are re-dispatched; the failure ledger is not reset |
 | Cross-session, checking | Resume with `/cc-code:check-fix`; the failure ledger is not reset |
 
@@ -475,7 +487,7 @@ Static preflight checks "are there executable scripts that match the standards",
 
 It also checks approved scope and baseline, task id and build args, non-empty regression set, and requirement text rules. `VACUOUS` is not in static preflight; it is the gate's vacuity check: run the script before starting the app, and if it still passes, it may pass forever. Only a passing preflight writes a voucher; failure revokes development qualification, dispatches no business development and stops the hand-back, while the frozen visual plan keeps its digest to prevent substitution rather than deleting all vouchers, and never allows "start with gaps".
 
-Frontend work, including visual-only changes, has a separate visual preflight: the second confirmation's full standards list visual specifications; after confirmation the workflow starts and the independent checker first writes declarative JSON visual cases; preflight inside the workflow checks static routes and that every path covers both 390×844 and 1440×900 viewports, then dispatches development. Dynamic routes and semantic coverage are checked by the checker, not by static preflight.
+Frontend work, including visual-only changes, has a separate visual preflight: the ratified standards list visual specifications; after ratification the workflow continues automatically and the independent checker first writes declarative JSON visual cases; preflight inside the workflow checks static routes and that every path covers both 390×844 and 1440×900 viewports, then dispatches development. Dynamic routes and semantic coverage are checked by the checker, not by static preflight.
 
 ### Gate: prepare and run phases
 
@@ -544,7 +556,7 @@ Priority is GREEN > UNVERIFIED > MISSING > pass; only pass or explicit skip can 
 
 ```text
  Reverse dependency: from changed modules follow "who depends on it" backward → affected + indirect modules → exclude suspended modules
- Approval baseline: record allowed write paths and baseline at the second confirmation → compare current scope and hashes at every preflight and gate start
+ Approval baseline: record allowed write paths and baseline when ratification passes and requirements and parameters are written → compare current scope and hashes at every preflight and gate start
 ```
 
 | Case | Regression scope |
@@ -580,7 +592,7 @@ Functional passing does not mean the page matches the visual specification; fron
 
 | Stage | Rule |
 | --- | --- |
-| Standards and plan | The second confirmation's full standards list this task's visual specifications; after confirmation the workflow starts and the independent checker first writes a declarative JSON plan without reading implementation or starting the app |
+| Standards and plan | The ratified standards list this task's visual specifications; after ratification the workflow continues automatically and the independent checker first writes a declarative JSON plan without reading implementation or starting the app |
 | Static preflight | Inside the workflow checks static routes and that every path covers both 390×844 and 1440×900 viewports; development starts after passing; a failed preflight revokes development qualification, while the frozen plan keeps its digest to prevent substitution rather than deleting all vouchers; dynamic routes and semantic coverage are checked by the checker |
 | Measurement | After functional passing, a real browser checks computed CSS values, coordinates and sizes (1 CSS px rounding tolerance), relative layout, click or form actions, and produces PNG images |
 | Independent review | The checker reviews every PNG; missing browser, measurement, screenshot or review receipt, or a rejection, blocks passing |

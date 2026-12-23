@@ -7,7 +7,7 @@ import { PLUGIN, tempProject, seedPrd, node, write, plan, INDEX, MODULE } from '
 
 const HOOK = path.join(PLUGIN, 'hooks', 'chain.mjs');
 const DISPATCH = path.join(PLUGIN, 'scripts', 'lib', 'dispatch.mjs');
-const STANDARDS_HEAD = '# 确认检测标准并执行\n';
+const STANDARDS_HEAD = '# 检测标准\n';
 const CHAIN_SCRIPT = '.cc-code/.runtime/workflows/chain.workflow.js';
 
 function hook(event, input) {
@@ -52,14 +52,13 @@ function confirmed() {
       'prd/LG-登录.md': MODULE('LG', '登录'),
     },
   });
-  const first = node('state.mjs', ['submit', write(d, 'draft.md', content)], d);
-  assert.equal(first.code, 0, first.out);
-  const body = first.out.slice(first.out.indexOf(STANDARDS_HEAD));
-  assert.ok(body.startsWith(STANDARDS_HEAD));
-  const second = node('state.mjs', ['submit', write(d, 'standards-final.md', body)], d);
-  assert.equal(second.code, 0, second.out);
-  const m = second.out.match(/^EXEC=ok mode=(\S+)\nARGS=(\{.*\})$/m);
-  assert.ok(m, second.out);
+  const once = node('state.mjs', ['submit', write(d, 'draft.md', content)], d);
+  assert.equal(once.code, 0, once.out);
+  assert.match(once.out, /^SUBMIT=ok EXEC=agent-feature ARCHIVE=\S+/m);
+  const standards = fs.readFileSync(path.join(d, '.cc-code/.runtime/standards.md'), 'utf8');
+  assert.ok(standards.startsWith(STANDARDS_HEAD));
+  const m = once.out.match(/^EXEC=ok mode=(\S+)\nARGS=(\{.*\})$/m);
+  assert.ok(m, once.out);
   return {
     d,
     mode: m[1],
@@ -81,13 +80,13 @@ function confirmedDebug() {
       'prd/LG-登录.md': MODULE('LG', '登录', [['正常'], ['出错'], ['边界']]),
     },
   });
-  const first = node('state.mjs', ['submit', write(d, 'draft.md', content)], d);
-  assert.equal(first.code, 0, first.out);
-  const body = first.out.slice(first.out.indexOf(STANDARDS_HEAD));
-  const second = node('state.mjs', ['submit', write(d, 'standards-final.md', body)], d);
-  assert.equal(second.code, 0, second.out);
-  const m = second.out.match(/^EXEC=ok mode=(\S+)\nARGS=(\{.*\})$/m);
-  assert.ok(m, second.out);
+  const once = node('state.mjs', ['submit', write(d, 'draft.md', content)], d);
+  assert.equal(once.code, 0, once.out);
+  assert.match(once.out, /^SUBMIT=ok EXEC=check-fix ARCHIVE=\S+/m);
+  const standards = fs.readFileSync(path.join(d, '.cc-code/.runtime/standards.md'), 'utf8');
+  assert.ok(standards.startsWith(STANDARDS_HEAD));
+  const m = once.out.match(/^EXEC=ok mode=(\S+)\nARGS=(\{.*\})$/m);
+  assert.ok(m, once.out);
   return {
     d,
     mode: m[1],
@@ -160,11 +159,13 @@ test('Workflow PreToolUse：已批准任务原子独占领取，同会话幂等�
   assert.equal(claimFiles(d).length, 1);
 });
 
-test('未批准、检测标准确认中、第三轮锁定与状态漂移：拒绝派发且不写领取记录', () => {
+test('未批准、应用写入失败待续核、第三轮锁定与状态漂移：拒绝派发且不写领取记录', () => {
   const d = tempProject();
   node('state.mjs', ['start', 'plan-feature'], d);
   const unapproved = hook('workflow-dispatch', dispatchInput(d, { mode: 'feature' }, { session: 'sess-a' }));
-  assert.match(denyReason(unapproved), /当前阶段 planning.*未批准|两次确认/);
+  const unapprovedReason = denyReason(unapproved);
+  assert.match(unapprovedReason, /当前阶段 planning/);
+  assert.match(unapprovedReason, /一次确认|未批准|确认包/);
   assert.equal(claimFiles(d).length, 0);
 
   const content = plan({
@@ -172,11 +173,18 @@ test('未批准、检测标准确认中、第三轮锁定与状态漂移：拒�
     exec: 'agent-feature',
     blocks: { 'prd/_index.md': INDEX(), 'prd/COM-公共.md': MODULE('COM', '公共'), 'prd/LG-登录.md': MODULE('LG', '登录') },
   });
-  const first = node('state.mjs', ['submit', write(d, 'draft.md', content)], d);
-  assert.equal(first.code, 0, first.out);
-  const standards = hook('workflow-dispatch', dispatchInput(d, { mode: 'feature' }, { session: 'sess-a' }));
+  const dStd = tempProject();
+  node('state.mjs', ['start', 'plan-feature'], dStd);
+  fs.rmSync(path.join(dStd, '.cc-code/plans'), { recursive: true, force: true });
+  write(dStd, '.cc-code/plans', 'not a directory\n');
+  const failed = node('state.mjs', ['submit', write(dStd, 'draft.md', content)], dStd);
+  assert.notEqual(failed.code, 0);
+  const pending = JSON.parse(node('state.mjs', ['get'], dStd).out);
+  assert.equal(pending.stage, 'standards');
+  assert.equal(pending.approvalMode, 'single-v1');
+  const standards = hook('workflow-dispatch', dispatchInput(dStd, { mode: 'feature' }, { session: 'sess-a' }));
   assert.match(denyReason(standards), /当前阶段 standards/);
-  assert.equal(claimFiles(d).length, 0);
+  assert.equal(claimFiles(dStd).length, 0);
 
   const { d: d2, args, state } = confirmed();
   write(d2, '.cc-code/.runtime/gate-failures.json', `${JSON.stringify({ version: 1, tasks: { [`task:${state.taskId}`]: { failureRound: 3, max: 3 } } }, null, 2)}\n`);
@@ -191,6 +199,39 @@ test('未批准、检测标准确认中、第三轮锁定与状态漂移：拒�
   const drift = hook('workflow-dispatch', dispatchInput(d2, args, { session: 'sess-a' }));
   assert.match(denyReason(drift), /漂移/);
   assert.equal(claimFiles(d2).length, 0);
+});
+
+test('应用写入失败修复后纯 resume 续核成功，生成的执行参数才允许派发', () => {
+  const d = tempProject();
+  node('state.mjs', ['start', 'plan-feature'], d);
+  const content = plan({
+    chain: 'plan-feature',
+    exec: 'agent-feature',
+    blocks: { 'prd/_index.md': INDEX(), 'prd/COM-公共.md': MODULE('COM', '公共'), 'prd/LG-登录.md': MODULE('LG', '登录') },
+  });
+  fs.rmSync(path.join(d, '.cc-code/plans'), { recursive: true, force: true });
+  write(d, '.cc-code/plans', 'not a directory\n');
+  const failed = node('state.mjs', ['submit', write(d, 'draft.md', content)], d);
+  assert.notEqual(failed.code, 0);
+  const pending = JSON.parse(node('state.mjs', ['get'], d).out);
+  assert.equal(pending.stage, 'standards');
+  assert.equal(pending.approvalMode, 'single-v1');
+  assert.match(denyReason(hook('workflow-dispatch', dispatchInput(d, { mode: 'feature' }, { session: 'sess-a' }))), /当前阶段 standards/);
+  const resumeCmd = `node "${path.join(PLUGIN, 'scripts', 'state.mjs')}" resume`;
+  const concat = hook('submission', { cwd: d, session_id: 'sess-a', tool_input: { command: `${resumeCmd} && echo pwned` } });
+  assert.equal(concat?.hookSpecificOutput?.permissionDecision, 'deny');
+  assert.notEqual(node('state.mjs', ['resume'], d).code, 0);
+  assert.equal(JSON.parse(node('state.mjs', ['get'], d).out).stage, 'standards');
+
+  fs.rmSync(path.join(d, '.cc-code/plans'), { force: true });
+  const resumed = node('state.mjs', ['resume'], d);
+  assert.equal(resumed.code, 0, resumed.out);
+  assert.match(resumed.out, /^SUBMIT=ok EXEC=agent-feature ARCHIVE=\S+/m);
+  const m = resumed.out.match(/^EXEC=ok mode=(\S+)\nARGS=(\{.*\})$/m);
+  assert.ok(m, resumed.out);
+  const args = JSON.parse(m[2]);
+  assert.equal(hook('workflow-dispatch', dispatchInput(d, args, { session: 'sess-a' })), null);
+  assert.equal(claimFiles(d).length, 1);
 });
 
 test('实际 Workflow 参数、mode 与执行凭据必须匹配当前批准任务', () => {

@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { PLUGIN, tempProject, seedPrd, node, write, plan, INDEX, MODULE } from './helpers.mjs';
 
 const HOOK = path.join(PLUGIN, 'hooks', 'chain.mjs');
-const STANDARDS_HEAD = '# 确认检测标准并执行\n';
+const STATE = path.join(PLUGIN, 'scripts', 'state.mjs');
+const STANDARDS_HEAD = '# 检测标准\n';
 
 function hook(event, input) {
   const r = spawnSync('node', [HOOK, event], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
@@ -22,12 +23,17 @@ const debugPlan = () => plan({
   blocks: { 'prd/LG-登录.md': MODULE('LG', '登录', [['正常'], ['出错'], ['边界']]) },
 });
 
-function frozenBody() {
-  const d = tempProject();
+function interrupted(d = tempProject()) {
   node('state.mjs', ['start', 'plan-mvp'], d);
-  const r = node('state.mjs', ['submit', write(d, 'draft.md', goodMvp())], d);
-  assert.equal(r.code, 0, r.out);
-  return r.out.slice(r.out.indexOf(STANDARDS_HEAD));
+  const draft = write(d, 'draft.md', goodMvp());
+  fs.rmSync(path.join(d, '.cc-code/plans'), { recursive: true, force: true });
+  write(d, '.cc-code/plans', 'not a directory\n');
+  const failed = node('state.mjs', ['submit', draft], d);
+  assert.notEqual(failed.code, 0, failed.out);
+  const s = JSON.parse(node('state.mjs', ['get'], d).out);
+  assert.equal(s.stage, 'standards');
+  assert.equal(s.approvalMode, 'single-v1');
+  return { d, draft };
 }
 
 test('非 cc-code 项目、空闲阶段：所有事件都静默', () => {
@@ -38,7 +44,7 @@ test('非 cc-code 项目、空闲阶段：所有事件都静默', () => {
   assert.equal(hook('plan-check', { cwd: d, tool_input: { plan: '随便' } }), null);
 });
 
-test('规划中：发消息注入阶段；草稿不完整或链路不一致被拒绝', () => {
+test('规划中：发消息注入阶段；草稿不完整或链路不一致被拒绝且状态保持规划中', () => {
   const d = tempProject();
   node('state.mjs', ['start', 'plan-mvp'], d);
   assert.match(hook('prompt', { cwd: d }).hookSpecificOutput.additionalContext, /阶段：规划中/);
@@ -48,35 +54,53 @@ test('规划中：发消息注入阶段；草稿不完整或链路不一致被�
   const other = hook('plan-check', { cwd: d, tool_input: { plan: plan({ blocks: { 'prd/LG-登录.md': MODULE('LG', '登录') } }) } });
   assert.match(other.hookSpecificOutput.permissionDecisionReason, /链路是 plan-feature，当前进行中的是 plan-mvp/);
   assert.equal(hook('plan-check', { cwd: d, tool_input: { plan: goodMvp() } }), null);
+  const invalid = node('state.mjs', ['submit', write(d, 'invalid.md', plan({ chain: 'plan-mvp', exec: 'agent-mvp', logic: false, blocks: { 'prd/_index.md': INDEX() } }))], d);
+  assert.notEqual(invalid.code, 0);
+  assert.equal(JSON.parse(node('state.mjs', ['get'], d).out).stage, 'planning');
+  assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/pending-plan.md')), false);
 });
 
-test('两次确认钩子：第一次只冻结并返回完整第二份，第二次原样确认才写入与生成 Workflow 参数', () => {
+test('一次确认钩子：ExitPlanMode 一次成功直接写入 PRD 与执行参数，标准文件只读，二次批准被拒绝', () => {
   const d = tempProject();
   node('state.mjs', ['start', 'plan-mvp'], d);
-  const first = hook('plan-approved', { cwd: d, tool_response: { plan: goodMvp(), filePath: '/tmp/x.md' } });
-  const ctx1 = first.hookSpecificOutput.additionalContext;
-  assert.match(ctx1, /^STANDARDS=ready$/m);
-  const at = ctx1.indexOf(STANDARDS_HEAD);
-  assert.ok(at >= 0);
-  const body = ctx1.slice(at);
-  assert.match(body, /^<!-- cc-code:standards v1 /m);
   assert.equal(fs.existsSync(path.join(d, '.cc-code/prd/LG-登录.md')), false);
   assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/base.json')), false);
-  const plans = path.join(d, '.cc-code/plans');
-  assert.equal(fs.existsSync(plans) ? fs.readdirSync(plans).filter(n => n.endsWith('.md')).length : 0, 0);
-  assert.match(node('state.mjs', ['line'], d).out, /阶段：检测标准确认中/);
-  assert.match(hook('prompt', { cwd: d }).hookSpecificOutput.additionalContext, /阶段：检测标准确认中/);
-  assert.equal(hook('plan-check', { cwd: d, tool_response: { plan: body } }), null);
+  const plansDir = path.join(d, '.cc-code/plans');
+  assert.equal(fs.existsSync(plansDir) ? fs.readdirSync(plansDir).filter(n => n.endsWith('.md')).length : 0, 0);
 
-  const second = hook('plan-approved', { cwd: d, tool_response: { plan: body } });
-  const ctx2 = second.hookSpecificOutput.additionalContext;
-  assert.match(ctx2, /^SUBMIT=ok EXEC=agent-mvp ARCHIVE=/m);
-  assert.match(ctx2, /本轮立即调用 Workflow[\s\S]*检测员先.*检测脚本.*视觉方案.*再运行.*spec\.mjs preflight[\s\S]*只有 PREFLIGHT=ok 才继续开发/);
-  assert.doesNotMatch(ctx2, /先运行 node .*preflight|PREFLIGHT=ok 后立即调用|不调用 Workflow/);
-  assert.match(ctx2, /^EXEC=ok mode=mvp\nARGS=\{.*"chain":"plan-mvp"/m);
-  assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/LG-登录.md')));
+  const first = hook('plan-approved', { cwd: d, tool_response: { plan: goodMvp(), filePath: '/tmp/x.md' } });
+  const ctx1 = first.hookSpecificOutput.additionalContext;
+  assert.match(ctx1, /^SUBMIT=ok EXEC=agent-mvp ARCHIVE=\S+/m);
+  assert.match(ctx1, /本轮立即调用 Workflow[\s\S]*检测员先[\s\S]*检测脚本[\s\S]*视觉方案[\s\S]*spec\.mjs preflight[\s\S]*只有 PREFLIGHT=ok 才继续开发/);
+  assert.doesNotMatch(ctx1, /先运行 node .*preflight|PREFLIGHT=ok 后立即调用|不调用 Workflow/);
+  assert.match(ctx1, /^EXEC=ok mode=mvp$/m);
+  const args = JSON.parse(ctx1.match(/^ARGS=(.*)$/m)[1]);
+  assert.equal(args.chain, 'plan-mvp');
   assert.match(node('state.mjs', ['line'], d).out, /阶段：执行中/);
-  assert.equal(fs.readFileSync(path.join(d, JSON.parse(node('state.mjs', ['get'], d).out).plan), 'utf8'), goodMvp());
+
+  const s = JSON.parse(node('state.mjs', ['get'], d).out);
+  assert.equal(s.stage, 'executing');
+  assert.equal(s.exec, 'agent-mvp');
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/_index.md')));
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/LG-登录.md')));
+  assert.match(fs.readFileSync(path.join(d, '.cc-code/prd/LG-登录.md'), 'utf8'), /A-LG-1/);
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/.runtime/base.json')));
+  assert.equal(fs.readFileSync(path.join(d, s.plan), 'utf8'), goodMvp());
+  assert.equal(fs.readdirSync(plansDir).filter(n => n.endsWith('.md')).length, 1);
+  const stdPath = path.join(d, '.cc-code/.runtime/standards.md');
+  assert.ok(fs.existsSync(stdPath));
+  assert.ok(fs.readFileSync(stdPath, 'utf8').startsWith(STANDARDS_HEAD));
+
+  const deniedStd = hook('write-check', { cwd: d, agent_type: 'cc-code:dev', tool_input: { file_path: '.cc-code/.runtime/standards.md' } });
+  assert.equal(deniedStd.hookSpecificOutput.permissionDecision, 'deny');
+
+  assert.equal(hook('plan-approved', { cwd: d, tool_response: { plan: goodMvp() } }), null);
+  assert.equal(hook('plan-check', { cwd: d, tool_response: { plan: goodMvp() } }), null);
+  const after = JSON.parse(node('state.mjs', ['get'], d).out);
+  assert.equal(after.taskId, s.taskId);
+  assert.equal(after.plan, s.plan);
+  assert.equal(fs.readdirSync(plansDir).filter(n => n.endsWith('.md')).length, 1);
+  assert.notEqual(node('state.mjs', ['submit', write(d, 'again.md', goodMvp())], d).code, 0);
 
   assert.equal(hook('stop', { cwd: d, background_tasks: [] }).decision, 'block');
   assert.equal(hook('stop', { cwd: d, background_tasks: [{ type: 'shell', status: 'running' }] }).decision, 'block');
@@ -84,83 +108,134 @@ test('两次确认钩子：第一次只冻结并返回完整第二份，第二�
   assert.equal(hook('stop', { cwd: d, background_tasks: [{ type: 'subagent', status: 'running' }] }), null);
   assert.equal(hook('stop', { cwd: d, background_tasks: [{ type: 'workflow', status: 'completed' }] }).decision, 'block');
   assert.match(hook('session', { cwd: d }).hookSpecificOutput.additionalContext, /status\.md/);
-  assert.equal(hook('plan-approved', { cwd: d, tool_response: { plan: body } }), null);
-  assert.match(node('state.mjs', ['line'], d).out, /阶段：执行中/);
 });
 
-test('跳步与漂移：规划中提交第二份、检测标准确认中提交改写正文都被拒绝，状态与冻结原文保留', () => {
-  const body = frozenBody();
-  const d = tempProject();
-  node('state.mjs', ['start', 'plan-mvp'], d);
-  const skipCheck = hook('plan-check', { cwd: d, tool_response: { plan: body } });
-  assert.equal(skipCheck.hookSpecificOutput.permissionDecision, 'deny');
-  assert.match(skipCheck.hookSpecificOutput.permissionDecisionReason, /拒绝跳过/);
-  const skipApproved = hook('plan-approved', { cwd: d, tool_response: { plan: body } });
-  assert.match(skipApproved.hookSpecificOutput.additionalContext, /冻结草案失败，阶段仍是「规划中」/);
-  assert.match(skipApproved.hookSpecificOutput.additionalContext, /拒绝跳过/);
-  assert.equal(JSON.parse(node('state.mjs', ['get'], d).out).stage, 'planning');
-  assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/pending-plan.md')), false);
-
-  const d2 = tempProject();
-  node('state.mjs', ['start', 'plan-mvp'], d2);
-  const ok = hook('plan-approved', { cwd: d2, tool_response: { plan: goodMvp() } });
-  const goodBody = ok.hookSpecificOutput.additionalContext.slice(ok.hookSpecificOutput.additionalContext.indexOf(STANDARDS_HEAD));
-  const drift = goodBody.replace('通过条件：', '通过条件: ');
-  const check = hook('plan-check', { cwd: d2, tool_response: { plan: drift } });
-  assert.equal(check.hookSpecificOutput.permissionDecision, 'deny');
-  assert.match(check.hookSpecificOutput.permissionDecisionReason, /第二份检测标准没通过核对/);
-  assert.match(check.hookSpecificOutput.permissionDecisionReason, /漂移/);
-  const out = hook('plan-approved', { cwd: d2, tool_response: { plan: drift } });
-  assert.match(out.hookSpecificOutput.additionalContext, /第二次确认未通过，阶段仍是「检测标准确认中」/);
-  assert.match(out.hookSpecificOutput.additionalContext, /漂移/);
-  assert.match(out.hookSpecificOutput.additionalContext, /state\.mjs standards/);
-  assert.equal(JSON.parse(node('state.mjs', ['get'], d2).out).stage, 'standards');
-  assert.equal(fs.existsSync(path.join(d2, '.cc-code/prd/LG-登录.md')), false);
-  assert.equal(fs.readFileSync(path.join(d2, '.cc-code/.runtime/pending-plan.md'), 'utf8'), goodMvp());
-
-  const good = hook('plan-approved', { cwd: d2, tool_response: { plan: goodBody } });
-  assert.match(good.hookSpecificOutput.additionalContext, /SUBMIT=ok EXEC=agent-mvp/);
-  assert.ok(fs.existsSync(path.join(d2, '.cc-code/prd/LG-登录.md')));
-});
-
-test('第一份写入失败保持规划中；第二次写入失败保持检测标准确认中且冻结草案保留', () => {
-  const d = tempProject();
-  node('state.mjs', ['start', 'plan-mvp'], d);
-  const bad = hook('plan-approved', { cwd: d, tool_response: { plan: plan({ chain: 'plan-mvp', exec: 'agent-mvp', blocks: { 'prd/_index.md': INDEX() } }) } });
-  assert.match(bad.hookSpecificOutput.additionalContext, /冻结草案失败，阶段仍是「规划中」/);
-  assert.match(bad.hookSpecificOutput.additionalContext, /缺少/);
-  assert.equal(JSON.parse(node('state.mjs', ['get'], d).out).stage, 'planning');
-  assert.equal(fs.existsSync(path.join(d, '.cc-code/.runtime/pending-plan.md')), false);
-
-  const d2 = tempProject();
-  node('state.mjs', ['start', 'plan-mvp'], d2);
-  const first = node('state.mjs', ['submit', write(d2, 'draft.md', goodMvp())], d2);
-  assert.equal(first.code, 0, first.out);
-  const body = first.out.slice(first.out.indexOf(STANDARDS_HEAD));
-  fs.rmSync(path.join(d2, '.cc-code/plans'), { recursive: true, force: true });
-  write(d2, '.cc-code/plans', 'not a directory\n');
-  const out = hook('plan-approved', { cwd: d2, tool_response: { plan: body } });
-  assert.match(out.hookSpecificOutput.additionalContext, /第二次确认核对通过，但需求写入失败，阶段仍是「检测标准确认中」/);
-  const s = JSON.parse(node('state.mjs', ['get'], d2).out);
-  assert.equal(s.stage, 'standards');
-  assert.equal(s.exec, '');
-  assert.equal(s.plan, '');
-  assert.equal(fs.readFileSync(path.join(d2, '.cc-code/.runtime/pending-plan.md'), 'utf8'), goodMvp());
-});
-
-test('plan-debug 两次确认后注入调用 check-fix；无实测证据不能直接完成或停下', () => {
+test('plan-debug 一次确认后注入调用 check-fix；无实测证据不能直接完成或停下', () => {
   const d = tempProject();
   seedPrd(d);
   node('state.mjs', ['start', 'plan-debug'], d);
-  const first = hook('plan-approved', { cwd: d, tool_response: { plan: debugPlan() } });
-  const body = first.hookSpecificOutput.additionalContext.slice(first.hookSpecificOutput.additionalContext.indexOf(STANDARDS_HEAD));
-  const second = hook('plan-approved', { cwd: d, tool_response: { plan: body } });
-  assert.match(second.hookSpecificOutput.additionalContext, /本轮立即调用 Workflow[\s\S]*EXEC=ok mode=debug\nARGS=\{/);
+  const once = hook('plan-approved', { cwd: d, tool_response: { plan: debugPlan() } });
+  const ctx = once.hookSpecificOutput.additionalContext;
+  assert.match(ctx, /^SUBMIT=ok EXEC=check-fix ARCHIVE=\S+/m);
+  assert.match(ctx, /本轮立即调用 Workflow[\s\S]*EXEC=ok mode=debug\nARGS=\{/);
   assert.match(node('state.mjs', ['line'], d).out, /阶段：检测中/);
+  assert.ok(fs.readFileSync(path.join(d, '.cc-code/.runtime/standards.md'), 'utf8').startsWith(STANDARDS_HEAD));
   const done = node('state.mjs', ['advance', 'done'], d);
   assert.notEqual(done.code, 0);
   assert.match(done.out, /STATE=refused/);
   assert.equal(hook('stop', { cwd: d, background_tasks: [] }).decision, 'block');
+});
+
+test('应用写入失败才留检测标准核定中与 single-v1，冻结原稿保留且拒绝二次确认', () => {
+  const { d } = interrupted();
+  const s = JSON.parse(node('state.mjs', ['get'], d).out);
+  assert.equal(s.stage, 'standards');
+  assert.equal(s.approvalMode, 'single-v1');
+  assert.equal(s.exec, '');
+  assert.equal(s.plan, '');
+  assert.match(node('state.mjs', ['line'], d).out, /阶段：检测标准核定中/);
+  assert.equal(fs.readFileSync(path.join(d, '.cc-code/.runtime/pending-plan.md'), 'utf8'), goodMvp());
+  const stdPath = path.join(d, '.cc-code/.runtime/standards.md');
+  assert.ok(fs.existsSync(stdPath));
+  const standards = fs.readFileSync(stdPath, 'utf8');
+  assert.ok(standards.startsWith(STANDARDS_HEAD));
+
+  const deniedStd = hook('write-check', { cwd: d, agent_type: 'cc-code:dev', tool_input: { file_path: '.cc-code/.runtime/standards.md' } });
+  assert.equal(deniedStd.hookSpecificOutput.permissionDecision, 'deny');
+
+  const check = hook('plan-check', { cwd: d, tool_response: { plan: standards } });
+  assert.equal(check.hookSpecificOutput.permissionDecision, 'deny');
+  assert.match(check.hookSpecificOutput.permissionDecisionReason, /resume|核定中|不允许|拒绝/);
+  const approved = hook('plan-approved', { cwd: d, tool_response: { plan: standards } });
+  if (approved) assert.doesNotMatch(JSON.stringify(approved), /SUBMIT=ok/);
+  const again = node('state.mjs', ['submit', write(d, 'std.md', standards)], d);
+  assert.notEqual(again.code, 0);
+  const after = JSON.parse(node('state.mjs', ['get'], d).out);
+  assert.equal(after.stage, 'standards');
+  assert.equal(after.exec, '');
+  assert.equal(after.plan, '');
+  assert.equal(fs.readFileSync(path.join(d, '.cc-code/.runtime/pending-plan.md'), 'utf8'), goodMvp());
+});
+
+test('中断续核只允许纯 resume：未授权、无标记提示 reset、拼接命令与漂移全部拒绝，修复后一次成功', () => {
+  const resumeCmd = `node "${STATE}" resume`;
+  const deniedReason = v => {
+    assert.ok(v, '应当返回拒绝 JSON');
+    assert.equal(v.hookSpecificOutput.permissionDecision, 'deny');
+    return v.hookSpecificOutput.permissionDecisionReason;
+  };
+
+  const p = tempProject();
+  node('state.mjs', ['start', 'plan-mvp'], p);
+  assert.match(deniedReason(hook('submission', { cwd: p, session_id: 's1', tool_input: { command: resumeCmd } })), /resume|核定中|未授权|不允许|拒绝/);
+  assert.notEqual(node('state.mjs', ['resume'], p).code, 0);
+  assert.equal(JSON.parse(node('state.mjs', ['get'], p).out).stage, 'planning');
+
+  const bare = interrupted().d;
+  const sjPath = path.join(bare, '.cc-code/.runtime/state.json');
+  const sj = JSON.parse(fs.readFileSync(sjPath, 'utf8'));
+  delete sj.approvalMode;
+  fs.writeFileSync(sjPath, `${JSON.stringify(sj, null, 2)}\n`);
+  assert.match(deniedReason(hook('submission', { cwd: bare, session_id: 's1', tool_input: { command: resumeCmd } })), /reset/i);
+  const noMarkCli = node('state.mjs', ['resume'], bare);
+  assert.notEqual(noMarkCli.code, 0);
+  assert.match(noMarkCli.out, /reset/i);
+  const bareStandards = fs.readFileSync(path.join(bare, '.cc-code/.runtime/standards.md'), 'utf8');
+  assert.match(deniedReason(hook('plan-check', { cwd: bare, tool_response: { plan: bareStandards } })), /reset|核定中|不允许|拒绝/);
+
+  const { d } = interrupted();
+  assert.equal(hook('submission', { cwd: d, session_id: 's1', tool_input: { command: resumeCmd } }), null);
+  for (const cmd of [
+    `${resumeCmd} && echo pwned`,
+    `${resumeCmd}; echo pwned`,
+    `${resumeCmd} | cat`,
+    `${resumeCmd} --force`,
+    `echo pre && ${resumeCmd}`,
+    `sh -c "${resumeCmd}"`,
+  ]) {
+    assert.match(deniedReason(hook('submission', { cwd: d, session_id: 's1', tool_input: { command: cmd } })), /纯|拼接|只允许|拒绝|resume/);
+  }
+  assert.equal(JSON.parse(node('state.mjs', ['get'], d).out).stage, 'standards');
+
+  const pendingPath = path.join(d, '.cc-code/.runtime/pending-plan.md');
+  const pending = fs.readFileSync(pendingPath, 'utf8');
+  fs.appendFileSync(pendingPath, '\n漂移\n');
+  const driftPending = node('state.mjs', ['resume'], d);
+  assert.notEqual(driftPending.code, 0);
+  assert.match(driftPending.out, /漂移|改动|不一致/);
+  assert.equal(JSON.parse(node('state.mjs', ['get'], d).out).stage, 'standards');
+  write(d, '.cc-code/.runtime/pending-plan.md', pending);
+
+  const stdPath = path.join(d, '.cc-code/.runtime/standards.md');
+  const std = fs.readFileSync(stdPath, 'utf8');
+  fs.appendFileSync(stdPath, '\n改动\n');
+  const driftStd = node('state.mjs', ['resume'], d);
+  assert.notEqual(driftStd.code, 0);
+  assert.match(driftStd.out, /漂移|改动|不一致|摘要/);
+  assert.equal(JSON.parse(node('state.mjs', ['get'], d).out).stage, 'standards');
+  write(d, '.cc-code/.runtime/standards.md', std);
+
+  const extra = write(d, '.cc-code/prd/DRIFT-漂移.md', '# 漂移\n');
+  const driftPrd = node('state.mjs', ['resume'], d);
+  assert.notEqual(driftPrd.code, 0);
+  assert.match(driftPrd.out, /漂移/);
+  fs.rmSync(extra);
+
+  fs.rmSync(path.join(d, '.cc-code/plans'), { force: true });
+  const ok = node('state.mjs', ['resume'], d);
+  assert.equal(ok.code, 0, ok.out);
+  assert.match(ok.out, /^SUBMIT=ok EXEC=agent-mvp ARCHIVE=\S+/m);
+  assert.match(ok.out, /^EXEC=ok mode=mvp$/m);
+  assert.equal(JSON.parse(ok.out.match(/^ARGS=(.*)$/m)[1]).chain, 'plan-mvp');
+  const after = JSON.parse(node('state.mjs', ['get'], d).out);
+  assert.equal(after.stage, 'executing');
+  assert.equal(after.exec, 'agent-mvp');
+  assert.ok(fs.existsSync(path.join(d, '.cc-code/prd/LG-登录.md')));
+  assert.ok(fs.existsSync(path.join(d, after.plan)));
+  assert.equal(fs.readFileSync(stdPath, 'utf8'), std);
+
+  assert.notEqual(node('state.mjs', ['resume'], d).code, 0);
+  assert.match(deniedReason(hook('submission', { cwd: d, session_id: 's1', tool_input: { command: resumeCmd } })), /拒绝|resume|阶段/);
 });
 
 test('坏输入不报错', () => {
@@ -172,38 +247,57 @@ test('坏输入不报错', () => {
   assert.equal(r2.stdout, '');
 });
 
-test('回退确认只认同一会话、同一任务和当前稿件的明确人工回复', () => {
+test('回退确认只接受「确认需求」「需求没问题」，纯 submit 才执行一次确认，二次提交与拼接命令被拒绝', () => {
   const cwd = tempProject();
   const session_id = 'one';
   const prompt = text => hook('prompt', { cwd, session_id, prompt: text });
-  const submit = (file, session = session_id) => hook('submission', { cwd, session_id: session, tool_input: { command: `node "$P/scripts/state.mjs" submit "${file}"` } });
-  const denied = v => assert.equal(v?.hookSpecificOutput?.permissionDecision, 'deny');
+  const submitCmd = file => `node "$P/scripts/state.mjs" submit "${file}"`;
+  const submit = (file, session = session_id) => hook('submission', { cwd, session_id: session, tool_input: { command: submitCmd(file) } });
+  const denied = v => {
+    assert.equal(v?.hookSpecificOutput?.permissionDecision, 'deny');
+    return v.hookSpecificOutput.permissionDecisionReason;
+  };
   node('state.mjs', ['start', 'plan-mvp'], cwd);
   const draft = write(cwd, '.cc-code/.runtime/plan-mvp.md', goodMvp());
   denied(submit(draft));
   prompt('请不要确认需求');
   denied(submit(draft));
+  prompt('确认检测标准并执行');
+  denied(submit(draft));
+  prompt('批准');
+  denied(submit(draft));
   prompt('确认需求');
   denied(submit(draft, 'other'));
   assert.equal(submit(draft), null);
+  for (const cmd of [
+    `node "$P/scripts/state.mjs" submit "${draft}" && echo pwned`,
+    `node "$P/scripts/state.mjs" submit "${draft}"; echo pwned`,
+    `node "$P/scripts/state.mjs" submit "${draft}" | cat`,
+    `echo pre && node "$P/scripts/state.mjs" submit "${draft}"`,
+  ]) denied(hook('submission', { cwd, session_id, tool_input: { command: cmd } }));
   fs.appendFileSync(draft, '\n');
+  denied(submit(draft));
+  prompt('需求没问题');
+  assert.equal(submit(draft), null);
+  prompt('等一下');
   denied(submit(draft));
   prompt('需求没问题');
   assert.equal(submit(draft), null);
   const first = node('state.mjs', ['submit', draft], cwd);
   assert.equal(first.code, 0, first.out);
-  const second = write(cwd, '.cc-code/.runtime/plan-mvp-standards.md', first.out.slice(first.out.indexOf(STANDARDS_HEAD)));
-  denied(submit(second));
-  prompt('批准');
-  denied(submit(second));
+  assert.match(first.out, /^SUBMIT=ok EXEC=agent-mvp ARCHIVE=\S+/m);
+  assert.match(first.out, /^EXEC=ok mode=mvp$/m);
+  assert.match(first.out, /^ARGS=/m);
+  const standardsText = fs.readFileSync(path.join(cwd, '.cc-code/.runtime/standards.md'), 'utf8');
+  assert.ok(standardsText.startsWith(STANDARDS_HEAD));
+  const second = write(cwd, '.cc-code/.runtime/plan-mvp-standards.md', standardsText);
   prompt('确认检测标准并执行');
-  assert.equal(submit(second), null);
-  denied(submit(draft));
-  prompt('等一下');
   denied(submit(second));
+  assert.notEqual(node('state.mjs', ['submit', second], cwd).code, 0);
+  assert.match(node('state.mjs', ['line'], cwd).out, /阶段：执行中/);
 });
 
-test('写入工具按阶段、角色、断言和批准路径拦截；预检前不写业务', () => {
+test('写入工具按阶段、角色、断言和批准路径拦截；预检前不写业务，标准文件只读', () => {
   const cwd = tempProject();
   const state = (...a) => node('state.mjs', a, cwd);
   const target = (file_path, agent_type) => hook('write-check', { cwd, agent_type, tool_input: { file_path } });
@@ -220,11 +314,13 @@ test('写入工具按阶段、角色、断言和批准路径拦截；预检前�
   assert.equal(target(draft), null);
   denied(target(source));
   denied(target(script, checker));
+  denied(target('.cc-code/.runtime/standards.md'));
   assert.equal(state('submit', draft).code, 0);
+  assert.ok(fs.readFileSync(path.join(cwd, '.cc-code/.runtime/standards.md'), 'utf8').startsWith(STANDARDS_HEAD));
   denied(target(draft));
   denied(target('.cc-code/.runtime/standards.md'));
-  denied(target(script, checker));
-  assert.equal(state('submit', '.cc-code/.runtime/standards.md').code, 0);
+  denied(target('.cc-code/.runtime/standards.md', checker));
+  assert.notEqual(state('submit', '.cc-code/.runtime/standards.md').code, 0);
   denied(target(source, dev));
   denied(target(script, dev));
   denied(target('.cc-code/test/check/LG/A-LG-999.mjs', checker));
@@ -253,7 +349,7 @@ test('hooks.json 注册确认、派发与写入边界，且都指向 chain.mjs',
   assert.equal(cfg.hooks.PreToolUse[2].matcher, 'Write|Edit|NotebookEdit');
   assert.equal(cfg.hooks.PreToolUse[3].matcher, 'Bash');
   assert.equal(cfg.hooks.PostToolUse[0].matcher, 'ExitPlanMode');
-  assert.match(cfg.description, /两次确认/);
+  assert.match(cfg.description, /一次确认需求/);
   assert.match(cfg.description, /原子独占领取/);
   for (const list of Object.values(cfg.hooks)) for (const item of list) for (const h of item.hooks) assert.match(h.command, /hooks\/chain\.mjs" (session|prompt|plan-check|plan-approved|workflow-dispatch|write-check|submission|session-end|stop)$/);
 });

@@ -41,37 +41,49 @@ test('只有只读 plan-pack 可在加载时注入；不得有 exec-entry、stat
   }
 });
 
-test('三个规划入口显式 start，plan-pack 只读；两阶段确认与两步 submit 完整', () => {
+const OLD_TWO_STEP = ['STANDARDS=ready', '确认检测标准并执行', '第二次', '两次确认', '第一步', '第二步', '两步 submit', '第一次确认'];
+
+test('三个规划入口显式 start，plan-pack 只读；一次需求确认、单条 submit 与内部核定完整', () => {
   for (const kind of PLAN) {
     const s = skill(kind);
     assert.ok(s.includes(`state.mjs start ${kind}`), `${kind} 显式 start`);
     assert.match(s, /plan-pack[^\n]*只[^\n]*(只读|不启动)/, `${kind} 声明 plan-pack 只读`);
     assert.ok(!s.includes('STATE=planning'), `${kind} 不应把 plan-pack 当启动`);
-    for (const word of ['STANDARDS=ready', 'state.mjs standards', '确认检测标准并执行', 'state.mjs submit', '第一次', '第二次', '全量精确标准']) {
+    assert.match(s, /已有 ARGS[^\n]*直接派发 Workflow[^\n]*不重复调用/, `${kind} 有参数时不得重复领取执行入口`);
+    assert.match(s, /退出 1[^\n]*规划中[^\n]*核定中[^\n]*resume/, `${kind} 提交失败须按阶段处理，不对已冻结稿再请批`);
+    for (const word of [
+      '一次需求确认', '无标准审批', 'ExitPlanMode', '本会话', '确认需求', '需求没问题',
+      '单条命令', 'state.mjs submit', '.cc-code/.runtime/plan-',
+      '冻结稿', '重算', '核定中', '完整检测标准', '.cc-code/.runtime/standards.md', '# 检测标准',
+      'state.mjs standards', '只读', 'SUBMIT=ok', '自动接续', 'Workflow',
+      'state.mjs resume', '新版已授权', '无漂移', '3.0.0', '旧待批', '重新规划',
+      '纯业务逻辑 ASCII', '原型 ASCII', '修改范围和内容表',
+      '正式测试与视觉方案', 'exec-entry'
+    ]) {
       assert.ok(s.includes(word), `${kind} 缺 ${word}`);
     }
-    assert.ok(s.includes('两次') || s.includes('两步'), `${kind} 缺两次确认说明`);
-    for (const word of ['逻辑 ASCII', '原型 ASCII', '范围表']) assert.ok(s.includes(word), `${kind} 缺三要素 ${word}`);
-    assert.ok(s.includes('自动接续') && s.includes('exec-entry'), `${kind} 缺自动接续入口`);
-    assert.ok(!s.includes('运行本命令即同意') && !s.includes('批准，并切换到自动模式'), `${kind} 残留旧批准说法`);
+    for (const old of OLD_TWO_STEP) assert.ok(!s.includes(old), `${kind} 残留旧说法 ${old}`);
   }
   const rules = read('references/plan-rules.md');
-  for (const word of ['候选标准', 'STANDARDS=ready', 'state.mjs standards', '确认检测标准并执行', 'state.mjs submit', '全量', '逻辑 ASCII', '原型 ASCII', '范围表']) {
+  for (const word of ['一次需求确认', '无标准审批', '冻结稿', '重算', '核定中', '完整检测标准', '.cc-code/.runtime/standards.md', '# 检测标准', 'state.mjs standards', '只读', 'state.mjs submit', '单条命令', 'SUBMIT=ok', 'state.mjs resume', '新版已授权', '无漂移', '3.0.0', '旧待批', '重新规划', '全量标准', '纯业务逻辑 ASCII', '原型 ASCII', '修改范围和内容表']) {
     assert.ok(rules.includes(word), `plan-rules 缺 ${word}`);
   }
+  for (const old of OLD_TWO_STEP) assert.ok(!rules.includes(old), `plan-rules 残留旧说法 ${old}`);
   const tpl = read('templates/plan.md');
-  for (const word of ['候选标准', '确认检测标准并执行', '逻辑 ASCII', '原型 ASCII', '范围表', 'expected RED']) {
+  for (const word of ['一次需求确认', '无标准审批', '本会话', '确认需求', '需求没问题', '单条命令', 'state.mjs submit', '.cc-code/.runtime/plan-', '冻结稿', '重算', '核定中', '完整检测标准', '# 检测标准', 'standards.md', 'SUBMIT=ok', 'state.mjs resume', '无漂移', '3.0.0', '重新规划', '纯业务逻辑 ASCII', '原型 ASCII', '修改范围和内容表', 'expected RED']) {
     assert.ok(tpl.includes(word), `plan.md 缺 ${word}`);
   }
+  for (const old of OLD_TWO_STEP) assert.ok(!tpl.includes(old), `plan.md 残留旧说法 ${old}`);
 });
 
 test('四个执行入口显式调用 exec-entry，执行同样先测后写、preflight、gate-start、独立验收与全局三轮', () => {
   for (const name of EXEC) {
     const s = skill(name);
     assert.ok(s.includes(`node $P/scripts/spec.mjs exec-entry ${name}`), `${name} 显式 exec-entry`);
-    for (const word of ['调用不视为授权', '全量', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '保守终止', '独立验收', '自动接续', '3/3', 'HUMAN_REQUIRED', '不能另起预算']) {
+    for (const word of ['调用不视为授权', '需求确认', '全量', '工作流内部预检', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '保守终止', '独立验收', '自动接续', '3/3', 'HUMAN_REQUIRED', '不能另起预算']) {
       assert.ok(s.includes(word), `${name} 缺 ${word}`);
     }
+    for (const old of OLD_TWO_STEP) assert.ok(!s.includes(old), `${name} 残留旧说法 ${old}`);
   }
   const check = skill('check-fix');
   for (const word of ['先测后写', 'gate-start', 'NEXT=stop 3/3', 'expected RED', 'check.parallelism', '角色']) {
@@ -83,26 +95,30 @@ test('四个执行入口显式调用 exec-entry，执行同样先测后写、pre
   assert.ok(!skill('agent-mvp').includes('同时写检测脚本') && !skill('agent-feature').includes('同时写检测脚本'));
 });
 
-test('共用规则与模板：全量标准、两阶段、taskId/plan、preflight、独立验收、全局三轮、并行隔离与角色独立', () => {
+test('共用规则与模板：一次需求确认、内部核定、全量标准、taskId/plan、preflight、独立验收、全局三轮、并行隔离与角色独立', () => {
   const chain = read('references/chain.md');
-  for (const word of ['两次确认', 'STANDARDS=ready', 'state.mjs standards', '确认检测标准并执行', 'state.mjs submit', '全量标准', '先测后写', 'spec.mjs preflight', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '不派任何业务开发', '保守终止', 'HUMAN_REQUIRED', 'gate-start', '独立验收', '自动接续', 'NEXT=stop 3/3', 'expected RED', '不能另起预算', 'taskId', 'state.plan', 'check.parallelism', '显式声明隔离', '角色独立', '逻辑 ASCII', '原型 ASCII', '范围表']) {
+  for (const word of ['一次需求确认', '无标准审批', 'ExitPlanMode', '本会话', '确认需求', '需求没问题', '单条命令', 'state.mjs submit', '.cc-code/.runtime/plan-', '冻结稿', '重算', '核定中', '完整检测标准', '.cc-code/.runtime/standards.md', '# 检测标准', 'state.mjs standards', '只读', 'SUBMIT=ok', '自动接续', 'Workflow', 'state.mjs resume', '新版已授权', '无漂移', '3.0.0', '旧待批', '重新规划', '正式测试与视觉方案', '工作流内部预检', '全量标准', '先测后写', 'spec.mjs preflight', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '不派任何业务开发', '保守终止', 'HUMAN_REQUIRED', 'gate-start', '独立验收', 'NEXT=stop 3/3', 'expected RED', '不能另起预算', 'taskId', 'state.plan', 'check.parallelism', '显式声明隔离', '角色独立', '纯业务逻辑 ASCII', '原型 ASCII', '修改范围和内容表']) {
     assert.ok(chain.includes(word), `chain 缺 ${word}`);
   }
+  for (const old of OLD_TWO_STEP) assert.ok(!chain.includes(old), `chain 残留旧说法 ${old}`);
   const exec = read('references/execute.md');
-  for (const word of ['全量标准', '先测后写', 'spec.mjs preflight', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '不派任何业务开发', '保守终止', 'HUMAN_REQUIRED', 'gate-start', '独立验收', '自动接续', 'NEXT=stop 3/3', '另起预算', 'taskId', 'state.plan', 'check.parallelism', '显式声明隔离']) {
+  for (const word of ['一次需求确认', '无标准审批', '核定', '完整检测标准', 'standards.md', 'SUBMIT=ok', '正式测试与视觉方案', '工作流内部预检', '全量标准', '先测后写', 'spec.mjs preflight', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '不派任何业务开发', '保守终止', 'HUMAN_REQUIRED', 'gate-start', '独立验收', '自动接续', 'NEXT=stop 3/3', '另起预算', 'taskId', 'state.plan', 'check.parallelism', '显式声明隔离']) {
     assert.ok(exec.includes(word), `execute 缺 ${word}`);
   }
+  for (const old of OLD_TWO_STEP) assert.ok(!exec.includes(old), `execute 残留旧说法 ${old}`);
   const tpl = read('templates/CLAUDE.md');
-  for (const word of ['两次确认', '全量标准', '先测后写', 'spec.mjs preflight', 'PREFLIGHT=fail', 'HUMAN_REQUIRED', 'NEXT=stop 3/3', 'expected RED', 'taskId', 'state.plan', '角色独立', 'check.parallelism', '显式声明隔离', 'just-do-it']) {
+  for (const word of ['一次需求确认', '无标准审批', '确认需求', '需求没问题', '本会话', '单条命令', 'state.mjs submit', '核定中', '冻结稿', '完整检测标准', '# 检测标准', 'standards.md', 'SUBMIT=ok', 'state.mjs resume', '无漂移', '3.0.0', '重新规划', '正式测试与视觉方案', '工作流内部预检', '全量标准', '先测后写', 'spec.mjs preflight', 'PREFLIGHT=fail', 'HUMAN_REQUIRED', 'NEXT=stop 3/3', 'expected RED', 'taskId', 'state.plan', '角色独立', 'check.parallelism', '显式声明隔离', 'just-do-it', '纯业务逻辑 ASCII', '原型 ASCII', '修改范围和内容表']) {
     assert.ok(tpl.includes(word), `templates/CLAUDE.md 缺 ${word}`);
   }
+  for (const old of OLD_TWO_STEP) assert.ok(!tpl.includes(old), `templates/CLAUDE.md 残留旧说法 ${old}`);
 });
 
 test('角色独立：检测员先于开发写脚本并独立验收，dev 仅在预检通过后实现，runner 原样交回停止信号', () => {
   const checker = read('agents/checker.md');
-  for (const word of ['全量标准', '先于任何业务开发', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '独立验收', '3/3', 'HUMAN_REQUIRED', 'expected RED', '显式声明隔离']) {
+  for (const word of ['全量标准', '正式测试与视觉方案', '先于任何业务开发', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '独立验收', '3/3', 'HUMAN_REQUIRED', 'expected RED', '显式声明隔离', '核定']) {
     assert.ok(checker.includes(word), `checker 缺 ${word}`);
   }
+  for (const old of OLD_TWO_STEP) assert.ok(!checker.includes(old), `checker 残留旧说法 ${old}`);
   const dev = read('agents/dev.md');
   for (const word of ['先测后写', 'PREFLIGHT=ok', 'PREFLIGHT=fail', '全量标准', '独立验收', '3/3', 'HUMAN_REQUIRED', '自证']) {
     assert.ok(dev.includes(word), `dev 缺 ${word}`);
@@ -116,10 +132,10 @@ test('角色独立：检测员先于开发写脚本并独立验收，dev 仅在�
 
 test('just-do-it 不绕路：转 plan-feature / plan-debug，不直接派 dev 或执行', () => {
   const s = skill('just-do-it');
-  for (const word of ['/cc-code:plan-feature', '/cc-code:plan-debug', '两次确认', '全量精确标准', 'preflight', '独立验收', '调用不视为授权']) {
+  for (const word of ['/cc-code:plan-feature', '/cc-code:plan-debug', '一次需求确认', '无标准审批', '全量标准', 'preflight', '独立验收', '调用不视为授权']) {
     assert.ok(s.includes(word), `just-do-it 缺 ${word}`);
   }
-  for (const old of ['dev 一次写完', '不规划、不检测', '小改动一句话就干', 'cc-code:dev']) {
+  for (const old of ['dev 一次写完', '不规划、不检测', '小改动一句话就干', 'cc-code:dev', ...OLD_TWO_STEP]) {
     assert.ok(!s.includes(old), `just-do-it 残留旧说法 ${old}`);
   }
   assert.ok(!/allowed-tools:[^\n]*\bAgent\b/.test(s));
@@ -142,7 +158,7 @@ test('init / pr / deploy 与只读入口：调用不视为授权，危险动作�
     assert.ok(deploy.includes(word), `deploy 缺 ${word}`);
   }
   const init = skill('init');
-  for (const word of ['明确要求初始化', '明确确认', '将写入', '.claude/settings.json']) assert.ok(init.includes(word), `init 缺 ${word}`);
+  for (const word of ['明确要求初始化', '明确确认', '将写入', '.claude/settings.json', '一次需求确认', '无标准审批']) assert.ok(init.includes(word), `init 缺 ${word}`);
   const login = skill('login_auto');
   for (const word of ['调用不视为授权', '只读整理', '明确确认', 'plan-feature', '不自动调用']) assert.ok(login.includes(word), `login_auto 缺 ${word}`);
   for (const name of ['project_resume', 'short']) {
@@ -153,13 +169,13 @@ test('init / pr / deploy 与只读入口：调用不视为授权，危险动作�
 test('旧说法清理：轮数上限取 profile、单次批准自动执行、dev 与检测同时进行等不再出现', () => {
   for (const name of ENTRIES) {
     const s = skill(name);
-    for (const old of ['轮数上限取 profile', '运行本命令即同意', '批准，并切换到自动模式', '点击即授权']) {
+    for (const old of ['轮数上限取 profile', '运行本命令即同意', '批准，并切换到自动模式', '点击即授权', ...OLD_TWO_STEP]) {
       assert.ok(!s.includes(old), `${name} 残留 ${old}`);
     }
   }
   for (const rel of ['references/chain.md', 'references/execute.md', 'references/plan-rules.md', 'templates/CLAUDE.md', 'templates/plan.md', 'agents/checker.md', 'agents/dev.md', 'agents/runner.md']) {
     const s = read(rel);
-    for (const old of ['轮数上限取 profile', '同时进行', '不检测', '直接派 dev']) {
+    for (const old of ['轮数上限取 profile', '同时进行', '不检测', '直接派 dev', ...OLD_TWO_STEP]) {
       if (rel === 'agents/checker.md' && old === '同时进行') continue;
       assert.ok(!s.includes(old), `${rel} 残留 ${old}`);
     }

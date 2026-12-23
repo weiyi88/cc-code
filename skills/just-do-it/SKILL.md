@@ -1,6 +1,6 @@
 ---
 name: just-do-it
-description: 小改动不绕开链路：转 plan-feature 或 plan-debug，同样经过两次确认、全量标准、先测后写与独立验收
+description: 小改动不绕开链路：转 plan-feature 或 plan-debug，同样经过一次需求确认（无标准审批）、全量标准、先测后写与独立验收
 allowed-tools: Read, Bash, Glob, Grep, AskUserQuestion
 ---
 
@@ -20,9 +20,8 @@ allowed-tools: Read, Bash, Glob, Grep, AskUserQuestion
          修错误                 → /cc-code:plan-debug
    │  告诉开发者将转入哪条主线及原因，经开发者明确确认后调用对应命令
    ▼
- 走同一条完整链路：三要素确认包 → 第一次确认只确认需求 → 第二次单独展示全量精确标准
-   → 明确「确认检测标准并执行」→ 生成检测脚本 → preflight
-   → 开发 → gate-start → 独立验收 → 检测与修复（全局三轮）→ pr 前交报告
+ 走同一条完整链路：三要素确认包 → 一次需求确认（无标准审批）→ 内部核定完整检测标准
+   → 生成检测脚本 → 工作流内部预检 → 开发 → gate-start → 独立验收 → 检测与修复（全局三轮）→ pr 前交报告
 ```
 
 ## 前置
@@ -37,5 +36,5 @@ allowed-tools: Read, Bash, Glob, Grep, AskUserQuestion
 ## ⛔
 
 - ⛔ 直接派 dev、直接改代码或 `.cc-code/` 文件。
-- ⛔ 用“小改动”为理由跳过两次确认、全量标准、先测后写、preflight 或独立验收。
+- ⛔ 用“小改动”为理由跳过需求确认、全量标准、先测后写、preflight 或独立验收。
 - ⛔ 替开发者决定走哪条主线或自动调用规划命令；先说明并取得明确确认。

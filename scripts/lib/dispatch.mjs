@@ -126,7 +126,7 @@ function validateApproved(root, state, args) {
     return fail(`cc-code 拒绝派发：HUMAN_REQUIRED 当前任务已锁定（第三轮失败或人工处理）${why}；请人工核对失败证据，处理后运行 state.mjs reset 再重新开始。`);
   }
   if (!['executing', 'checking'].includes(state.stage) || !state.pendingApplied) {
-    return fail(`cc-code 拒绝派发：当前阶段 ${state.stage || 'unknown'}（pendingApplied=${state.pendingApplied === true}），只有已完成两次确认并应用确认包的任务才允许调用 Workflow。`);
+    return fail(`cc-code 拒绝派发：当前阶段 ${state.stage || 'unknown'}（pendingApplied=${state.pendingApplied === true}），只有已完成需求确认与标准核定并应用确认包的任务才允许调用 Workflow。`);
   }
   if (!state.taskId) return fail('cc-code 拒绝派发：缺少 taskId，未批准禁止调用 Workflow。');
   if (state.project !== projectId(root)) return fail('cc-code 拒绝派发：任务不属于当前项目，禁止调用 Workflow。');
@@ -144,7 +144,7 @@ function validateApproved(root, state, args) {
     return fail('cc-code 拒绝派发：已确认基线（base.json）缺失或发生漂移，禁止调用 Workflow。');
   }
   if (contract.inputHash !== inputHash(root)) {
-    return fail('cc-code 拒绝派发：已确认需求或设计发生漂移，禁止调用 Workflow；请重新完成两次确认。');
+    return fail('cc-code 拒绝派发：已确认需求或设计发生漂移，禁止调用 Workflow；请重新完成需求确认与标准核定。');
   }
   const planRaw = read(path.resolve(root, String(state.plan || '')));
   if (planRaw === null || !state.pendingHash || sha256(planRaw) !== state.pendingHash) {

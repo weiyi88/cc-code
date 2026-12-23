@@ -57,10 +57,10 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/init.sh "$(pwd)"
 | `SETTINGS=add n / added n / kept / skipped` | 将补 / 已补 n 条最小 Skill 授权；kept 表示无缺失；skipped 表示 `.claude/settings.json` 不是合法 JSON 未改动 |
 | `PROFILE_INIT=create / exists / created` | profile 将创建 / 已存在不覆盖 / 已创建 |
 | `CODE=empty` | 下一步：`/cc-code:plan-mvp <你的想法>` |
-| `CODE=existing` 且 `PRD=none` | 已有代码：下一步 `/cc-code:plan-feature <要做的事>`；第一次会从代码推出模块表，只给本次涉及的模块写需求 |
+| `CODE=existing` 且 `PRD=none` | 已有代码：下一步 `/cc-code:plan-feature <要做的事>`；首次规划会从代码推出模块表，只给本次涉及的模块写需求 |
 | `CODE=existing` 且 `PRD=exists` | 下一步按需运行 plan-feature 或 plan-debug |
 | `CODEGRAPH=not-indexed` | 建议在终端运行一次 `codegraph init` 建代码索引（可选，装了规划与诊断更快更准） |
 | `CODEGRAPH=absent` | 不提（可选增强） |
 | `SETTINGS=skipped` | 提醒开发者 `.claude/settings.json` 不是合法 JSON，链路自动串联时可能会弹权限确认 |
 
-最后提醒：第一次确认只确认需求；第二次会单独展示脚本提取的全量精确标准明细，开发者明确「确认检测标准并执行」后，才自动生成检测脚本、预检、开发、检测与独立验收。
+最后提醒：链路只做一次需求确认，无标准审批；检测标准由 Agent 借助脚本从冻结稿生成、重算并内部核定，核定通过后自动生成检测脚本、工作流内部预检、开发、检测与独立验收。
